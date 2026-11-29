@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-11-29
+
 ### Fixed
 
 - On Windows, Raven now shows up when you click an email link and
