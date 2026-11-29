@@ -9,7 +9,7 @@ import { CHANNELS, newMailNotice, openPath, parseMenuAnchor, parseNewMail, parse
 import { contentSecurityPolicy, withCsp } from "./csp";
 import { serverEnv } from "./env";
 import { hasTray, onAllWindowsClosed, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
-import { linkArg, linkPath, RAVEN_SCHEME, userChoiceProgId, WINDOWS_MAILTO_CHOICE, windowsMailIds, windowsMailRegistration, type WindowsMailApp } from "./links";
+import { linkArg, linkPath, RAVEN_SCHEME, userChoiceProgId, WINDOWS_MAILTO_CHOICE, windowsMailCommandKey, windowsMailIds, windowsMailListed, windowsMailRegistration, type WindowsMailApp } from "./links";
 import { createLog } from "./log";
 import { classifyUrl } from "./policy";
 import { electronSealer } from "./sealer";
@@ -107,6 +107,7 @@ function boot(): void {
 		void prewarm(serverDir()).then((read) => log.info(`read ahead: ${read.files} files, ${(read.bytes / 1e6).toFixed(1)} MB in ${read.ms} ms`));
 	}
 	registerRavenLinks();
+	void listMailApp();
 	openLink(linkArg(process.argv));
 
 	const lifecycle = (): Lifecycle => ({ keepRunning: settings.keepRunning, quitting: quitting !== "no" || sessionEnding, platform: process.platform });
@@ -336,9 +337,27 @@ function boot(): void {
 		}
 	}
 
+	async function writeMailListing(target: WindowsMailApp): Promise<boolean> {
+		try {
+			for (const args of windowsMailRegistration(target)) await run(REG, args, { windowsHide: true });
+			return true;
+		} catch (err) {
+			log.info(`couldn't list Raven as an email app: ${err instanceof Error ? err.message : String(err)}`);
+			return false;
+		}
+	}
+
+	async function listMailApp(): Promise<void> {
+		if (mode === "dev" || process.platform !== "win32") return;
+		const target = windowsMailApp();
+		const { stdout } = await run(REG, ["query", windowsMailCommandKey(target), "/ve"], { windowsHide: true }).catch(() => ({ stdout: "" }));
+		if (windowsMailListed(stdout, target)) return;
+		if (await writeMailListing(target)) log.info("listed Raven as an email app");
+	}
+
 	/**
 	 * Only when the user asks. macOS and Linux let Raven become the email app;
-	 * Windows only lets the user pick it, so Raven lists itself and opens that page.
+	 * Windows only lets the user pick it: Raven lists itself at every start (listMailApp) and opens that page.
 	 */
 	async function claimMailApp(): Promise<MailAppStatus> {
 		if (mode === "dev") {
@@ -351,12 +370,7 @@ function boot(): void {
 			return mailAppStatus();
 		}
 		const target = windowsMailApp();
-		try {
-			for (const args of windowsMailRegistration(target)) await run(REG, args, { windowsHide: true });
-		} catch (err) {
-			log.info(`couldn't list Raven as an email app: ${err instanceof Error ? err.message : String(err)}`);
-			return mailAppStatus();
-		}
+		if (!(await writeMailListing(target))) return mailAppStatus();
 		await shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(target.name)}`);
 		return mailAppStatus();
 	}

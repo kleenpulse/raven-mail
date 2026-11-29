@@ -83,6 +83,16 @@ export function windowsMailRegistration(target: WindowsMailApp): string[][] {
 	];
 }
 
+export function windowsMailCommandKey(target: Pick<WindowsMailApp, "progId">): string {
+	return `HKCU\\Software\\Classes\\${target.progId}\\shell\\open\\command`;
+}
+
+export function windowsMailListed(output: string, target: Pick<WindowsMailApp, "exe" | "args">): boolean {
+	const command = [target.exe, ...target.args, "%1"].map(quote).join(" ");
+	const current = /\sREG_(?:EXPAND_)?SZ\s+(\S.*?)\s*$/im.exec(output)?.[1];
+	return current?.toLowerCase() === command.toLowerCase();
+}
+
 /**
  * `reg.exe` argument lists that undo `windowsMailRegistration`, for
  * `desktop:forget-links`. The listing goes first, so the app picker never

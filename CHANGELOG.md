@@ -11,6 +11,13 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, Raven now shows up when you click an email link and
+  Windows asks which app to open it with. Before, Raven only showed
+  up there after you chose "Use Raven for email links". Raven still
+  only opens email links if you pick it.
+
 ## [0.18.1] - 2026-11-27
 
 ### Fixed
