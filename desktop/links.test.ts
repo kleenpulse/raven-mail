@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { linkArg, linkPath, MAX_LINK, repoElectronShortcut, unpackagedRavenClaim, userChoiceProgId, windowsMailIds, windowsMailRegistration, windowsMailUnregistration } from "./links";
+import { linkArg, linkPath, MAX_LINK, repoElectronShortcut, unpackagedRavenClaim, userChoiceProgId, windowsMailCommandKey, windowsMailIds, windowsMailListed, windowsMailRegistration, windowsMailUnregistration } from "./links";
 
 describe("linkPath", () => {
 	test.each([
@@ -89,6 +89,10 @@ describe("windowsMailRegistration", () => {
 		expect(commands.every((args) => args[0] === "add" && args[1]!.startsWith("HKCU\\Software\\") && args.at(-1) === "/f")).toBe(true);
 		// Never the mailto class itself: that would take the default without asking.
 		expect(commands.some((args) => /\\Classes\\mailto/i.test(args[1]!))).toBe(false);
+	});
+
+	test("its command key is the one windowsMailListed reads", () => {
+		expect(commands.map((args) => args[1])).toContain(windowsMailCommandKey({ progId: "Raven.mailto" }));
 	});
 
 	test("preview passes its app folder and mode before the link", () => {
@@ -199,5 +203,27 @@ describe("userChoiceProgId", () => {
 
 	test("no choice", () => {
 		expect(userChoiceProgId("ERROR: The system was unable to find the specified registry key or value.")).toBeNull();
+	});
+});
+
+describe("windowsMailListed", () => {
+	const installed = { exe: "C:\\Programs\\raven\\Raven.exe", args: [] };
+	const query = (value: string) => `\r\nHKEY_CURRENT_USER\\Software\\Classes\\Raven.mailto\\shell\\open\\command\r\n    (Default)    REG_SZ    ${value}\r\n\r\n`;
+
+	test("true when the command already starts this exe", () => {
+		expect(windowsMailListed(query('"C:\\Programs\\raven\\Raven.exe" "%1"'), installed)).toBe(true);
+	});
+
+	test("ignores case and a localized value name", () => {
+		const german = query('"c:\\programs\\raven\\raven.exe" "%1"').replace("(Default)", "(Standard)");
+		expect(windowsMailListed(german, installed)).toBe(true);
+	});
+
+	test("false for another exe, another mode, or nothing", () => {
+		expect(windowsMailListed(query('"D:\\old\\Raven.exe" "%1"'), installed)).toBe(false);
+		const preview = { exe: "D:\\repo\\electron.exe", args: ["D:\\repo\\.stage\\app", "--raven-mode=preview"] };
+		expect(windowsMailListed(query('"D:\\repo\\electron.exe" "D:\\repo\\.stage\\app" "%1"'), preview)).toBe(false);
+		expect(windowsMailListed(query('"D:\\repo\\electron.exe" "D:\\repo\\.stage\\app" "--raven-mode=preview" "%1"'), preview)).toBe(true);
+		expect(windowsMailListed("", installed)).toBe(false);
 	});
 });
