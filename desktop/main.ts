@@ -48,6 +48,9 @@ const START_PATH = "/overview";
 const OWN_TITLE_BAR = process.platform !== "darwin";
 /** Matches the caption buttons Windows 11 draws in a normal title bar. */
 const TITLE_BAR_HEIGHT = 32;
+const run = promisify(execFile);
+// By full path: Windows looks for a bare "reg" in the current folder before PATH.
+const REG = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
 
 // Set before the single-instance lock: the lock lives in userData.
 app.setName("Raven");
@@ -898,10 +901,6 @@ function buildMenu(keepRunning: boolean, actions: MenuActions): Menu {
 		{ role: "windowMenu" },
 	]);
 }
-
-const run = promisify(execFile);
-// By full path: Windows looks for a bare "reg" in the current folder before PATH.
-const REG = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
 
 // Not geolocation: Electron's location service needs a Google API key, so it
 // only ever fails, and a denial at least tells the weather card to stop asking.

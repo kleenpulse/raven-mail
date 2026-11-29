@@ -77,5 +77,5 @@ for (const line of (shortcuts.stdout ?? "").split(/\r?\n/)) {
 	}
 }
 
-console.log(failed ? "Done, with errors." : "Done. Preview takes raven:// links again when it starts, and lists itself for email links only when you ask.");
+console.log(failed ? "Done, with errors." : "Done. Preview takes raven:// links and lists itself as an email app again when it starts.");
 process.exit(failed ? 1 : 0);
