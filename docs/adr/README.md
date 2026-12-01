@@ -44,3 +44,4 @@ git grep -n "lib/mail/imap.ts" -- docs/adr
 | [0020](0020-small-mail-decisions.md) | Small mail decisions (contacts, layout cookie, offline check, not junk, split inbox) | `lib/mail/contacts.ts`, `lib/mail/reader-layout.ts`, `lib/mail/reach.ts`, `lib/mail/split-inbox.ts` |
 | [0021](0021-bun-test-pending-promise-after-abort.md) | Tests don't use `.rejects` on a promise pending after an abort | `lib/mail/imap-connect.test.ts` |
 | [0022](0022-session-cookie-renews-while-used.md) | The session cookie renews while you use Raven | `lib/session.ts`, `lib/server/guard.ts` |
+| [0023](0023-windows-shutdown-holds-for-a-clean-quit.md) | On Windows shutdown, Raven holds the session until it has quit | `desktop/main.ts`, `desktop/lifecycle.ts` |

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hasTray, onAllWindowsClosed, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
+import { hasTray, onAllWindowsClosed, onQuerySessionEnd, onSessionEnd, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
 import { DEFAULT_SETTINGS, loadSettings, parseSettings, saveSettings } from "./settings";
 
 const state = (over: Partial<Lifecycle> = {}): Lifecycle => ({ keepRunning: true, quitting: false, platform: "win32", ...over });
@@ -86,5 +86,33 @@ describe("settings", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("Windows ending the session", () => {
+	test("a shutdown or log-off is held so Raven can quit cleanly first", () => {
+		expect(onQuerySessionEnd(["shutdown"], false)).toBe("hold");
+		expect(onQuerySessionEnd(["logoff"], false)).toBe("hold");
+		expect(onQuerySessionEnd(["close-app", "logoff"], false)).toBe("hold");
+	});
+
+	test("a forced shutdown can't be held, so it isn't", () => {
+		expect(onQuerySessionEnd(["critical"], false)).toBe("allow");
+		expect(onQuerySessionEnd(["critical", "logoff"], false)).toBe("allow");
+	});
+
+	test("an installer closing apps is let through and quits once the session ends", () => {
+		expect(onQuerySessionEnd(["close-app"], false)).toBe("allow");
+		expect(onSessionEnd(["close-app"])).toBe("quit");
+	});
+
+	test("nothing is held once Raven has stopped", () => {
+		expect(onQuerySessionEnd(["shutdown"], true)).toBe("allow");
+	});
+
+	test("a shutdown that reaches the end anyway is only logged", () => {
+		expect(onSessionEnd(["shutdown"])).toBe("ending");
+		expect(onSessionEnd(["critical", "logoff"])).toBe("ending");
+		expect(onSessionEnd([])).toBe("ending");
 	});
 });

@@ -8,7 +8,7 @@ import { latestBackup } from "./backups";
 import { CHANNELS, newMailNotice, openPath, parseMenuAnchor, parseNewMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
 import { contentSecurityPolicy, withCsp } from "./csp";
 import { serverEnv } from "./env";
-import { hasTray, onAllWindowsClosed, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
+import { hasTray, onAllWindowsClosed, onQuerySessionEnd, onSessionEnd, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
 import { linkArg, linkPath, RAVEN_SCHEME, userChoiceProgId, WINDOWS_MAILTO_CHOICE, windowsMailCommandKey, windowsMailIds, windowsMailListed, windowsMailRegistration, type WindowsMailApp } from "./links";
 import { createLog } from "./log";
 import { classifyUrl } from "./policy";
@@ -199,6 +199,7 @@ function boot(): void {
 		void shutdown().then((ok) => {
 			if (!ok) {
 				quitting = "no";
+				sessionEnding = false;
 				restartForUpdate = false;
 				return;
 			}
@@ -712,10 +713,17 @@ function boot(): void {
 		});
 		rememberPlace(win);
 		hideOnClose(win);
-		// Windows log-off or shutdown: stop the server cleanly while we still can.
-		win.on("session-end", () => {
+		win.on("query-session-end", (event) => {
+			if (onQuerySessionEnd(event.reasons, quitting === "done") === "allow") return;
+			event.preventDefault();
+			if (quitting === "no") log.info(`Windows is ending the session (${event.reasons.join(", ")}); quitting first`);
 			sessionEnding = true;
-			void Promise.allSettled([session.defaultSession.cookies.flushStore(), server?.stop()]);
+			app.quit();
+		});
+		win.on("session-end", (event) => {
+			sessionEnding = true;
+			if (onSessionEnd(event.reasons) === "quit") return app.quit();
+			if (quitting !== "done") log.info(`Windows ended the session (${event.reasons.join(", ")}) before Raven stopped`);
 		});
 		if (appOrigin) {
 			void win.loadURL(`${appOrigin}${START_PATH}`);
