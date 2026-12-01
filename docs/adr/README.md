@@ -43,3 +43,4 @@ git grep -n "lib/mail/imap.ts" -- docs/adr
 | [0019](0019-pure-mail-modules.md) | Mail logic lives in pure modules | `lib/mail/*` pure modules |
 | [0020](0020-small-mail-decisions.md) | Small mail decisions (contacts, layout cookie, offline check, not junk, split inbox) | `lib/mail/contacts.ts`, `lib/mail/reader-layout.ts`, `lib/mail/reach.ts`, `lib/mail/split-inbox.ts` |
 | [0021](0021-bun-test-pending-promise-after-abort.md) | Tests don't use `.rejects` on a promise pending after an abort | `lib/mail/imap-connect.test.ts` |
+| [0022](0022-session-cookie-renews-while-used.md) | The session cookie renews while you use Raven | `lib/session.ts`, `lib/server/guard.ts` |

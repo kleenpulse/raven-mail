@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { getSession, type MailSession } from "@/lib/session";
+import { getSession, renewSession, type MailSession } from "@/lib/session";
 
 export class HttpError extends Error {
 	constructor(
@@ -23,6 +23,7 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
 export async function requireApiSession(): Promise<MailSession> {
 	const session = await getSession();
 	if (!session) throw new HttpError(401, "Not signed in.", "unauthorized");
+	await renewSession(session);
 	return session;
 }
 
