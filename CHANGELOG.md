@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-01
+
 ### Fixed
 
 - Raven no longer signs you out 14 days after you sign in. Before,
