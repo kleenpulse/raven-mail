@@ -33,3 +33,16 @@ export function hasTray(platform: NodeJS.Platform): boolean {
 export function showTrayHint(state: Lifecycle, action: CloseAction, hintShown: boolean): boolean {
 	return action === "hide" && !hintShown && hasTray(state.platform);
 }
+
+export type SessionEndReason = "shutdown" | "close-app" | "critical" | "logoff";
+
+const onlyClosingApp = (reasons: readonly SessionEndReason[]): boolean => reasons.length > 0 && reasons.every((reason) => reason === "close-app");
+
+export function onQuerySessionEnd(reasons: readonly SessionEndReason[], stopped: boolean): "hold" | "allow" {
+	if (stopped || reasons.includes("critical") || onlyClosingApp(reasons)) return "allow";
+	return "hold";
+}
+
+export function onSessionEnd(reasons: readonly SessionEndReason[]): "quit" | "ending" {
+	return onlyClosingApp(reasons) ? "quit" : "ending";
+}

@@ -11,6 +11,13 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, Raven now closes properly when you shut down, restart
+  or sign out. Before, Windows cut it off mid-way, which could lose
+  the last changes to its local data. You may see Raven for a moment
+  in the list of apps Windows is waiting for.
+
 ## [0.18.3] - 2026-12-01
 
 ### Fixed
