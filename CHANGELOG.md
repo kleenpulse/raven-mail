@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-12-01
+
 ### Fixed
 
 - On Windows, Raven now closes properly when you shut down, restart
