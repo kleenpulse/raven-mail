@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { clearSession, decryptSession, encryptSession, getSession, SESSION_COOKIE, setSession } from "@/lib/session";
+import { clearSession, decryptSession, encryptSession, getSession, needsRenewal, RENEW_AFTER_MS, renewSession, SESSION_COOKIE, setSession } from "@/lib/session";
 import { makeSession } from "@/test/helpers/session";
 import { cookieState } from "@/test/state";
 
@@ -152,9 +152,49 @@ describe("setSession / clearSession", () => {
 		const session = makeSession();
 		await setSession(session);
 		expect(cookieState.has(SESSION_COOKIE)).toBe(true);
-		expect(await getSession()).toEqual(session);
+		expect(await getSession()).toEqual({ ...session, issuedAt: expect.any(Number) });
 		await clearSession();
 		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
 		expect(await getSession()).toBeNull();
+	});
+});
+
+describe("renewal", () => {
+	const day = RENEW_AFTER_MS;
+
+	test("setSession stamps when the cookie was written", async () => {
+		const before = Date.now();
+		await setSession(makeSession());
+		expect((await getSession())!.issuedAt).toBeGreaterThanOrEqual(before);
+	});
+
+	test("a cookie from before renewal shipped, with no stamp, needs renewal", () => {
+		expect(needsRenewal(makeSession())).toBe(true);
+	});
+
+	test("renews once the cookie is a day old, not before", () => {
+		const now = 1_800_000_000_000;
+		expect(needsRenewal(makeSession({ issuedAt: now - day + 1 }), now)).toBe(false);
+		expect(needsRenewal(makeSession({ issuedAt: now - day }), now)).toBe(true);
+		expect(needsRenewal(makeSession({ issuedAt: now - 13 * day }), now)).toBe(true);
+	});
+
+	test("an old cookie is written again with a fresh stamp and the same mailbox", async () => {
+		const session = makeSession({ issuedAt: Date.now() - 13 * day, jevKey: "k" });
+		const old = encryptSession(session);
+		cookieState.set(SESSION_COOKIE, old);
+		await renewSession(session);
+		const renewed = await getSession();
+		expect(cookieState.get(SESSION_COOKIE)).not.toBe(old);
+		expect(renewed!.issuedAt).toBeGreaterThan(session.issuedAt!);
+		expect({ ...renewed, issuedAt: 0 }).toEqual({ ...session, issuedAt: 0 });
+	});
+
+	test("a fresh cookie is left alone", async () => {
+		const session = makeSession({ issuedAt: Date.now() - 1000 });
+		const token = encryptSession(session);
+		cookieState.set(SESSION_COOKIE, token);
+		await renewSession(session);
+		expect(cookieState.get(SESSION_COOKIE)).toBe(token);
 	});
 });

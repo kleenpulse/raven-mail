@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { z } from "zod";
 import { assertSameOrigin, HttpError, json, parseWith, readJson, requireApiSession, route } from "@/lib/server/guard";
-import { encryptSession, SESSION_COOKIE } from "@/lib/session";
+import { decryptSession, encryptSession, RENEW_AFTER_MS, SESSION_COOKIE } from "@/lib/session";
 import { makeSession } from "@/test/helpers/session";
 import { cookieState } from "@/test/state";
 
@@ -156,6 +156,13 @@ describe("requireApiSession", () => {
 		const session = makeSession();
 		cookieState.set(SESSION_COOKIE, encryptSession(session));
 		expect(await requireApiSession()).toEqual(session);
+	});
+
+	test("renews a cookie that is more than a day old, so active use never signs out", async () => {
+		const issuedAt = Date.now() - 13 * RENEW_AFTER_MS;
+		cookieState.set(SESSION_COOKIE, encryptSession(makeSession({ issuedAt })));
+		await requireApiSession();
+		expect(decryptSession(cookieState.get(SESSION_COOKIE)!)!.issuedAt).toBeGreaterThan(issuedAt);
 	});
 });
 

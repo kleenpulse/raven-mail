@@ -13,6 +13,7 @@ export type MailSession = {
   imap: ServerEndpoint;
   smtp: ServerEndpoint;
   createdAt: number;
+  issuedAt?: number;
   /** The user's own TypeSafe key (BYOK). Lives and dies with this cookie. */
   jevKey?: string;
   /** Dev-only local mailbox — set by devLoginAction, never honored in production. */
@@ -67,15 +68,26 @@ export async function getSession(): Promise<MailSession | null> {
   return decryptSession(token);
 }
 
+export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 14;
+export const RENEW_AFTER_MS = 1000 * 60 * 60 * 24;
+
 export async function setSession(session: MailSession): Promise<void> {
   const store = await cookies();
-  store.set(SESSION_COOKIE, encryptSession(session), {
+  store.set(SESSION_COOKIE, encryptSession({ ...session, issuedAt: Date.now() }), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 14,
+    maxAge: SESSION_MAX_AGE_S,
   });
+}
+
+export function needsRenewal(session: MailSession, now = Date.now()): boolean {
+  return session.issuedAt === undefined || now - session.issuedAt >= RENEW_AFTER_MS;
+}
+
+export async function renewSession(session: MailSession): Promise<void> {
+  if (needsRenewal(session)) await setSession(session);
 }
 
 export async function clearSession(): Promise<void> {
