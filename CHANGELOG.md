@@ -11,6 +11,13 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- After you open an email, the Back button (on your mouse, keyboard,
+  browser or phone) now takes you back to the email list. Before, it
+  skipped the list and took you to the page you were on before Mail,
+  often the Overview.
+
 ## [0.18.4] - 2026-12-01
 
 ### Fixed

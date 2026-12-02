@@ -82,6 +82,29 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 		selectedRef.current = listUid;
 	}, [listUid]);
 
+	const pushedOpen = React.useRef(false);
+	React.useEffect(() => {
+		if (!uid) pushedOpen.current = false;
+	}, [uid]);
+
+	const openUid = (key: string) => {
+		if (selectedRef.current || inDrafts) {
+			void setUid(key);
+			return;
+		}
+		pushedOpen.current = true;
+		void setUid(key, { history: "push" });
+	};
+
+	const closeReader = () => {
+		if (pushedOpen.current) {
+			pushedOpen.current = false;
+			window.history.back();
+			return;
+		}
+		void setUid(null);
+	};
+
 	const goPrev = () => {
 		const prev = index > 0 ? rows[index - 1] : undefined;
 		if (prev) void setUid(prev.key);
@@ -113,12 +136,12 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 		// Caps Lock shouldn't matter; Shift+letter belongs to the reader's keys (Shift+U, Shift+F).
 		const key = e.key.length === 1 ? (e.shiftKey ? "" : e.key.toLowerCase()) : e.key;
 		if (key === "Escape") {
-			void setUid(null);
+			closeReader();
 			return;
 		}
 		if (key === "u" || key === "Backspace") {
 			e.preventDefault();
-			void setUid(null);
+			closeReader();
 			return;
 		}
 		if (key === "g") {
@@ -135,11 +158,11 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 		if (!rows.length) return;
 		if (key === "j" || key === "ArrowDown") {
 			e.preventDefault();
-			if (index < 0) void setUid(rows[0]!.key);
+			if (index < 0) openUid(rows[0]!.key);
 			else void goNext();
 		} else if (key === "k" || key === "ArrowUp") {
 			e.preventDefault();
-			if (index < 0) void setUid(rows[0]!.key);
+			if (index < 0) openUid(rows[0]!.key);
 			else goPrev();
 		}
 	});
@@ -164,7 +187,13 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 	}, [activeFolder]);
 	const handleRestored = React.useCallback(
 		(restoredFolder: string, restoredUid: string) => {
-			if (folderRef.current === restoredFolder) void setUid(restoredUid);
+			if (folderRef.current !== restoredFolder) return;
+			if (selectedRef.current) {
+				void setUid(restoredUid);
+				return;
+			}
+			pushedOpen.current = true;
+			void setUid(restoredUid, { history: "push" });
 		},
 		[setUid],
 	);
@@ -174,12 +203,13 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 	const handleRemoved = (removedUid: string) => {
 		if (selectedRef.current !== removedUid) return;
 		if (!wide || !desktop) {
-			void setUid(null);
+			closeReader();
 			return;
 		}
 		const at = rowOf(rows, removedUid);
 		const neighbour = at < 0 ? undefined : (rows[at + 1] ?? rows[at - 1]);
-		void setUid(neighbour?.key ?? null);
+		if (neighbour) void setUid(neighbour.key);
+		else closeReader();
 	};
 
 	const nav: ReaderNav | null =
@@ -259,7 +289,7 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 							selectedUid={selectedUid}
 							openDraftUid={openDraftUid}
 							visible={!readerVisible || (!wide && desktop)}
-							onSelectUid={(next) => void setUid(next ?? "")}
+							onSelectUid={(next) => (next ? openUid(next) : closeReader())}
 						/>
 					</section>
 
@@ -281,7 +311,7 @@ export function AppShell({ initialLayout }: { initialLayout: MailLayout }) {
 							wide={wide}
 							nav={nav}
 							onToggleWide={toggleWide}
-							onBack={() => void setUid(null)}
+							onBack={closeReader}
 							onRemoved={handleRemoved}
 							onRestored={handleRestored}
 							onOpenReply={handleReply}
