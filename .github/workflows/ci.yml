@@ -14,8 +14,13 @@ concurrency:
 
 jobs:
   check:
+    name: check (${{ matrix.task }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, typecheck, test, build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,10 +35,11 @@ jobs:
         run: bun scripts/check-payload.ts
 
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run test
+      - name: bun run ${{ matrix.task }}
+        if: matrix.task != 'build'
+        run: bun run ${{ matrix.task }}
       - name: Build
+        if: matrix.task == 'build'
         run: bun run build
         env:
           SESSION_SECRET: ci-only-not-a-real-secret-0123456789abcdef
