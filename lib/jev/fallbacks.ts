@@ -27,7 +27,7 @@ export function fallbackReason(err: unknown, timedOut = false): FallbackReason {
   return "other";
 }
 
-export function recordFallback(apiKey: string, source: "user" | "server", reason: FallbackReason, err?: unknown) {
+export function recordFallback(apiKey: string, source: "user" | "server", reason: FallbackReason, err?: unknown, engine: "jev" | "subq" = "jev") {
   const last = { reason, at: new Date().toISOString() };
   const entry = fallbacksByKey.get(apiKey) ?? { count: 0, last: null };
   fallbacksByKey.delete(apiKey);
@@ -38,9 +38,10 @@ export function recordFallback(apiKey: string, source: "user" | "server", reason
   fallbackTotals.last = last;
   if (loggedReasons.has(reason)) return;
   loggedReasons.add(reason);
+  const name = engine === "subq" ? "SubQ" : "Jev";
   // Never the key or the request: only what kind of failure it was.
-  const detail = err instanceof APIError ? `${err.name} ${err.status}` : err instanceof Error ? err.name : "key rejected earlier, Jev skipped";
-  console.warn(`[jev] ${source} key: Jev failed (${reason}, ${detail}), Kage answered. Later "${reason}" failures are counted on /dev/kage, not logged.`);
+  const detail = err instanceof APIError ? `${err.name} ${err.status}` : err instanceof Error ? err.name : `key rejected earlier, ${name} skipped`;
+  console.warn(`[jev] ${source} key: ${name} failed (${reason}, ${detail}), Kage answered. Later "${reason}" failures are counted on /dev/kage, not logged.`);
 }
 
 /** One key's count, for its own JevStatus. */

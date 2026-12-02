@@ -10,7 +10,7 @@ import { jevTriage } from "@/lib/triage/jev";
 /** A client that answers with fixed answers, stamped as Kage or Jev. */
 function fixed(model: string, answers: Record<string, unknown>): Jev {
   const client = { systemOne: async () => ({ model, answers }) } as unknown as DecisionClient;
-  return { client, source: "kage" };
+  return model.startsWith("kage") ? { client, source: "kage", engine: "kage" } : { client, source: "server", engine: "jev" };
 }
 
 describe("arbitrate", () => {

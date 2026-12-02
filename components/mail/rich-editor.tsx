@@ -16,6 +16,7 @@ import { IMAGE_MAX_WIDTH, InlineImage, type ImageSource } from "@/components/mai
 export type RichEditorApi = {
 	/** Puts images at a point on screen (a drop), or where the cursor is. */
 	insertImages: (images: { cid: string; alt: string; width?: number }[], at?: { x: number; y: number }) => void;
+	insertDraft: (text: string) => void;
 };
 
 // ⌘/Ctrl+Enter sends (compose listens on the dock); StarterKit would insert a line break.
@@ -163,6 +164,9 @@ export function RichEditor({
 				const chain = editor.chain().focus();
 				if (pos === undefined) chain.insertContent(nodes).run();
 				else chain.insertContentAt(pos, nodes).run();
+			},
+			insertDraft(text) {
+				editor.chain().focus().insertContentAt(0, textToHtml(text)).run();
 			},
 		};
 		return () => {

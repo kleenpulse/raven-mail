@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAccount } from "@/components/providers/account-provider";
 import { qk } from "@/lib/query-keys";
 import type { TriageResult } from "@/lib/mail/types";
+import { engineName } from "@/lib/jev/engines";
 
 export type DeepTriageItem = { folder: string; uid: string; messageId?: string; triage: TriageResult };
 export type DeepTriage = { items: DeepTriageItem[]; triagedAt: string };
@@ -50,7 +51,8 @@ export function useDeepTriage() {
 		},
 		onSuccess: (result) => {
 			client.setQueryData(key, result);
-			const by = result.items.some((i) => i.triage.source === "jev") ? "Jev" : result.items.some((i) => i.triage.source === "kage") ? "Kage" : "Raven";
+			const engine = (["jev", "subq", "kage"] as const).find((e) => result.items.some((i) => i.triage.source === e));
+			const by = engine ? engineName(engine) : "Raven";
 			toast.success(`${by} triaged ${result.items.length} recent ${result.items.length === 1 ? "email" : "emails"}`);
 		},
 		onError: (err) => toast.error(err instanceof Error ? err.message : "Deep triage failed"),

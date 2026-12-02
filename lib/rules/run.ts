@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { ruleMessageFingerprint, sealRow } from "@/lib/db/sealed";
 import { tenantKey } from "@/lib/integrations/crypto";
 import { IntegrationError } from "@/lib/integrations/errors";
-import { jevFor } from "@/lib/jev/client";
-import { answeredBy, type DecisionClient } from "@/lib/kage";
+import { jevFor, type Jev } from "@/lib/jev/client";
+import { answeredBy } from "@/lib/kage";
 import { devMoveWithUids, devRulesBatch, devSetFlags, isDevSession } from "@/lib/mail/dev-store";
 import { moveWithUids, resolveSpecial, rulesBatch, setFlags } from "@/lib/mail/imap";
 import { getSnapshot, invalidateSnapshot } from "@/lib/mail/snapshot";
@@ -33,10 +33,10 @@ const PROTECTED_DAYS = 30;
 export type EventDetails = { subject: string; from: string; folder: string; uid: string; dest?: string; newUid?: string; why: string };
 
 /** Jev with Kage behind it when there's a key, Kage alone without one. */
-function engineFor(session: MailSession): DecisionClient {
+function engineFor(session: MailSession): Jev {
 	const jev = jevFor(session);
 	if (!jev) throw new IntegrationError("rules_no_engine");
-	return jev.client;
+	return jev;
 }
 
 /**
@@ -64,7 +64,7 @@ function batch(session: MailSession, uids: string[] | null, limit: number) {
 
 /** Each message judged against `rules`, at most CONCURRENCY engine calls at once. */
 async function judgeAll(
-	client: DecisionClient,
+	jev: Jev,
 	rulesFor: (m: MailSummary) => RuleInput[],
 	messages: MailSummary[],
 	signal?: AbortSignal,
@@ -80,8 +80,8 @@ async function judgeAll(
 			let engine: RuleEngine = "kage";
 			try {
 				for (const [i, { ruleIds, request }] of ruleRequests(rules, { subject: m.subject, from: m.from.address, snippet: m.preview }).entries()) {
-					const result = await client.systemOne(request, { signal });
-					if (i === 0) engine = answeredBy(result);
+					const result = await jev.client.systemOne(request, { signal });
+					if (i === 0) engine = answeredBy(result, jev.engine);
 					for (const [id, p] of readAnswers(ruleIds, result.answers)) probabilities.set(id, p);
 				}
 			} catch (err) {
@@ -112,7 +112,7 @@ export async function runRules(
 	const key = tenantKey(session);
 	const rules = (await getRules(session)).filter((r) => r.enabled);
 	if (rules.length === 0) return { checked: 0, judged: 0, applied: 0, engine: null };
-	const client = engineFor(session);
+	const jev = engineFor(session);
 	const { folder, uidValidity, messages } = await batch(session, uids ? uids.slice(0, RUN_UID_LIMIT) : null, RUN_RECENT);
 
 	const fingerprint = (rule: RuleInput, m: MailSummary) =>
@@ -122,7 +122,7 @@ export async function runRules(
 
 	const protects = rules.some((r) => REMOVING_ACTIONS.has(r.action));
 	const keep = protects ? await protectedSenders(session) : new Set<string>();
-	const results = await judgeAll(client, fresh, messages, signal);
+	const results = await judgeAll(jev, fresh, messages, signal);
 
 	const winners: Claimed[] = [];
 	let moves = 0;
@@ -232,12 +232,12 @@ export async function previewRule(
 	input: { id?: string; criteria: string; action: RuleAction; folder?: string },
 	signal?: AbortSignal,
 ): Promise<PreviewItem[]> {
-	const client = engineFor(session);
+	const jev = engineFor(session);
 	const candidate: RuleInput = { id: input.id ?? "preview", criteria: input.criteria.trim(), action: input.action, folder: input.folder };
 	const rules = previewContext(await getRules(session), candidate);
 	const { messages } = await batch(session, null, RUN_RECENT);
 	const keep = rules.some((r) => REMOVING_ACTIONS.has(r.action)) ? await protectedSenders(session) : new Set<string>();
-	const results = await judgeAll(client, () => rules, messages, signal);
+	const results = await judgeAll(jev, () => rules, messages, signal);
 	return messages
 		.flatMap((m) => {
 			const result = results.get(m.uid);

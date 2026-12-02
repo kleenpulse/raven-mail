@@ -47,6 +47,7 @@ import { base64ToBytes, bytesToBase64, canPreview } from "@/lib/mail/attachment"
 import { useAttachmentPreview } from "@/components/mail/attachment-preview";
 import { resolveSpecialFolder } from "@/lib/mail/folders";
 import type { ComposeDraft } from "@/lib/mail/types";
+import { DraftAssist } from "@/components/subq/draft-assist";
 
 /** Files the preview can't show: the bytes are already here, so save them without asking the server. */
 function downloadAttachment(file: { filename: string; contentBase64: string }) {
@@ -703,6 +704,11 @@ export function ComposeDock() {
                 <BellRing />
                 {draft.remind && <span className="hidden sm:inline">{choiceLabel(draft.remind)}</span>}
               </RemindMenu>
+              <DraftAssist
+                key={session}
+                source={mode === "reply" || mode === "replyAll" ? draft.source : undefined}
+                onInsert={(text) => editorRef.current?.insertDraft(text)}
+              />
               <div className="ml-auto flex items-center gap-2">
                 <span className="hidden items-center gap-1 text-[11px] text-ink-2 sm:inline-flex">
                   <Kbd>{mod}</Kbd>

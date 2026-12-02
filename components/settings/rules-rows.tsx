@@ -16,6 +16,7 @@ import { toApiError } from "@/lib/api-error";
 import { formatRelative } from "@/lib/format";
 import { RULE_ACTIONS, RULE_CRITERIA_MAX, RUN_RECENT, type PreviewItem, type RuleAction, type RuleDTO } from "@/lib/rules/types";
 import { cn } from "@/lib/utils";
+import { engineName } from "@/lib/jev/engines";
 
 const ACTION_LABEL: Record<RuleAction, string> = {
 	move: "Move to a folder",
@@ -128,7 +129,7 @@ export function RulesListRow() {
 							<p className="text-[12px] text-ink-2">
 								{data.engine === null
 									? "Rules can't run here: Kage is off and there's no Jev key."
-									: `Rules run while Raven is open, on new mail and when you click Run. ${data.engine === "jev" ? "Jev" : "Kage, Raven's built-in engine,"} decides.`}
+									: `Rules run while Raven is open, on new mail and when you click Run. ${data.engine === "kage" ? "Kage, Raven's built-in engine," : engineName(data.engine)} decides.`}
 							</p>
 						</div>
 					</div>

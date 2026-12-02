@@ -9,7 +9,7 @@ import type { PersonRef } from "@/lib/insights/types";
 
 const request = { state: { question: "receipts" }, questions: { pick: choice("Which?", { receipts: "Receipts", other: "None of these" }) } };
 const failing = (err: Error): DecisionClient => ({ systemOne: mock(async () => Promise.reject(err)) as DecisionClient["systemOne"] });
-const kageJev: Jev = { client: kage, source: "kage" };
+const kageJev: Jev = { client: kage, source: "kage", engine: "kage" };
 
 afterEach(() => {
   delete process.env.KAGE;
@@ -31,8 +31,10 @@ describe("kage client", () => {
   test("answers like Jev and names itself", async () => {
     const res = await kage.systemOne(request);
     expect(res.model).toBe(KAGE_MODEL);
-    expect(answeredBy(res)).toBe("kage");
-    expect(answeredBy({ model: "jev-1.13.0" })).toBe("jev");
+    expect(answeredBy(res, "jev")).toBe("kage");
+    expect(answeredBy({ model: "jev-1.13.0" }, "jev")).toBe("jev");
+    expect(answeredBy({ model: "snap-custom" }, "subq")).toBe("subq");
+    expect(answeredBy(res, "subq")).toBe("kage");
   });
 
   test("an aborted signal aborts", async () => {

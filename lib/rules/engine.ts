@@ -65,7 +65,7 @@ export type DecisionOutcome = "applied" | "below" | "protected" | "earlier";
 export type Decision = { rule: RuleInput; probability: number; outcome: DecisionOutcome; why: string };
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
-const ENGINE_NAME: Record<RuleEngine, string> = { jev: "Jev", kage: "Kage" };
+const ENGINE_NAME: Record<RuleEngine, string> = { jev: "Jev", subq: "SubQ", kage: "Kage" };
 
 /** Long wording, cut back to a whole word. */
 function quote(criteria: string): string {

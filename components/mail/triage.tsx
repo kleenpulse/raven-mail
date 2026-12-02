@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { heuristicTriage } from "@/lib/triage/heuristic";
 import { useDeepTriageMap } from "@/hooks/use-deep-triage";
 import type { TriageResult } from "@/lib/mail/types";
+import { engineName } from "@/lib/jev/engines";
 
 const CATEGORY_LABEL: Record<TriageResult["category"], string> = {
 	primary: "Primary",
@@ -97,7 +98,7 @@ export function TriageBadge({
 				{CATEGORY_LABEL[result.category]}
 			</span>
 			{result.source !== "heuristic" && (
-				<span className="font-mono text-[10.5px] tracking-[0.08em] uppercase">· {result.source === "kage" ? "Kage" : "Jev"}</span>
+				<span className="font-mono text-[10.5px] tracking-[0.08em] uppercase">· {engineName(result.source)}</span>
 			)}
 		</span>
 	);

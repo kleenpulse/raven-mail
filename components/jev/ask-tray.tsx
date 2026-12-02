@@ -7,6 +7,7 @@ import { useAskStore } from "@/components/jev/ask-store";
 import { AnswerCard, StageTrail } from "@/components/jev/ask-answer";
 import { useAsk, type AskOptions } from "@/components/jev/use-ask";
 import { useAskName } from "@/components/jev/ask-name";
+import { isNestedScroller } from "@/components/jev/nested-scroller";
 import { useOverview } from "@/hooks/use-overview";
 import { useDeepTriage } from "@/hooks/use-deep-triage";
 import { INTENT_META, SUGGESTED_INTENTS } from "@/lib/jev/ask/catalog";
@@ -23,7 +24,9 @@ const JITTER_PX = 6;
 /**
  * Visible at the top and while scrolling up, hidden while scrolling down.
  * Each page owns its scroller inside <main>, so this listens in the capture
- * phase (scroll doesn't bubble) and tracks every scroller separately.
+ * phase (scroll doesn't bubble) and tracks every page scroller separately.
+ * A scroller inside another one (the brief's note, a card's list) belongs to
+ * its card, so scrolling it leaves the tray alone.
  */
 function useShowOnScrollUp(resetKey: string) {
 	// Hidden only for the key it was hidden on, so a new page starts visible.
@@ -34,7 +37,7 @@ function useShowOnScrollUp(resetKey: string) {
 		const last = new WeakMap<Element, number>();
 		const onScroll = (e: Event) => {
 			const el = e.target;
-			if (!(el instanceof Element) || !el.closest("main")) return;
+			if (!(el instanceof Element) || !el.closest("main") || isNestedScroller(el)) return;
 			const top = el.scrollTop;
 			const prev = last.get(el);
 			if (top <= TOP_PX) {

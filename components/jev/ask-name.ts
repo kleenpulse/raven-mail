@@ -2,15 +2,19 @@
 
 import { useAccount } from "@/components/providers/account-provider";
 import { useAskStore, type AskTurn } from "@/components/jev/ask-store";
-import type { JevStatus } from "@/lib/jev/client";
+import type { JevStatus, KeyStatus } from "@/lib/jev/client";
+import { engineName, inEngineOrder, isEngine, providerEngine, type EngineName, type Provider } from "@/lib/jev/engines";
 
 /**
- * Who answers Ask in this session, as the UI names it. With no working Jev
- * key (none set, or TypeSafe rejected it at the server's last check) Kage
- * answers, so the button reads "Ask Kage".
+ * Who answers Ask in this session, as the UI names it. The server's order:
+ * the user's own keys before the deployment's, Jev before SubQ. With no
+ * working key Kage answers, so the button reads "Ask Kage".
  */
-export function askName(status: JevStatus): "Jev" | "Kage" {
-	return status.kage && !(status.source !== null && status.live) ? "Kage" : "Jev";
+export function askName(status: JevStatus): EngineName {
+	const keys: Record<Provider, KeyStatus | undefined> = { typesafe: status, subq: status.subq };
+	const first = inEngineOrder((source, provider) => (keys[provider]?.source === source && keys[provider]?.live ? provider : null))[0];
+	if (first) return engineName(providerEngine(first.provider));
+	return status.kage ? "Kage" : "Jev";
 }
 
 /**
@@ -18,11 +22,10 @@ export function askName(status: JevStatus): "Jev" | "Kage" {
  * (expired, revoked), and then every answer comes from the Kage fallback, so
  * this beats the guess from the key. Keyword and suggested answers name no engine.
  */
-export function answeredBy(turns: AskTurn[]): "Jev" | "Kage" | null {
+export function answeredBy(turns: AskTurn[]): EngineName | null {
 	for (let i = turns.length - 1; i >= 0; i--) {
 		const source = turns[i]!.answer?.plan.source;
-		if (source === "jev") return "Jev";
-		if (source === "kage") return "Kage";
+		if (isEngine(source)) return engineName(source);
 	}
 	return null;
 }

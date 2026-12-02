@@ -9,7 +9,7 @@ export function testJev(): Jev | null {
 }
 
 export function fakeJevAccess(source: Jev["source"]): Jev {
-	return { client: fakeJev.client as unknown as Jev["client"], source };
+	return { client: fakeJev.client as unknown as Jev["client"], source, engine: source === "kage" ? "kage" : "jev" };
 }
 
 type Answer = Record<string, unknown>;

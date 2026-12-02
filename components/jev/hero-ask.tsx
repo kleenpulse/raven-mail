@@ -5,7 +5,7 @@ import { ArrowUp, Sparkles } from "lucide-react";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { useAskStore } from "@/components/jev/ask-store";
 import { useAnsweredBy } from "@/components/jev/ask-name";
-import type { DecisionEngine } from "@/lib/jev/client";
+import { engineName, type DecisionEngine } from "@/lib/jev/engines";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { TOUR_TARGET, tourAttr } from "@/components/tour/anchors";
@@ -32,8 +32,8 @@ export function HeroAsk({
 	const [focused, setFocused] = React.useState(false);
 	// A dead key still reads "jev" on the server; the last answer knows better.
 	const answered = useAnsweredBy();
-	const engine: DecisionEngine | null = answered ? (answered === "Kage" ? "kage" : "jev") : keyEngine;
-	const name = engine === "kage" ? "Kage" : "Jev";
+	const name = answered ?? (keyEngine ? engineName(keyEngine) : "Jev");
+	const engine = answered !== null || keyEngine !== null;
 	const typed = useTypewriter([`Just ask ${name} anything!`, ...suggestions], { paused: focused || value.length > 0 });
 	const setHeroVisible = useAskStore((s) => s.setHeroVisible);
 
@@ -93,9 +93,9 @@ export function HeroAsk({
 			</div>
 
 			<Tip
-				label={engine === "jev" ? "Jev · live" : engine === "kage" ? "Kage · built-in engine, no key needed" : "Jev · heuristic mode (no API key)"}
+				label={!engine ? "Jev · heuristic mode (no API key)" : name === "Kage" ? "Kage · built-in engine, no key needed" : `${name} · live`}
 				type="submit"
-				aria-label={value ? `Ask ${name}` :engine === "jev" ? "Jev is live" : engine === "kage" ? "Kage is live" : "Jev runs in heuristic mode"}
+				aria-label={value ? `Ask ${name}` : engine ? `${name} is live` : "Jev runs in heuristic mode"}
 				className={cn(
 					"group relative hidden size-[88px] shrink-0 place-items-center rounded-full bg-sheet ring-1 ring-border transition-[transform,box-shadow] duration-300 sm:grid",
 					"hover:shadow-lift active:scale-95 dark:bg-card-nested dark:ring-glass-border dark:hover:shadow-glow",

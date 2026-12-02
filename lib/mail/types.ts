@@ -105,7 +105,7 @@ export type TriageResult = {
   urgency: number;
   needsReply: boolean;
   confidence: number;
-  source: "jev" | "kage" | "heuristic";
+  source: "jev" | "subq" | "kage" | "heuristic";
 };
 
 export type ActionResult<T = unknown> =

@@ -39,7 +39,7 @@ const OFF: ArbitrationThresholds = { intent: 0, category: 0, needsReply: 0 };
 const THRESHOLDS = Array.from({ length: 20 }, (_, i) => i / 20);
 /** Same margin as the regression gate's error metrics (lib/dev/kage-eval.ts). */
 const ECE_MARGIN = 0.02;
-const jev = { client: kage, source: "kage" as const };
+const jev = { client: kage, source: "kage" as const, engine: "kage" as const };
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const r3 = (n: number) => Math.round(n * 1000) / 1000;

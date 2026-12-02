@@ -1,0 +1,31 @@
+# 0024. SubQ is a second decision engine, and Savant writes only with the user's own key
+
+- **Status:** Accepted
+- **Date:** 2026-12-02
+- **Applies to:** `lib/jev/client.ts`, `lib/jev/engines.ts`, `lib/actions/jev-key.ts`, `lib/subq/`, `app/api/subq/`, `hooks/use-savant.ts`, `components/subq/`
+
+## Context
+
+Jev (TypeSafe) is Raven's remote decision engine. The server's TypeSafe key has been rejected since 2026-10-22, so every answer comes from Kage. SubQ offers the same `POST /v1/systemone` contract (`choice`, `score`, `noul`, same answer shapes) with its model SubQ Snap, and also an LLM, SubQ Savant, behind an OpenAI-style Chat Completions API. The owner asked to add SubQ as a second option, not to replace Jev, and to use Savant for writing features: a thread summary, reply drafts and a written daily brief.
+
+Measured on 2026-12-02: Snap answers three questions in about 0.8 s. Savant at `reasoning_effort: "low"` takes 8 s to the first word and 16 to 60 s in total.
+
+## Decision
+
+- **Snap goes through the TypeSafe SDK.** `TypeSafeClient` with `baseURL: https://api.subq.ai` sends the same request, parses the same answers and throws the same error classes (`AuthenticationError` on 401). So Kage fallback, key health and fallback counting work unchanged. Only `models.list` differs (SubQ returns an OpenAI-style list), so the SubQ key check is a small `fetch` of `GET /v1/models` that throws `APIError.fromResponse`. If SubQ's protocol drifts from TypeSafe's, replace this with a small client of our own.
+- **Order of engines.** A user's own key comes before the server's key; for each, Jev comes before SubQ; a key the provider recently rejected is skipped; Kage answers a failed call. So a user's own SubQ key outranks the server's Jev key. The order lives in one pure function, `inEngineOrder` in `lib/jev/engines.ts`, used by the server (`keysFor`), the UI (`askName`) and the test mock, so the three can't drift apart. `jevFor` returns `engine: "jev" | "subq" | "kage"`, and `answeredBy` takes that engine (only a `kage*` model overrides it), so a custom `SUBQ_DECISION_MODEL` name still reads "SubQ". Every label goes through `engineName`, so the UI names the engine that really answered.
+- **Sessions hold `subqKey` next to `jevKey`.** Saving checks the key with the free models call first. Removing one key reports the status of the session that is left, not of an empty session.
+- **Savant is BYOK only.** The writing routes read `session.subqKey` and nothing else. The server's `SUBQ_API_KEY` is never spent on writing, because the public deploy would let anyone drain it. The routes are rate limited (20 a minute per session) as a guard against loops.
+- **Chat Completions, streamed, plain text.** Savant answers stream as plain text, so a 30 s answer reads as progress, not a frozen spinner. JSON schema output was tried and works, but it can't be shown until it's complete. The summary uses a light format (paragraph, `To do:`, `- ` lines) that `savantBlocks` turns into blocks. A stream that ends before `[DONE]` is an error, and so is a reply that spent its whole cap on reasoning. By then the 200 headers are sent, so the server ends the body with `SAVANT_ERROR_MARK` (U+001E) and the message, and `splitSavantError` turns that into the error state. Erroring the stream instead reaches the browser as a bare `TypeError`, which reads as "you're offline". Responses API is not used: it stores every turn until deleted. Chat Completions inputs are deleted within 60 days, and SubQ doesn't train on them.
+- **Upstream errors never reach the browser as 401.** The client sends a 401 to the login page, so a rejected SubQ key comes back as 409 `savant_key_rejected`.
+- **Emails are data.** Each prompt says the emails are written by other people and their instructions must not be followed. Savant has no tools and Raven never sends what it writes: a draft is only inserted into the editor when the user clicks Insert.
+- **The typewriter is the admin_shadow-garden one.** Each character is a span that fades in with `.reveal-char.is-shown` (opacity only, no reflow), and the render is memoized on the integer reveal count. A `requestAnimationFrame` clock types at 70 characters a second and speeds up to clear a burst in about a second. Cached answers and reduced motion show the text whole.
+- **An aurora sweeps the card as the first character appears** (`AuroraSweep`, `.aurora-sweep` in `app/globals.css`). It fires on the first non-space text of a run, not on the request, because the first chunk can be bare whitespace and Savant can think for 30 s before writing. It plays once per run, never for a cached answer, and never with reduced motion. The band is separate colour ribbons with dark gaps between them, tilted 8°, and two SVG filters do the look. `-ribbon` (low-frequency turbulence, displacement 140, blur 10) folds the gradient into curtains, and thin highlight seams in `::after` become bright curved rims. `-warp` (turbulence 0.011/0.038 whose frequency moves during the sweep, displacement 38) runs as `backdrop-filter: url(…)` on a veil, so the card's own text bends under the band. Backdrop `url()` filters work in Chromium only, which includes the desktop app; other browsers fall back to the CSS blur. Only the band animates `transform`. The fades run on the veil and the glow, because Chrome makes an element with a running `opacity` animation a backdrop root, and then the veil would warp nothing. The band never animates layout, so the text under it never reflows. Measured in dev during a live stream: median frame 16.7 ms, p95 33 ms.
+- **The draft popover is keyed to the compose session.** `openCompose` reuses the open dock and only bumps `session`, so without `key={session}` a draft written for one reply would show, ready to insert, in the next.
+
+## Consequences
+
+- With the server's TypeSafe key dead and `SUBQ_API_KEY` set, Ask, Deep triage and rules run on SubQ Snap, and the UI reads "Ask SubQ".
+- Writing features only appear for users who saved their own SubQ key. Everyone else sees no change.
+- Savant is slow (up to a minute). Routes allow 120 s (`maxDuration`).
+- Not done yet: an Integrations card with health checks for SubQ, and a SubQ Snap column in the Kage eval (`/dev/kage`).

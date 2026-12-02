@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SIGNATURE_MAX } from "@/lib/mail/signature";
 import { HOME_TABS, OPTIONAL_TABS, TAB_LABEL, type HomeTab } from "@/lib/mail/split-inbox";
 import { useAccount } from "@/components/providers/account-provider";
-import { useAskName } from "@/components/jev/ask-name";
+import { askName as answeringEngine, useAskName } from "@/components/jev/ask-name";
 import { centerOf, revealTheme, type ThemeChoice } from "@/components/shell/theme-toggle";
 import { sectionEntries, type SectionId, type SettingEntry } from "@/components/settings";
 import {
@@ -42,8 +42,8 @@ import { EntryList, useReleases } from "@/components/whats-new/whats-new";
 import { forgetWeatherPlace, useTemperatureUnit, type TemperatureUnit } from "@/hooks/use-local-weather";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useRefreshIntegrations } from "@/hooks/use-integrations";
-import { removeJevKeyAction, saveJevKeyAction } from "@/lib/actions/jev-key";
-import type { JevStatus } from "@/lib/jev/client";
+import { removeJevKeyAction, removeSubqKeyAction, saveJevKeyAction, saveSubqKeyAction } from "@/lib/actions/jev-key";
+import type { JevStatus, KeyStatus } from "@/lib/jev/client";
 import type { FallbackReason } from "@/lib/jev/fallbacks";
 import { Input } from "@/components/ui/input";
 import { APP_VERSION } from "@/lib/changelog/seen";
@@ -559,21 +559,21 @@ function SignOutRow() {
 	);
 }
 
-const FALLBACK_CAUSE: Record<FallbackReason, string> = {
-	auth: "TypeSafe refused the key",
-	rate_limit: "of TypeSafe's rate limit",
-	timeout: "Jev took too long",
-	network: "TypeSafe couldn't be reached",
-	server: "TypeSafe had an outage",
+const fallbackCause = (company: string, engine: string): Record<FallbackReason, string> => ({
+	auth: `${company} refused the key`,
+	rate_limit: `of ${company}'s rate limit`,
+	timeout: `${engine} took too long`,
+	network: `${company} couldn't be reached`,
+	server: `${company} had an outage`,
 	other: "of an error",
-};
+});
 
 /** "Kage answered 3 times instead, last because Jev took too long." Empty when Jev never failed. */
-function fallbackLine(status: JevStatus): string {
-	const fallbacks = status.fallbacks;
+function fallbackLine(key: KeyStatus, company: string, engine: string): string {
+	const fallbacks = key.fallbacks;
 	if (!fallbacks?.count || !fallbacks.last) return "";
 	const times = fallbacks.count === 1 ? "once" : `${fallbacks.count} times`;
-	return ` Since this server started, Kage answered ${times} instead, last because ${FALLBACK_CAUSE[fallbacks.last.reason]}.`;
+	return ` Since this server started, Kage answered ${times} instead, last because ${fallbackCause(company, engine)[fallbacks.last.reason]}.`;
 }
 
 function jevStatusLine(status: JevStatus): string {
@@ -581,13 +581,54 @@ function jevStatusLine(status: JevStatus): string {
 		const whose = status.source === "user" ? `your key ending in ${status.hint}` : "this Raven's key";
 		return `TypeSafe isn't accepting ${whose} right now, so Ask and Deep triage run on Kage, Raven's built-in engine.`;
 	}
-	if (status.source === "user") return `Jev uses your key ending in ${status.hint}.${fallbackLine(status)}`;
-	if (status.source === "server") return `Jev uses this Raven's key. Add your own to use your TypeSafe account instead.${fallbackLine(status)}`;
+	const fallback = fallbackLine(status, "TypeSafe", "Jev");
+	if (status.source === "user") return `Jev uses your key ending in ${status.hint}.${fallback}`;
+	if (status.source === "server") return `Jev uses this Raven's key. Add your own to use your TypeSafe account instead.${fallback}`;
 	if (status.kage) return "No key yet, so Ask Jev and Deep triage run on Kage, Raven's built-in engine. It runs on this server and needs no account.";
 	return "Jev is off. Ask Jev uses free local rules until you add a key.";
 }
 
-function JevKeyRow() {
+export function subqStatusLine(status: JevStatus): string {
+	const key = status.subq;
+	const outranks = status.source === "server" && status.live ? ", even before this Raven's Jev key" : "";
+	const order = answeringEngine(status) === "Jev" ? " Jev still answers Ask first, because both keys are yours." : ` SubQ answers Ask${outranks}.`;
+	if (key.source && !key.live) {
+		const whose = key.source === "user" ? `your key ending in ${key.hint}` : "this Raven's key";
+		return `SubQ isn't accepting ${whose} right now, so SubQ is skipped.`;
+	}
+	const fallback = fallbackLine(key, "SubQ", "SubQ");
+	if (key.source === "user") return `SubQ uses your key ending in ${key.hint}. Summaries, reply drafts and the written brief are on.${order}${fallback}`;
+	if (key.source === "server") return `SubQ Snap uses this Raven's key when Jev has no working key. Add your own to turn on summaries, reply drafts and the written brief.${fallback}`;
+	return "No SubQ key yet. Add one to use SubQ Snap as a second engine and turn on summaries, reply drafts and the written brief.";
+}
+
+const KEY_ROWS = {
+	typesafe: {
+		id: "jev-key",
+		company: "TypeSafe",
+		console: "console.typesafe.ai",
+		href: "https://console.typesafe.ai/keys",
+		line: jevStatusLine,
+		source: (status: JevStatus) => status.source,
+		save: saveJevKeyAction,
+		remove: removeJevKeyAction,
+		saved: "Key saved. Jev now uses your TypeSafe account.",
+	},
+	subq: {
+		id: "subq-key",
+		company: "SubQ",
+		console: "console.subq.ai",
+		href: "https://console.subq.ai/api-keys",
+		line: subqStatusLine,
+		source: (status: JevStatus) => status.subq.source,
+		save: saveSubqKeyAction,
+		remove: removeSubqKeyAction,
+		saved: "Key saved. SubQ is on, with summaries, reply drafts and the written brief.",
+	},
+} as const;
+
+function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
+	const row = KEY_ROWS[provider];
 	const account = useAccount();
 	const router = useRouter();
 	const refreshIntegrations = useRefreshIntegrations();
@@ -597,6 +638,13 @@ function JevKeyRow() {
 	const [pending, startTransition] = React.useTransition();
 	const inputId = React.useId();
 	const errorId = React.useId();
+	const own = row.source(status) === "user";
+
+	const [seen, setSeen] = React.useState(account.jev);
+	if (seen !== account.jev) {
+		setSeen(account.jev);
+		setStatus(account.jev);
+	}
 
 	function applied(next: JevStatus, message: string) {
 		setStatus(next);
@@ -611,31 +659,31 @@ function JevKeyRow() {
 	function save(event: React.FormEvent) {
 		event.preventDefault();
 		startTransition(async () => {
-			const result = await saveJevKeyAction(key);
-			if (result.ok) applied(result.data, "Key saved. Jev now uses your TypeSafe account.");
+			const result = await row.save(key);
+			if (result.ok) applied(result.data, row.saved);
 			else setError(result.error);
 		});
 	}
 
 	function remove() {
 		startTransition(async () => {
-			const result = await removeJevKeyAction();
+			const result = await row.remove();
 			if (result.ok) applied(result.data, "Key removed from this device.");
 			else setError(result.error);
 		});
 	}
 
 	return (
-		<SettingRow id="jev-key" layout="stack">
+		<SettingRow id={row.id} layout="stack">
 			{(labelId) => (
 				<div className="flex flex-col gap-3">
 					<p className="flex items-center gap-2 text-[13px] text-ink-2">
 						<KeyRound className="size-3.5 shrink-0" aria-hidden />
-						<span aria-live="polite">{jevStatusLine(status)}</span>
+						<span aria-live="polite">{row.line(status)}</span>
 					</p>
 					<form onSubmit={save} className="flex flex-col gap-2 sm:flex-row sm:items-center">
 						<label htmlFor={inputId} className="sr-only">
-							TypeSafe API key
+							{row.company} API key
 						</label>
 						<Input
 							id={inputId}
@@ -645,7 +693,7 @@ function JevKeyRow() {
 								setKey(e.target.value);
 								setError(null);
 							}}
-							placeholder={status.source === "user" ? "Paste a new key to replace it" : "Paste your TypeSafe key"}
+							placeholder={own ? "Paste a new key to replace it" : `Paste your ${row.company} key`}
 							autoComplete="off"
 							spellCheck={false}
 							aria-describedby={error ? `${labelId} ${errorId}` : labelId}
@@ -656,7 +704,7 @@ function JevKeyRow() {
 							<Button type="submit" variant="surface" size="pill-sm" disabled={pending || !key.trim()}>
 								{pending ? "Checking…" : "Save key"}
 							</Button>
-							{status.source === "user" && (
+							{own && (
 								<Button type="button" variant="destructive" size="pill-sm" disabled={pending} onClick={remove}>
 									Remove
 								</Button>
@@ -670,13 +718,8 @@ function JevKeyRow() {
 					)}
 					<p className="text-[12px] text-ink-2">
 						Get a key at{" "}
-						<a
-							href="https://console.typesafe.ai/keys"
-							target="_blank"
-							rel="noreferrer"
-							className="text-signal-ink underline-offset-2 hover:underline dark:text-signal"
-						>
-							console.typesafe.ai
+						<a href={row.href} target="_blank" rel="noreferrer" className="text-signal-ink underline-offset-2 hover:underline dark:text-signal">
+							{row.console}
 						</a>
 						. Raven checks it once with a free call before saving.
 					</p>
@@ -894,7 +937,8 @@ const ROWS: Record<string, React.ComponentType> = {
 	"tour-replay": TourReplayRow,
 	identity: IdentityRow,
 	"sign-out": SignOutRow,
-	"jev-key": JevKeyRow,
+	"jev-key": () => <EngineKeyRow provider="typesafe" />,
+	"subq-key": () => <EngineKeyRow provider="subq" />,
 	build: BuildRow,
 	updates: UpdatesRow,
 	"whats-new": WhatsNewRow,

@@ -755,6 +755,127 @@ html[data-motion="reduce"] .letter-pull {
 	animation: none !important;
 }
 
+/* Streamed writing (SubQ): the admin_shadow-garden char typewriter. Opacity
+   only, no inline-block, so wrapping stays put and nothing reflows. */
+.reveal-char {
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+.reveal-char.is-shown {
+	opacity: 1;
+}
+
+/* The aurora that washes over a SubQ card as its first character appears.
+   Leading edge (bottom) is teal; the band tilts so the right side lands first.
+   The SVG filters in aurora-sweep.tsx fold the glow into curtains and refract
+   the card under the veil; these blurs are the fallback where url() filters
+   aren't supported on backdrops. */
+.aurora-sweep {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	overflow: hidden;
+	border-radius: inherit;
+	pointer-events: none;
+}
+.aurora-sweep-defs {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+}
+.aurora-sweep-band {
+	position: absolute;
+	inset-inline: -25%;
+	top: 0;
+	height: 110%;
+	transform: translateY(-100%);
+	animation: aurora-sweep 1.8s cubic-bezier(0.35, 0.1, 0.3, 1) forwards;
+}
+.aurora-sweep-veil {
+	animation: aurora-fade 1.8s linear forwards;
+	position: absolute;
+	inset: 10% 0;
+	backdrop-filter: blur(3px);
+	mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+}
+.aurora-sweep-glow {
+	position: absolute;
+	inset: 0;
+	--aurora-peak: 0.55;
+	animation: aurora-glow 1.8s linear forwards;
+	filter: blur(22px);
+	background: linear-gradient(
+		8deg,
+		transparent 2%,
+		oklch(0.82 0.13 180 / 0.75) 11%,
+		transparent 20%,
+		oklch(0.62 0.22 290) 29%,
+		oklch(0.66 0.28 330) 36%,
+		oklch(0.74 0.2 350 / 0.8) 42%,
+		transparent 52%,
+		oklch(0.86 0.19 125) 62%,
+		oklch(0.76 0.19 150) 70%,
+		transparent 80%,
+		oklch(0.55 0.14 250 / 0.6) 88%,
+		transparent 96%
+	);
+}
+.aurora-sweep-glow::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		8deg,
+		transparent 27%,
+		oklch(0.97 0.05 320 / 0.75) 30.5%,
+		transparent 33%,
+		transparent 56%,
+		oklch(0.98 0.06 130 / 0.55) 58.5%,
+		transparent 61%
+	);
+}
+.dark .aurora-sweep-glow {
+	--aurora-peak: 0.85;
+}
+@keyframes aurora-glow {
+	0% {
+		opacity: 0;
+	}
+	12%,
+	78% {
+		opacity: var(--aurora-peak);
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes aurora-sweep {
+	from {
+		transform: translateY(-100%);
+	}
+	to {
+		transform: translateY(91%);
+	}
+}
+@keyframes aurora-fade {
+	0% {
+		opacity: 0;
+	}
+	12%,
+	78% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.aurora-sweep {
+		display: none;
+	}
+}
+
 /* Overview board (react-grid-layout sets each tile's top, left and size
    inline). The library's own stylesheet is not imported: it paints in raw
    colours. Same rules, in tokens. Tiles only animate while editing, so

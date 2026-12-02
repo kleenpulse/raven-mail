@@ -1,6 +1,7 @@
 import { looksLikeQuestion } from "@/lib/jev/ask/question";
 import type { MessageKeyAction } from "@/lib/keyboard";
 import type { MailFolder } from "@/lib/mail/types";
+import type { EngineName } from "@/lib/jev/engines";
 
 /*
  * What the ⌘K palette lists, in order, for the typed text. Pure data: the
@@ -57,7 +58,7 @@ export type PaletteContext = {
   /** Sections whose settings rows match the text (`searchSettings`). */
   settingsHits: string[];
   /** Who answers Ask: Kage when there's no Jev key (`askName`). */
-  askName?: "Jev" | "Kage";
+  askName?: EngineName;
 };
 
 const ROLES: [NonNullable<MailFolder["specialUse"]>, string][] = [

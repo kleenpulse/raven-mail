@@ -11,6 +11,33 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- **SubQ** is now a second engine next to Jev. SubQ Snap can answer
+  Ask, Deep triage and your rules. Your own keys come first, then this
+  Raven's keys, and Jev comes before SubQ each time. So your own SubQ
+  key answers even when this Raven has a Jev key. Raven shows which
+  engine answered, so you may now see "Ask SubQ". You can save your own
+  SubQ key in Settings → Account.
+- Writing help, if you save your own SubQ key. SubQ Savant writes it
+  while you watch, with a soft wash of color as the first word
+  appears. Raven never sends anything for you.
+  - **Summarize** in the email reader tells you what the conversation
+    is about, plus a to-do list with any deadlines. Click its title to
+    fold it down to one line. When you come back to that email later,
+    the summary waits for you folded.
+  - **Draft** in a reply writes the reply. Pick a tone (short, friendly
+    or formal), add what it should say if you want, then insert it and
+    edit it.
+  - The **note** button on the Overview's daily brief turns today's
+    brief into a short paragraph.
+- Writing help only ever uses your own key, never the server's.
+
+### Fixed
+
+- Scrolling inside a card, like the daily brief's note, no longer hides
+  the Ask button. Only scrolling the page itself does.
+
 ## [0.18.5] - 2026-12-02
 
 ### Fixed

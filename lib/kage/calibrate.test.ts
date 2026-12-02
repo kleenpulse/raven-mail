@@ -6,7 +6,7 @@ import type { Jev } from "@/lib/jev/client";
 
 function fixed(model: string, answers: Record<string, unknown>): Jev {
   const client = { systemOne: async () => ({ model, answers }) } as unknown as DecisionClient;
-  return { client, source: "kage" };
+  return model.startsWith("kage") ? { client, source: "kage", engine: "kage" } : { client, source: "server", engine: "jev" };
 }
 
 describe("sharpen", () => {

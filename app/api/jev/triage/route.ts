@@ -52,7 +52,7 @@ export const POST = route(async (request) => {
           { subject: row.subject, snippet: row.preview, from: row.from.address },
           { jev, signal: request.signal },
         );
-        if (triage.source === "jev") {
+        if (triage.source === "jev" || triage.source === "subq") {
           remember(key, triage);
           fresh += 1;
         }
@@ -61,7 +61,7 @@ export const POST = route(async (request) => {
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  console.info(`[jev/triage] ${items.length} emails, ${fresh} new Jev calls`);
+  console.info(`[jev/triage] ${items.length} emails, ${fresh} new engine calls`);
 
   return json({ ok: true, data: { items, triagedAt: new Date(now).toISOString() } });
 });

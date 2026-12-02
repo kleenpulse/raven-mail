@@ -11,6 +11,7 @@ import { jevRank } from "@/lib/jev/ask/rank";
 import { searchMailbox } from "@/lib/jev/ask/search";
 import { narrator } from "@/lib/jev/ask/narrate";
 import type { AskEvent, AskRequest } from "@/lib/jev/ask/types";
+import { engineName } from "@/lib/jev/engines";
 
 function enrichExtra(snapshot: Snapshot, rows: Snapshot["rows"], now: number, tz: string): EnrichedRow[] {
   if (rows.length === 0) return [];
@@ -63,7 +64,7 @@ export async function* runAsk(
   let ranked: Ranked[] = execution.candidates.map((row) => ({ row }));
   if (execution.rankable && jev) {
     const pool = Math.min(execution.candidates.length, 120);
-    yield { type: "stage", stage: "rank", detail: `Ranking ${pool} ${pool === 1 ? "candidate" : "candidates"} with ${jev.source === "kage" ? "Kage" : "Jev"}` };
+    yield { type: "stage", stage: "rank", detail: `Ranking ${pool} ${pool === 1 ? "candidate" : "candidates"} with ${engineName(jev.engine)}` };
     const byJev = await jevRank(request.question, execution.candidates, now, jev, signal);
     if (byJev) ranked = byJev;
   }

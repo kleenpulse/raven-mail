@@ -127,7 +127,7 @@ export type BriefItem = ThreadRef & {
   urgency: number;
   needsReply: boolean;
   preview?: string;
-  source: "heuristic" | "jev" | "kage";
+  source: "heuristic" | "jev" | "subq" | "kage";
   confidence?: number;
 };
 

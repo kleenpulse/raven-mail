@@ -19,7 +19,7 @@ export type RuleDTO = {
 };
 
 /** Which engine judged a message. */
-export const RULE_ENGINES = ["jev", "kage"] as const;
+export const RULE_ENGINES = ["jev", "subq", "kage"] as const;
 export type RuleEngine = (typeof RULE_ENGINES)[number];
 
 /** How sure a rule must be before it acts. Trash asks for more, since it's the costliest mistake. */
