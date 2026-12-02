@@ -52,6 +52,7 @@ import { conversationTargets } from "@/lib/mail/thread";
 import { folderSpecialUse, resolveSpecialFolder } from "@/lib/mail/folders";
 import { formatBytes, formatFullDate, formatRelative } from "@/lib/format";
 import type { AttachmentMeta, MailMessage } from "@/lib/mail/types";
+import { SummaryCard, SummaryChip, useThreadSummary } from "@/components/subq/thread-summary";
 import { attachmentHref, canPreview } from "@/lib/mail/attachment";
 import {
 	prefetchProps,
@@ -285,6 +286,7 @@ function MailReaderInner({
 	const { defer } = useDeferredMailAction();
 	const { mutate: mutateFlags } = useSetFlags();
 	const thread = useConversation(folder, uid);
+	const summary = useThreadSummary(folder, uid);
 	const preview = useAttachmentPreview();
 	const [showDetails, setShowDetails] = React.useState(false);
 	const [loadRemote, setLoadRemote] = React.useState(false);
@@ -589,6 +591,7 @@ function MailReaderInner({
 						<div className="mt-3 flex flex-wrap items-center gap-2">
 							<TriageBadge result={triage} />
 							<UnsubscribeButton key={message.uid} message={message} />
+							<SummaryChip summary={summary} folder={folder} uid={uid} />
 							{designed && dark && (
 								<Tip
 									label={forceDark ? "Show this email's own light colors" : "Make bright emails dark"}
@@ -606,6 +609,8 @@ function MailReaderInner({
 							)}
 						</div>
 					</header>
+
+					<SummaryCard summary={summary} folder={folder} uid={uid} />
 
 					<Conversation thread={thread} folder={folder} uid={uid} part="before" onOpenReply={onOpenReply} />
 

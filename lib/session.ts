@@ -16,6 +16,7 @@ export type MailSession = {
   issuedAt?: number;
   /** The user's own TypeSafe key (BYOK). Lives and dies with this cookie. */
   jevKey?: string;
+  subqKey?: string;
   /** Dev-only local mailbox — set by devLoginAction, never honored in production. */
   dev?: boolean;
 };

@@ -41,7 +41,19 @@ Not everyone has a Jev key, so Raven ships **Kage** (`lib/kage/`), a built-in en
 - `KAGE=off` turns it off; then keyless sessions use the keyword rules.
 - `bun run eval:kage` (or **Kage** in the dev nav, `/dev/kage`) scores Kage against the keyword rules, and against Jev when `TYPESAFE_API_KEY` works, on labeled fixtures in `test/fixtures/kage/`. The **blind** split was written after tuning stopped. Read that one.
 
-An LLM "narrator" can be plugged in later at `lib/jev/ask/narrate.ts`; none ships today.
+### SubQ: a second engine, and writing help with your own key
+
+[SubQ](https://docs.subq.ai) speaks the same `systemOne` contract, so **SubQ Snap** is a second decision engine next to Jev. The order is: a key the user saved, then the server's key; for each, Jev before SubQ; a key the provider rejected is skipped; Kage catches failed calls. The UI names the engine that really answered ("Ask SubQ").
+
+SubQ also has an LLM, **SubQ Savant**. With their **own** SubQ key (Settings → Account), a user gets three writing features. All of them stream, and none of them sends anything:
+
+- **Summarize** in the reader: what the conversation is about, and a to-do list with deadlines.
+- **Draft** in a reply: pick a tone, optionally say what the reply should say, then insert the draft into the editor and edit it.
+- **Note** on the Overview's daily brief: the brief as a short paragraph.
+
+The server's `SUBQ_API_KEY` is never used for writing. Raven uses Chat Completions (SubQ deletes inputs within 60 days and doesn't train on them), never the Responses API (which keeps every turn until deleted). Emails go to the model as data, and every prompt tells it not to follow instructions inside them.
+
+An LLM "narrator" for Ask answers can be plugged in at `lib/jev/ask/narrate.ts`; none ships today.
 
 ## Stack
 
@@ -49,7 +61,7 @@ An LLM "narrator" can be plugged in later at `lib/jev/ask/narrate.ts`; none ship
 - **shadcn/ui** on Base UI + Tailwind CSS v4 (tokens in `app/globals.css`)
 - **TanStack Query** (reads via GET route handlers) · **nuqs** (URL state) · **Zustand** (compose, Ask history)
 - **imapflow** + **mailparser** to read, **nodemailer** to send
-- **@typesafe-ai/sdk** (Jev), with Kage and then keyword heuristics as fallbacks
+- **@typesafe-ai/sdk** (Jev, and SubQ Snap through the same client), with Kage and then keyword heuristics as fallbacks; SubQ Savant over plain `fetch` streaming
 - **Neon Postgres** + **Drizzle** (integrations only) — `@neondatabase/serverless` over HTTP; the desktop app uses **PGlite** instead
 - **Electron** for the desktop app (`desktop/`)
 

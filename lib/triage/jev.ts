@@ -68,7 +68,7 @@ export async function jevTriage(
       response.answers.category.confidence ?? response.answers.urgency.confidence ?? 0.7;
     const noulAnswer = response.answers.needsReply.noul;
     let needsReply = noulAnswer >= REPLY_CUT;
-    const source = answeredBy(response);
+    const source = answeredBy(response, jev.engine);
     if (source === "kage") {
       const keywords = heuristicTriage(input);
       ({ label: category, confidence } = arbitrate(

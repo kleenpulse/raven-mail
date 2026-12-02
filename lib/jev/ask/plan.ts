@@ -68,7 +68,7 @@ export async function planAsk(
   try {
     const res = await jev.client.systemOne({ state: { question: request.question }, questions }, { signal });
     const answers = res.answers as Record<string, LooseAnswer>;
-    const source = answeredBy(res);
+    const source = answeredBy(res, jev.engine);
     let sender = heuristic.sender;
     let senderConfidence = heuristic.senderConfidence;
     const senderAnswer = answers.sender;

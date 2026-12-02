@@ -107,7 +107,7 @@ async function rules(c: DecisionClient) {
 }
 
 async function score(tuning: KageTuning, split: Split): Promise<Fit> {
-  const jev = { client: client(tuning), source: "kage" as const };
+  const jev = { client: client(tuning), source: "kage" as const, engine: "kage" as const };
   const intent: { confidence: number; ok: boolean }[] = [];
   for (const c of ASK_CASES.filter((c) => c.split === split)) {
     const plan = await planAsk({ question: c.q }, CONTACTS, jev);

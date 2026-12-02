@@ -110,7 +110,7 @@ async function jevEngine(apiKey: string | undefined): Promise<{ jev: Jev | null;
 	const client = new TypeSafeClient({ apiKey, timeout: 15_000, retry: { maxRetries: 1 } });
 	try {
 		await client.models.list({ timeout: 8_000, retry: { maxRetries: 0 } });
-		return { jev: { client, source: "server" }, availability: { status: "live", note: "Key accepted" } };
+		return { jev: { client, source: "server", engine: "jev" }, availability: { status: "live", note: "Key accepted" } };
 	} catch (err) {
 		const message = err instanceof Error ? err.message.slice(0, 120) : "Unknown error";
 		return { jev: null, availability: { status: "rejected", note: `Key rejected: ${message}` } };
@@ -157,7 +157,7 @@ export async function runKageEval({
 	const { jev, availability } = await jevEngine(apiKey);
 	const engines: { name: EvalEngine; jev: Jev | null }[] = [
 		{ name: "heuristic", jev: null },
-		{ name: "kage", jev: { client: kage, source: "kage" } },
+		{ name: "kage", jev: { client: kage, source: "kage", engine: "kage" } },
 	];
 	if (jev) engines.push({ name: "jev", jev });
 

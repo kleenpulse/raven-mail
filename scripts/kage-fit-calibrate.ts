@@ -31,7 +31,7 @@ type Split = "dev" | "holdout";
 type Point = { ok: boolean; confidence: number };
 
 const POWERS = Array.from({ length: 31 }, (_, i) => Math.round((0.5 + i * 0.1) * 10) / 10);
-const jev = { client: kage, source: "kage" as const };
+const jev = { client: kage, source: "kage" as const, engine: "kage" as const };
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 

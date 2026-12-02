@@ -1,5 +1,6 @@
 import type { Questions, SystemOneRequest, SystemOneResult } from "@typesafe-ai/sdk";
 import { decide, KAGE_MODEL } from "@/lib/kage/engine";
+import type { DecisionEngine } from "@/lib/jev/engines";
 
 export { KAGE_MODEL };
 
@@ -68,6 +69,6 @@ export function withKageFallback(client: DecisionClient, { deadlineMs, onFallbac
 }
 
 /** Which engine produced a result: Kage stamps its own model name. */
-export function answeredBy(result: { model?: string }): "kage" | "jev" {
-  return result.model?.startsWith("kage") ? "kage" : "jev";
+export function answeredBy(result: { model?: string }, engine: DecisionEngine): DecisionEngine {
+  return result.model?.startsWith("kage") ? "kage" : engine;
 }

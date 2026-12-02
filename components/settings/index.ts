@@ -376,6 +376,16 @@ export const SETTINGS: SettingEntry[] = [
 		stack: true,
 	},
 	{
+		id: "subq-key",
+		section: "account",
+		card: "SubQ",
+		label: "Your SubQ Key",
+		description:
+			"A second engine for Ask and Deep triage. Your own keys come first, then this Raven's keys, and Jev comes before SubQ each time. Your own SubQ key also turns on writing help: thread summaries, reply drafts and a written daily brief. Kept encrypted with your sign-in on this device.",
+		keywords: "byok bring your own api key subq snap savant llm ai summary summarize draft reply brief writing",
+		stack: true,
+	},
+	{
 		id: "build",
 		section: "about",
 		card: "Raven",

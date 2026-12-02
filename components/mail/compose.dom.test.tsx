@@ -33,6 +33,9 @@ function StubEditor({ apiRef, onChange }: { apiRef: React.RefObject<RichEditorAp
 				const html = (useComposeStore.getState().draft.html ?? "") + list.map((i) => `<p><img src="cid:${i.cid}" alt="${i.alt}"></p>`).join("");
 				onChange({ html, text: list.map((i) => `[image: ${i.alt}]`).join("\n") }, { edit: true });
 			},
+			insertDraft(text) {
+				onChange({ html: `<p>${text}</p>`, text }, { edit: true });
+			},
 		};
 		return () => {
 			apiRef.current = null;
@@ -310,5 +313,45 @@ describe("the file chips", () => {
 		fireEvent.click(screen.getByLabelText("Remove a.pdf"));
 		expect(compose().attachments.map((a) => a.filename)).toEqual([compose().attachments[0]!.filename, "b.pdf"]);
 		expect(compose().attachments[0]!.cid).toBeDefined();
+	});
+});
+
+describe("the SubQ draft", () => {
+	const savantAccount = { ...(account as object), jev: { source: null, hint: null, savant: true } } as never;
+	const drafts: unknown[] = [];
+
+	function mountReply(uid: string) {
+		act(() => {
+			compose().openCompose("reply", { to: [{ address: "a@x.example" }], subject: `Re: ${uid}`, source: { folder: "INBOX", uid } } as never, { signature: false });
+		});
+	}
+
+	test("a draft written for one reply doesn't carry into the next", async () => {
+		globalThis.fetch = (async (url: string, init?: RequestInit) => {
+			if (String(url).includes("/api/subq/draft")) {
+				drafts.push(JSON.parse(String(init?.body)));
+				return new Response("Sounds good, see you then.", { headers: { "content-type": "text/plain" } });
+			}
+			return jsonResponse({ ok: true, data: [] });
+		}) as unknown as typeof fetch;
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<AccountProvider account={savantAccount}>
+					<ComposeDock />
+				</AccountProvider>
+			</QueryClientProvider>,
+		);
+		mountReply("1");
+		fireEvent.click(screen.getByLabelText("Draft a reply with SubQ"));
+		fireEvent.click(await screen.findByRole("button", { name: "Write draft" }));
+		expect(await screen.findByRole("button", { name: "Insert" })).toBeTruthy();
+		expect(drafts).toMatchObject([{ folder: "INBOX", uid: "1" }]);
+
+		mountReply("2");
+		await settle();
+		fireEvent.click(screen.getByLabelText("Draft a reply with SubQ"));
+		expect(await screen.findByRole("button", { name: "Write draft" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Insert" })).toBeNull();
 	});
 });

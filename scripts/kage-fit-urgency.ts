@@ -62,7 +62,7 @@ async function items(split: Split): Promise<Item[]> {
         return decide(r);
       },
     };
-    await jevTriage(input, { jev: { client, source: "kage" } });
+    await jevTriage(input, { jev: { client, source: "kage", engine: "kage" } });
     out.push({
       label: c.urgency,
       evidence: rubricEvidence(request!, "urgency"),
@@ -201,7 +201,7 @@ let e2e = 0;
 const tuned = { ...KAGE_TUNING, scale: chosen.scale };
 for (const c of TRIAGE_CASES.filter((c) => c.split === "dev")) {
   const client: DecisionClient = { systemOne: async (r) => decide(r, tuned) };
-  const t = await jevTriage({ subject: c.subject, from: c.from, snippet: c.snippet }, { jev: { client, source: "kage" } });
+  const t = await jevTriage({ subject: c.subject, from: c.from, snippet: c.snippet }, { jev: { client, source: "kage", engine: "kage" } });
   e2e += Math.abs(t.urgency - c.urgency / 3);
 }
 console.log(`chosen, end to end through jevTriage: MAE ${r3(e2e / dev.length)}`);

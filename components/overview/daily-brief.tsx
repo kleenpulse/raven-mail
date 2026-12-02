@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, RotateCw, Sparkles, X } from "lucide-react";
 import { Bento } from "@/components/overview/bento";
 import { SendBriefMenu } from "@/components/integrations/deliver-menu";
 import { useDeepTriage } from "@/hooks/use-deep-triage";
@@ -13,6 +13,12 @@ import type { BriefItem } from "@/lib/insights/types";
 import type { DecisionEngine } from "@/lib/jev/client";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { engineName } from "@/lib/jev/engines";
+import { useAccount } from "@/components/providers/account-provider";
+import { AuroraSweep } from "@/components/subq/aurora-sweep";
+import { SavantText, SavantWaiting } from "@/components/subq/savant-text";
+import { useSavant } from "@/hooks/use-savant";
+import type { BriefLine } from "@/lib/subq/writing";
 
 const DISMISS_KEY = "raven-brief-dismissed";
 const MAX_ITEMS = 5;
@@ -42,6 +48,18 @@ const slide = {
 const arrowButton =
 	"grid size-8 place-items-center rounded-full text-ink-2 ring-1 ring-border outline-none transition-colors hover:bg-card-nested hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 dark:ring-glass-border";
 
+function briefLine(item: BriefItem): BriefLine {
+	return {
+		from: item.from.name || item.from.address,
+		subject: item.subject,
+		preview: item.preview?.slice(0, 600),
+		needsReply: item.needsReply,
+		urgency: Math.min(1, Math.max(0, item.urgency)),
+		ageHours: Math.max(0, item.ageHours),
+		why: item.why.slice(0, 6).map((w) => w.slice(0, 120)),
+	};
+}
+
 function BriefSlide({
 	item,
 	engine,
@@ -57,7 +75,7 @@ function BriefSlide({
 				Daily brief · {item.from.name}
 				{item.source !== "heuristic" && item.confidence !== undefined && (
 					<span className="ml-1.5 rounded-pill bg-signal-soft px-1.5 py-0.5 font-mono text-[10px] text-signal-ink dark:text-signal">
-						{item.source === "kage" ? "Kage" : "Jev"} {Math.round(item.confidence * 100)}%
+						{engineName(item.source)} {Math.round(item.confidence * 100)}%
 					</span>
 				)}
 			</p>
@@ -117,6 +135,8 @@ export function DailyBrief({
 	i?: number;
 }) {
 	const deep = useDeepTriage();
+	const note = useSavant("/api/subq/brief", demo ? undefined : `brief:${todayKey}`);
+	const { savant } = useAccount().jev;
 	const reducedMotion = useReducedMotion();
 	const hidden = React.useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
 	const [dismissed, setDismissed] = React.useState<Set<string>>(() =>
@@ -145,7 +165,7 @@ export function DailyBrief({
 	const total = ranked.length;
 	const pos = total ? Math.min(index, total - 1) : 0;
 	const current = ranked[pos];
-	const playing = autoplay && !reducedMotion && total > 1;
+	const playing = autoplay && !reducedMotion && total > 1 && note.status === "idle";
 	const running = playing && !hovered && !focused && !hidden;
 
 	/** `step` +1/-1 moves (wrapping); a manual move ends autoplay. */
@@ -202,6 +222,7 @@ export function DailyBrief({
 				if (Math.abs(dx) >= SWIPE_PX) move(dx < 0 ? 1 : -1);
 			}}
 		>
+			<AuroraSweep state={note} />
 			<div className="flex flex-wrap items-center gap-2">
 				<div className="flex items-center" role="tablist" aria-label="Brief items">
 					{ranked.map((item, idx) => {
@@ -247,8 +268,19 @@ export function DailyBrief({
 					</span>
 				)}
 				<div className="ml-auto flex items-center gap-1.5">
+					{savant && !demo && total > 0 && note.status === "idle" && (
+						<Tip
+							label="Write today's brief as a short note (SubQ)"
+							aria-label="Write the brief as a note with SubQ"
+							type="button"
+							onClick={() => void note.run({ items: ranked.map(briefLine) })}
+							className="grid size-8 place-items-center rounded-full text-signal-ink ring-1 ring-signal/30 hover:bg-signal-soft dark:text-signal"
+						>
+							<Sparkles className="size-3.5 [&>path:first-child]:fill-current" />
+						</Tip>
+					)}
 					{!demo && <SendBriefMenu items={ranked} />}
-					{total > 1 && (
+					{total > 1 && note.status === "idle" && (
 						<>
 							<button type="button" onClick={() => move(-1)} aria-label="Previous item" className={arrowButton}>
 								<ChevronLeft className="size-4" />
@@ -258,7 +290,7 @@ export function DailyBrief({
 							</button>
 						</>
 					)}
-					{current && !demo && (
+					{current && !demo && note.status === "idle" && (
 						<Tip
 							label="Dismiss for today"
 							type="button"
@@ -278,7 +310,7 @@ export function DailyBrief({
 			  clip-path (not overflow) trims the slide-in with room left for button rings.
 			  clip-path doesn't clip layout, so the column must never outgrow the card.
 			*/}
-			<div className="mt-4 grid flex-1 grid-cols-[minmax(0,1fr)] [clip-path:inset(-12px)]" aria-live={playing ? "off" : "polite"}>
+			<div className="relative mt-4 grid flex-1 grid-cols-[minmax(0,1fr)] [clip-path:inset(-12px)]" aria-live={playing ? "off" : "polite"}>
 				{ranked.map((item) => (
 					<div
 						key={`size:${item.folder}:${item.uid}`}
@@ -290,7 +322,38 @@ export function DailyBrief({
 					</div>
 				))}
 				<AnimatePresence mode="wait" initial={false} custom={dir}>
-					{current ? (
+					{note.status !== "idle" ? (
+						<motion.div
+							key="note"
+							initial={{ opacity: 0 }}
+							animate={{ opacity: 1 }}
+							exit={{ opacity: 0 }}
+							transition={{ duration: 0.18 }}
+							className="absolute inset-0 flex min-h-0 flex-col"
+						>
+							<div className="mb-2 flex items-center gap-2">
+								<p className="readout text-ink-2">Today · SubQ</p>
+								<div className="ml-auto flex items-center gap-1">
+									{note.status !== "streaming" && (
+										<Tip label="Write it again" aria-label="Write the note again" type="button" onClick={() => void note.run({ items: ranked.map(briefLine) })} className={arrowButton}>
+											<RotateCw className="size-3.5" />
+										</Tip>
+									)}
+									<Tip label="Back to the cards" aria-label="Close the note" type="button" onClick={note.reset} className={arrowButton}>
+										<X className="size-3.5" />
+									</Tip>
+								</div>
+							</div>
+							<div className="min-h-0 flex-1 overflow-y-auto pb-4 mask-[linear-gradient(to_bottom,black_calc(100%-20px),transparent)]">
+								{note.status === "streaming" && !note.text ? <SavantWaiting label="Writing your brief…" /> : <SavantText state={note} className="text-[15px]" />}
+								{note.status === "error" && (
+									<p role="alert" className="mt-2 text-[13px] text-destructive">
+										{note.error}
+									</p>
+								)}
+							</div>
+						</motion.div>
+					) : current ? (
 						<motion.div
 							key={`${current.folder}:${current.uid}`}
 							custom={dir}

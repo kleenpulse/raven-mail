@@ -4,6 +4,7 @@ import { INTENT_META, SUGGESTED_INTENTS } from "@/lib/jev/ask/catalog";
 import type { Composed } from "@/lib/jev/ask/retrieve";
 import { timeframeLabel } from "@/lib/jev/ask/timeframe";
 import type { AskAnswer, AskPlan, Intent } from "@/lib/jev/ask/types";
+import { engineName, isEngine } from "@/lib/jev/engines";
 
 // Pure answer assembly, shared by the live pipeline and the landing page's demo mailbox.
 
@@ -32,8 +33,7 @@ export function knownSenders(rows: EnrichedRow[], self: string): PersonRef[] {
 
 /** Stage detail once the plan is known, e.g. "Needs your reply · 92% via Jev". */
 export function understoodDetail(plan: AskPlan): string {
-  const via =
-    plan.source === "jev" ? "Jev" : plan.source === "kage" ? "Kage" : plan.source === "forced" ? "suggestion" : "keyword match";
+  const via = isEngine(plan.source) ? engineName(plan.source) : plan.source === "forced" ? "suggestion" : "keyword match";
   return `${INTENT_META[plan.intent].label} · ${Math.round(plan.intentConfidence * 100)}% via ${via}`;
 }
 
