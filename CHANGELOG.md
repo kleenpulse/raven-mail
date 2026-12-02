@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.18.5] - 2026-12-02
+
 ### Fixed
 
 - After you open an email, the Back button (on your mouse, keyboard,
