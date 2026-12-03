@@ -11,6 +11,24 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Changed
+
+- In the desktop app, the **Restart to update** tooltip now tells you
+  what the update brings and how many fixes it has. It also tells you
+  that Raven updates by itself the next time you quit, so you don't
+  have to restart right away.
+- A saved Jev or SubQ key now shows in Settings → Account as dots and
+  its last four characters, with a dot that says if the key works.
+  Click **Replace** to paste a new one, or press Escape to keep the old
+  one.
+- The calendar button on the Overview has a tooltip. It says how many
+  recent meeting invites you have and what a click does.
+
+### Fixed
+
+- What's New showed `**` marks around words and ran short lists
+  together into one block. Bold words and lists now show properly.
+
 ## [0.19.0] - 2026-12-03
 
 ### Added
