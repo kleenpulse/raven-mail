@@ -174,7 +174,7 @@ jobs:
           echo "others=$others" | tee -a "$GITHUB_OUTPUT"
 
   macos-intel:
-    name: macos (Intel fallback)
+    name: ${{ matrix.name }} (Intel fallback)
     needs: mac-check
     if: ${{ !cancelled() && needs.mac-check.outputs.fallback == 'true' }}
     runs-on: ${{ matrix.os }}
