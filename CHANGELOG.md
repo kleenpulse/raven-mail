@@ -11,6 +11,20 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- In the desktop app on Windows and Linux, tooltips near the top of the
+  window, like the one on **buy me a coffee**, opened under the window's
+  title bar and were cut off. They now open below the button when there's
+  no room above. Menus and pickers keep clear of the title bar too.
+- Raven now really checks a SubQ key before it saves it. Before, the
+  check used a SubQ page that answers for any key, so a mistyped key
+  was saved without a word.
+- A saved key no longer shows **Refused** just because Raven couldn't
+  reach the provider for a moment. It says **Not checked**, keeps using
+  the key and checks again soon. **Refused** now only means the provider
+  said no.
+
 ## [0.19.1] - 2026-12-03
 
 ### Changed
