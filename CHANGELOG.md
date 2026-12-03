@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-03
+
 ### Changed
 
 - In the desktop app, the **Restart to update** tooltip now tells you
