@@ -42,8 +42,10 @@ export type DesktopMailAppStatus = { isDefault: boolean; viaSettings: boolean };
 export type DesktopUpdateState =
 	| { kind: "none" }
 	| { kind: "downloading"; version: string; percent: number }
-	| { kind: "ready"; version: string }
-	| { kind: "available"; version: string };
+	| { kind: "ready"; version: string; notes?: DesktopUpdateNotes }
+	| { kind: "available"; version: string; notes?: DesktopUpdateNotes };
+
+export type DesktopUpdateNotes = { headlines: string[]; more: number; fixes: number };
 
 /** Mirrors desktop/bridge.ts `UpdateCheck`. `off`: this build never checks (dev and preview). */
 export type DesktopUpdateCheck = "current" | "found" | "failed" | "off";

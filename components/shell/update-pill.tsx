@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ArrowUpRight, RotateCw } from "lucide-react";
 import { Tip } from "@/components/ui/tooltip";
-import { ravenDesktop, type DesktopUpdateState } from "@/lib/desktop/bridge";
+import { ravenDesktop, type DesktopUpdateNotes, type DesktopUpdateState } from "@/lib/desktop/bridge";
 import { cn } from "@/lib/utils";
 
 const NONE: DesktopUpdateState = { kind: "none" };
@@ -33,6 +33,29 @@ export function useDesktopUpdate(): DesktopUpdateState {
 		};
 	}, []);
 	return state;
+}
+
+function plural(count: number, word: string): string {
+	return `${count} ${word}${count === 1 ? "" : word.endsWith("x") ? "es" : "s"}`;
+}
+
+export function UpdateTip({ title, notes, hint }: { title: string; notes?: DesktopUpdateNotes; hint: string }) {
+	const headlines = notes?.headlines ?? [];
+	const extras = [notes?.more ? `${notes.more} more` : "", notes?.fixes ? plural(notes.fixes, "fix") : ""].filter(Boolean);
+	return (
+		<span className="flex max-w-64 flex-col gap-1.5 py-0.5 text-left">
+			<span className="font-semibold">{title}</span>
+			{headlines.length > 0 && (
+				<ul className="flex list-disc flex-col gap-1 ps-3.5 opacity-85">
+					{headlines.map((line) => (
+						<li key={line}>{line}</li>
+					))}
+				</ul>
+			)}
+			{extras.length > 0 && <span className="opacity-70">{`${headlines.length > 0 ? "Plus " : ""}${extras.join(" and ")}.`}</span>}
+			<span className="opacity-70">{hint}</span>
+		</span>
+	);
 }
 
 const PILL =
@@ -89,7 +112,7 @@ export function UpdatePill({ className }: { className?: string }) {
 	if (state.kind === "ready") {
 		return (
 			<Tip
-				label={`Raven ${state.version} is ready`}
+				label={<UpdateTip title={`Raven ${state.version} is ready`} notes={state.notes} hint="Restart now, or Raven updates the next time you quit." />}
 				render={
 					<button
 						type="button"
@@ -111,7 +134,7 @@ export function UpdatePill({ className }: { className?: string }) {
 
 	return (
 		<Tip
-			label="Open the download page"
+			label={<UpdateTip title={`Raven ${state.version} is out`} notes={state.notes} hint="Click to open the download page." />}
 			render={
 				<button
 					type="button"

@@ -2,6 +2,7 @@ import { dialog, shell } from "electron";
 import { autoUpdater, BaseUpdater, type UpdateInfo } from "electron-updater";
 import type { UpdateAction, UpdateCheck, UpdateState } from "./bridge";
 import type { Log } from "./log";
+import { updateNotes } from "./update-notes";
 import { NO_UPDATE, checkAnswer, nextUpdateState, updateActionAllowed, type CheckOutcome, type UpdateEvent } from "./update-state";
 import { CHECK_EVERY_MS, FIRST_CHECK_DELAY_MS, releasePage, type UpdateMode } from "./update-policy";
 
@@ -84,9 +85,9 @@ export function createUpdater(mode: UpdateMode, hooks: UpdaterHooks): Updater {
 		emit({ type: "error" });
 	});
 	// In auto mode the download starts by itself; the pill shows its progress, then "Restart to update".
-	autoUpdater.on("update-available", (info: UpdateInfo) => emit({ type: "available", version: info.version }, !checkingByHand));
+	autoUpdater.on("update-available", (info: UpdateInfo) => emit({ type: "available", version: info.version, notes: updateNotes(info.releaseNotes) }, !checkingByHand));
 	autoUpdater.on("download-progress", (progress: { percent: number }) => emit({ type: "progress", percent: progress.percent }));
-	autoUpdater.on("update-downloaded", (info: UpdateInfo) => emit({ type: "downloaded", version: info.version }));
+	autoUpdater.on("update-downloaded", (info: UpdateInfo) => emit({ type: "downloaded", version: info.version, notes: updateNotes(info.releaseNotes) }));
 
 	function openReleasePage(version: unknown): void {
 		void shell.openExternal(releasePage(version));

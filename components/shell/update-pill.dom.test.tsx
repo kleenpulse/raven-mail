@@ -4,7 +4,7 @@ import type { DesktopUpdateState, RavenDesktop } from "@/lib/desktop/bridge";
 
 const React = await import("react");
 const { render, cleanup, act, screen, fireEvent } = await import("@testing-library/react");
-const { UpdatePill } = await import("./update-pill");
+const { UpdatePill, UpdateTip } = await import("./update-pill");
 
 afterEach(() => {
 	cleanup();
@@ -93,5 +93,27 @@ describe("UpdatePill", () => {
 		expect(desktop.listeners.size).toBe(1);
 		unmount();
 		expect(desktop.listeners.size).toBe(0);
+	});
+});
+
+describe("UpdateTip", () => {
+	test("says what the update brings and that quitting also installs it", () => {
+		render(
+			<UpdateTip
+				title="Raven 0.19.0 is ready"
+				notes={{ headlines: ["SubQ is now a second engine next to Jev.", "Writing help, if you save your own SubQ key."], more: 1, fixes: 2 }}
+				hint="Restart now, or Raven updates the next time you quit."
+			/>,
+		);
+		expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["SubQ is now a second engine next to Jev.", "Writing help, if you save your own SubQ key."]);
+		expect(screen.getByText("Plus 1 more and 2 fixes.")).toBeTruthy();
+		expect(screen.getByText("Restart now, or Raven updates the next time you quit.")).toBeTruthy();
+	});
+
+	test("without notes it still names the version, and a fix-only update reads plainly", () => {
+		const { rerender } = render(<UpdateTip title="Raven 0.19.0 is ready" hint="Restart now." />);
+		expect(screen.queryByRole("list")).toBeNull();
+		rerender(<UpdateTip title="Raven 0.19.1 is ready" notes={{ headlines: [], more: 0, fixes: 1 }} hint="Restart now." />);
+		expect(screen.getByText("1 fix.")).toBeTruthy();
 	});
 });

@@ -4,8 +4,20 @@ import * as React from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { HeroAsk } from "@/components/jev/hero-ask";
 import { LocalWeather } from "@/components/overview/local-weather";
+import { Tip } from "@/components/ui/tooltip";
 import type { DecisionEngine } from "@/lib/jev/client";
 import { cn } from "@/lib/utils";
+
+export const INVITES_SHOWN = 5;
+
+export function invitesCount(invites: number): string {
+	return invites >= INVITES_SHOWN ? `${INVITES_SHOWN}+` : String(invites);
+}
+
+export function invitesTip(invites: number): string {
+	if (invites <= 0) return "No recent meeting invites. Click to ask about this week";
+	return `${invitesCount(invites)} recent meeting ${invites === 1 ? "invite" : "invites"}. Click to see them`;
+}
 
 const minuteStamp = () => Math.floor(Date.now() / 60_000) * 60_000;
 
@@ -77,17 +89,22 @@ export function HeroBand({
 					<ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
 				</button>
 
-				<button
-					type="button"
-					onClick={() => onAsk("Any meeting invites this week?")}
-					aria-label={invites ? `${invites} meeting invites` : "Meeting invites"}
-					className="relative grid size-12 place-items-center rounded-full bg-sheet ring-1 ring-border transition-colors hover:bg-card dark:bg-card-nested dark:ring-glass-border dark:hover:bg-accent"
+				<Tip
+					label={invitesTip(invites)}
+					render={
+						<button
+							type="button"
+							onClick={() => onAsk("Any meeting invites this week?")}
+							aria-label={invites ? `${invitesCount(invites)} recent meeting ${invites === 1 ? "invite" : "invites"}. Ask about them` : "Ask about meeting invites"}
+							className="relative grid size-12 place-items-center rounded-full bg-sheet ring-1 ring-border transition-colors hover:bg-card dark:bg-card-nested dark:ring-glass-border dark:hover:bg-accent"
+						/>
+					}
 				>
-					<CalendarDays className="size-[18px]" />
+					<CalendarDays aria-hidden className="size-[18px]" />
 					{invites > 0 && (
 						<span className={cn("absolute top-2.5 right-2.5 size-2 rounded-full bg-signal ring-2 ring-sheet dark:ring-transparent")} />
 					)}
-				</button>
+				</Tip>
 			</div>
 
 			<div className="min-w-0 flex-1 entrance" style={{ ["--i" as string]: 1 }}>
