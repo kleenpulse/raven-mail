@@ -1,4 +1,4 @@
-import type { UpdateAction, UpdateCheck, UpdateState } from "./bridge";
+import type { UpdateAction, UpdateCheck, UpdateNotes, UpdateState } from "./bridge";
 
 /*
  * What the updater's events mean for the pill in the page. Pure, so the
@@ -8,9 +8,9 @@ import type { UpdateAction, UpdateCheck, UpdateState } from "./bridge";
 export const NO_UPDATE: UpdateState = { kind: "none" };
 
 export type UpdateEvent =
-	| { type: "available"; version: string }
+	| { type: "available"; version: string; notes?: UpdateNotes }
 	| { type: "progress"; percent: number }
-	| { type: "downloaded"; version: string }
+	| { type: "downloaded"; version: string; notes?: UpdateNotes }
 	| { type: "error" };
 
 /**
@@ -23,7 +23,7 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent, selfInst
 			// A re-check of the ready version keeps it ready. A newer version replaces it: electron-updater
 			// deletes the ready installer when the newer download starts, so restarting would install nothing.
 			if (state.kind === "ready" && state.version === event.version) return state;
-			if (!selfInstall) return state.kind === "available" && state.version === event.version ? state : { kind: "available", version: event.version };
+			if (!selfInstall) return state.kind === "available" && state.version === event.version ? state : { kind: "available", version: event.version, ...(event.notes && { notes: event.notes }) };
 			return state.kind === "downloading" && state.version === event.version ? state : { kind: "downloading", version: event.version, percent: 0 };
 		case "progress": {
 			if (state.kind !== "downloading") return state;
@@ -31,7 +31,7 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent, selfInst
 			return percent === state.percent ? state : { ...state, percent };
 		}
 		case "downloaded":
-			return state.kind === "ready" && state.version === event.version ? state : { kind: "ready", version: event.version };
+			return state.kind === "ready" && state.version === event.version ? state : { kind: "ready", version: event.version, ...(event.notes && { notes: event.notes }) };
 		case "error":
 			// A failed download hides the pill; the next check starts it again. A ready update stays.
 			return state.kind === "downloading" ? NO_UPDATE : state;

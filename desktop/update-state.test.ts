@@ -18,6 +18,13 @@ describe("nextUpdateState", () => {
 		expect(run([{ type: "available", version: "0.11.0" }, { type: "progress", percent: 99.9 }, { type: "downloaded", version: "0.11.0" }])).toEqual({ kind: "ready", version: "0.11.0" });
 	});
 
+	test("carries the release notes to ready and available", () => {
+		const notes = { headlines: ["SubQ is now a second engine next to Jev."], more: 0, fixes: 1 };
+		expect(run([{ type: "available", version: "0.19.0", notes }, { type: "downloaded", version: "0.19.0", notes }])).toEqual({ kind: "ready", version: "0.19.0", notes });
+		expect(run([{ type: "available", version: "0.19.0", notes }], false)).toEqual({ kind: "available", version: "0.19.0", notes });
+		expect(run([{ type: "downloaded", version: "0.19.0" }])).toEqual({ kind: "ready", version: "0.19.0" });
+	});
+
 	test("returns the same object when the page would show nothing new", () => {
 		const downloading = run([{ type: "available", version: "0.11.0" }, { type: "progress", percent: 12.1 }]);
 		expect(nextUpdateState(downloading, { type: "progress", percent: 12.9 }, true)).toBe(downloading);

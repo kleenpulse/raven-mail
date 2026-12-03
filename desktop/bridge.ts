@@ -57,8 +57,10 @@ export type NewMail = { uid: string; from: string; subject: string };
 export type UpdateState =
 	| { kind: "none" }
 	| { kind: "downloading"; version: string; percent: number }
-	| { kind: "ready"; version: string }
-	| { kind: "available"; version: string };
+	| { kind: "ready"; version: string; notes?: UpdateNotes }
+	| { kind: "available"; version: string; notes?: UpdateNotes };
+
+export type UpdateNotes = { headlines: string[]; more: number; fixes: number };
 
 /**
  * What a check the page asked for found. `found`: a newer version, and the
