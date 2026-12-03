@@ -11,6 +11,22 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- If you run your own Raven: mail requests now say where their time
+  went. Open the browser's Network panel, click a mail request and look
+  at its Timing tab. You'll see how long the sign-in to your mail
+  server, the folder, the fetch and the rest each took.
+
+### Changed
+
+- Opening an unread message is lighter now. Before, marking it read
+  made Raven load every page of the list again, and the folders too.
+  The message you had just opened could end up waiting behind them.
+  Now the list stays as it is, and the folder counts refresh once,
+  3 seconds after your last change. Adding a star works the same
+  way.
+
 ## [0.19.2] - 2026-12-03
 
 ### Fixed
