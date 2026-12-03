@@ -6,6 +6,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -195,6 +196,7 @@ export function useInvalidateMail() {
           }),
           client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
         ]),
+      invalidateOverview: () => client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
       invalidateMessage: () => client.invalidateQueries({ queryKey: qk.messageRoot(email) }),
     }),
     [client, email],
@@ -203,6 +205,33 @@ export function useInvalidateMail() {
 
 type FlagPatch = Partial<Pick<MailFlags, "seen" | "flagged">>;
 
+export const FOLDERS_SETTLE_MS = 3_000;
+const SET_FLAGS_KEY = ["set-flags"] as const;
+const foldersTimers = new WeakMap<QueryClient, ReturnType<typeof setTimeout>>();
+
+export function refreshFoldersSoon(client: QueryClient, email: string, ms = FOLDERS_SETTLE_MS): void {
+  clearTimeout(foldersTimers.get(client));
+  foldersTimers.set(
+    client,
+    setTimeout(() => {
+      if (client.isMutating({ mutationKey: SET_FLAGS_KEY }) > 0) return;
+      void client.invalidateQueries({ queryKey: qk.folders(email) });
+    }, ms),
+  );
+}
+
+function showsFlags(data: MessagesCache | undefined, ids: Set<string>, patch: FlagPatch): boolean {
+  if (!data) return true;
+  return data.pages.every((page) =>
+    page.messages.every(
+      (m) =>
+        !ids.has(m.uid) ||
+        ((patch.seen === undefined || m.flags.seen === patch.seen) &&
+          (patch.flagged === undefined || m.flags.flagged === patch.flagged)),
+    ),
+  );
+}
+
 /** Optimistic flag changes across every cached list + the open message. */
 export function useSetFlags() {
   const client = useQueryClient();
@@ -210,6 +239,7 @@ export function useSetFlags() {
   const invalidate = useInvalidateMail();
 
   return useMutation({
+    mutationKey: SET_FLAGS_KEY,
     mutationFn: async (input: { folder: string; uids: string[] } & FlagPatch) => {
       const res = await setFlagsAction(input);
       if (!res.ok) throw new Error(res.error);
@@ -217,6 +247,7 @@ export function useSetFlags() {
     onMutate: async ({ folder, uids, ...patch }) => {
       const listRoot = [...qk.messagesRoot(email), folder];
       const detailRoot = [...qk.messageRoot(email), folder];
+      const interrupted = client.isFetching({ queryKey: listRoot }) > 0;
       await Promise.all([
         client.cancelQueries({ queryKey: listRoot }),
         client.cancelQueries({ queryKey: detailRoot }),
@@ -251,13 +282,26 @@ export function useSetFlags() {
           old?.map((f) => (f.path === folder ? { ...f, unread: Math.max(0, f.unread + unreadDelta) } : f)),
         );
       }
-      return { previous };
+      return { previous, interrupted };
     },
     onError: (err, _vars, context) => {
       for (const [key, data] of context?.previous ?? []) client.setQueryData(key, data);
       toast.error(err instanceof Error ? err.message : "Could not update message");
     },
-    onSettled: (_data, _err, { folder }) => {
+    onSettled: (_data, err, { folder, uids, ...patch }, context) => {
+      const listRoot = [...qk.messagesRoot(email), folder];
+      const ids = new Set(uids);
+      const cacheIsRight =
+        !err &&
+        patch.flagged !== false &&
+        !context?.interrupted &&
+        client.isFetching({ queryKey: listRoot }) === 0 &&
+        client.getQueriesData<MessagesCache>({ queryKey: listRoot }).every(([, data]) => showsFlags(data, ids, patch));
+      if (cacheIsRight) {
+        void invalidate.invalidateOverview();
+        refreshFoldersSoon(client, email);
+        return;
+      }
       void invalidate.invalidateMessages(folder);
       void invalidate.invalidateFolders();
     },

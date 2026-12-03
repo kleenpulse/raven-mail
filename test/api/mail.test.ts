@@ -495,3 +495,28 @@ describe("POST /api/mail/unsubscribe (dev)", () => {
 		expect((await post(body)).status).toBe(400);
 	});
 });
+
+describe("Server-Timing", () => {
+	const inboxUid = () => devAllMessages().find((m) => m.folder === "INBOX")!.uid;
+	const timedRoutes = [
+		["folders", FOLDERS, () => "/api/mail/folders"],
+		["messages", MESSAGES, () => "/api/mail/messages?folder=INBOX"],
+		["message", MESSAGE, () => `/api/mail/message?folder=INBOX&uid=${inboxUid()}`],
+		["preload", PRELOAD, () => `/api/mail/preload?folder=INBOX&uids=${inboxUid()}`],
+		["thread", THREAD, () => `/api/mail/thread?folder=INBOX&uid=${inboxUid()}`],
+	] as const;
+
+	for (const [name, handler, path] of timedRoutes) {
+		test(`${name}: says how long sign-in and the whole request took`, async () => {
+			const res = await call(handler, req(path()));
+			expect(res.status).toBe(200);
+			expect(res.headers.get("server-timing")).toMatch(/^auth;dur=[\d.]+, total;dur=[\d.]+$/);
+		});
+	}
+
+	test("a failed request is timed too", async () => {
+		const res = await call(MESSAGES, req("/api/mail/messages?folder=INBOX", { session: null }));
+		expect(res.status).toBe(401);
+		expect(res.headers.get("server-timing")).toMatch(/^auth;dur=[\d.]+, total;dur=[\d.]+$/);
+	});
+});

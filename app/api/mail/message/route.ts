@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, parseWith, requireApiSession, route } from "@/lib/server/guard";
 import { findUidByMessageId, getMessage } from "@/lib/mail/imap";
+import { timePhase, timed } from "@/lib/server/request-timing";
 import { isDevSession } from "@/lib/mail/dev-store";
 import { devReaderMessage, folderParam, mailError, uidParam } from "@/lib/api/mail-read";
 
@@ -12,8 +13,8 @@ const querySchema = z.object({
   mid: z.string().max(998).regex(/^<[^<>\s]+>$/, "Invalid Message-ID.").optional(),
 });
 
-export const GET = route(async (request) => {
-  const session = await requireApiSession();
+export const GET = timed(route(async (request) => {
+  const session = await timePhase("auth", requireApiSession);
   const { folder, uid, mid } = parseWith(querySchema, Object.fromEntries(new URL(request.url).searchParams));
   if (isDevSession(session)) {
     try {
@@ -35,4 +36,4 @@ export const GET = route(async (request) => {
     }
     mailError(err);
   }
-});
+}));

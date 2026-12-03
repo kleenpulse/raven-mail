@@ -128,3 +128,14 @@ describe("attachments kept from reading the message", () => {
     expect([connects, downloads]).toEqual([1, 1]);
   });
 });
+
+describe("where the time went", () => {
+  test("reading a message marks the queue, sign-in, folder, fetch and parse", async () => {
+    const { timed } = await import("@/lib/server/request-timing");
+    const handler = timed(async () => Response.json(await getMessage(session(), "INBOX", "7")));
+    const response = await handler(new Request("http://localhost:3000/api/mail/message"));
+    const phases = (response.headers.get("server-timing") ?? "").split(", ").map((entry) => entry.split(";")[0]);
+    expect(phases).toEqual(["wait", "connect", "open", "fetch", "parse", "total"]);
+    expect(((await response.json()) as { subject: string }).subject).toBe("Issue 12");
+  });
+});

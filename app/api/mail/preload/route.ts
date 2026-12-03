@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { HttpError, json, parseWith, requireApiSession, route } from "@/lib/server/guard";
 import { getMessages } from "@/lib/mail/imap";
+import { timePhase, timed } from "@/lib/server/request-timing";
 import { isDevSession } from "@/lib/mail/dev-store";
 import { devReaderMessage, folderParam, mailError } from "@/lib/api/mail-read";
 import { parseUidSet } from "@/lib/integrations/export/uid-set";
@@ -42,8 +43,8 @@ function devPreload(folder: string, uids: number[]): PreloadResult {
 }
 
 /** Bodies for the list rows in view, so opening one is instant. */
-export const GET = route(async (request) => {
-  const session = await requireApiSession();
+export const GET = timed(route(async (request) => {
+  const session = await timePhase("auth", requireApiSession);
   const query = parseWith(querySchema, Object.fromEntries(new URL(request.url).searchParams));
   let uids: number[];
   try {
@@ -67,4 +68,4 @@ export const GET = route(async (request) => {
     )
     .catch(mailError);
   return json({ ok: true, data });
-});
+}));

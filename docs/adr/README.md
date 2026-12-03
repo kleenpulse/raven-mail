@@ -46,3 +46,5 @@ git grep -n "lib/mail/imap.ts" -- docs/adr
 | [0022](0022-session-cookie-renews-while-used.md) | The session cookie renews while you use Raven | `lib/session.ts`, `lib/server/guard.ts` |
 | [0023](0023-windows-shutdown-holds-for-a-clean-quit.md) | On Windows shutdown, Raven holds the session until it has quit | `desktop/main.ts`, `desktop/lifecycle.ts` |
 | [0024](0024-subq-second-engine-and-savant-writing.md) | SubQ is a second decision engine, and Savant writes only with the user's own key | `lib/jev/client.ts`, `lib/subq/`, `app/api/subq/` |
+| [0025](0025-mail-routes-report-where-the-time-went.md) | Mail read routes report where the time went | `lib/server/request-timing.ts`, `lib/mail/imap.ts`, `app/api/mail/` |
+| [0026](0026-flag-changes-keep-the-cached-lists.md) | A flag change keeps the cached lists and does not load them again | `hooks/use-mail.ts` |
