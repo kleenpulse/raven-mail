@@ -8,11 +8,6 @@ name: Desktop
 # person publishes it; nothing here does.
 on:
   workflow_dispatch:
-    inputs:
-      intel_mac:
-        description: "Also build macOS on the Intel runner, to test the fallback. Not on a tag."
-        type: boolean
-        default: false
   push:
     tags: ["v*"]
   pull_request:
@@ -45,19 +40,16 @@ jobs:
             os: windows-latest
             targets: --win nsis --x64
           # Both arches build here: the server folder has no native code.
-          # The zip is what the updater installs from.
+          # The zip is what the updater installs from. Intel, not Apple
+          # Silicon: GitHub often had no Apple Silicon runner free, and then
+          # cancels the job after about 15 minutes, which fails the run.
           - name: macos
-            os: macos-latest
+            os: macos-26-intel
             targets: --mac dmg zip --arm64 --x64
           - name: linux
             os: ubuntu-latest
             targets: --linux AppImage deb --x64
-    # The shared steps read these, not the matrix, so macos-intel can reuse
-    # them without a matrix (a matrix adds its values to the job's name).
-    env:
-      BUILD_TARGETS: ${{ matrix.targets }}
-      BUILD_ARTIFACT: ${{ matrix.name }}
-    steps: &build-steps
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -97,7 +89,7 @@ jobs:
       # requests, and each OS gets only its own. Unset secrets are empty,
       # and build.ts then builds unsigned, exactly as before.
       - name: Build installers
-        run: bun desktop/scripts/build.ts ${{ env.BUILD_TARGETS }}
+        run: bun desktop/scripts/build.ts ${{ matrix.targets }}
         env:
           SESSION_SECRET: ci-only-not-a-real-secret-0123456789abcdef
           NEXT_TELEMETRY_DISABLED: "1"
@@ -125,7 +117,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: raven-${{ env.BUILD_ARTIFACT }}
+          name: raven-${{ matrix.name }}
           if-no-files-found: error
           # desktop/.out is a dot folder, which upload-artifact skips by default.
           include-hidden-files: true
@@ -142,60 +134,12 @@ jobs:
             desktop/.out/latest*.yml
             desktop/.out/SHA256SUMS.txt
 
-  # GitHub sometimes has no Apple Silicon runner free: the macos job then
-  # waits about 15 minutes and is cancelled without running a step. This
-  # job notices that, and macos-intel builds both Mac arches on an Intel
-  # runner instead. A manual run with intel_mac builds there too.
-  mac-check:
-    name: macOS runner check
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-    outputs:
-      fallback: ${{ steps.look.outputs.fallback }}
-      others: ${{ steps.look.outputs.others }}
-    steps:
-      - id: look
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ inputs.intel_mac == true }}
-        shell: bash
-        run: |
-          job() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest" --paginate               --jq ".jobs[] | select(.name == \"$1\") | \"\(.conclusion) \(.steps | length)\""
-          }
-          mac=$(job macos)
-          win=$(job windows)
-          lin=$(job linux)
-          echo "macos: $mac, windows: $win, linux: $lin"
-          fallback=false
-          if [ "$mac" = "cancelled 0" ] || [ "$FORCE" = "true" ]; then fallback=true; fi
-          others=false
-          if [ "${win%% *}" = "success" ] && [ "${lin%% *}" = "success" ]; then others=true; fi
-          echo "fallback=$fallback" | tee -a "$GITHUB_OUTPUT"
-          echo "others=$others" | tee -a "$GITHUB_OUTPUT"
-
-  macos-intel:
-    name: macos (Intel fallback)
-    needs: mac-check
-    if: ${{ !cancelled() && needs.mac-check.outputs.fallback == 'true' }}
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    env:
-      BUILD_TARGETS: --mac dmg zip --arm64 --x64
-      BUILD_ARTIFACT: macos-intel
-    steps: *build-steps
-
-  # Only for v* tags, once Windows, Linux and one of the two macOS builds
-  # passed. It makes a DRAFT release and never publishes it: until a person
-  # does, the updater can't see it.
+  # Only for v* tags, once all three builds passed. It makes a DRAFT release
+  # and never publishes it: until a person does, the updater can't see it.
   release:
     name: draft release
-    needs: [build, mac-check, macos-intel]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || (needs.mac-check.outputs.others == 'true' && needs.macos-intel.result == 'success')) }}
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
