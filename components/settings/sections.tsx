@@ -610,6 +610,7 @@ const KEY_ROWS = {
 		href: "https://console.typesafe.ai/keys",
 		line: jevStatusLine,
 		source: (status: JevStatus) => status.source,
+		key: (status: JevStatus): KeyStatus => status,
 		save: saveJevKeyAction,
 		remove: removeJevKeyAction,
 		saved: "Key saved. Jev now uses your TypeSafe account.",
@@ -621,11 +622,30 @@ const KEY_ROWS = {
 		href: "https://console.subq.ai/api-keys",
 		line: subqStatusLine,
 		source: (status: JevStatus) => status.subq.source,
+		key: (status: JevStatus): KeyStatus => status.subq,
 		save: saveSubqKeyAction,
 		remove: removeSubqKeyAction,
 		saved: "Key saved. SubQ is on, with summaries, reply drafts and the written brief.",
 	},
 } as const;
+
+export function SavedKey({ company, hint, live }: { company: string; hint: string; live: boolean }) {
+	return (
+		<div className="flex h-8 min-w-0 items-center gap-2 rounded-pill bg-card-nested px-3.5 ring-1 ring-border sm:max-w-sm sm:flex-1 dark:ring-glass-border">
+			<span className="sr-only">{`Saved ${company} key ending in ${hint}. ${live ? `${company} accepts it.` : `${company} is refusing it.`}`}</span>
+			<span aria-hidden className="truncate font-mono text-[13px] tracking-[0.2em] text-ink-3">
+				••••••••••••
+			</span>
+			<span aria-hidden className="font-mono text-[13px] text-foreground">
+				{hint}
+			</span>
+			<span aria-hidden className={cn("ms-auto flex shrink-0 items-center gap-1.5 text-[11px]", live ? "text-ink-2" : "text-destructive")}>
+				<span className={cn("size-1.5 rounded-full", live ? "bg-signal" : "bg-destructive")} />
+				{live ? "Working" : "Refused"}
+			</span>
+		</div>
+	);
+}
 
 function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 	const row = KEY_ROWS[provider];
@@ -639,6 +659,15 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 	const inputId = React.useId();
 	const errorId = React.useId();
 	const own = row.source(status) === "user";
+	const saved = row.key(status);
+	const [replacing, setReplacing] = React.useState(false);
+	const editing = !own || replacing;
+	const focusOnMount = React.useCallback((el: HTMLInputElement | null) => el?.focus(), []);
+	const cancelReplace = () => {
+		setReplacing(false);
+		setKey("");
+		setError(null);
+	};
 
 	const [seen, setSeen] = React.useState(account.jev);
 	if (seen !== account.jev) {
@@ -650,6 +679,7 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 		setStatus(next);
 		setKey("");
 		setError(null);
+		setReplacing(false);
 		toast.success(message);
 		void refreshIntegrations();
 		// Server-rendered parts (the Overview's live dot) read the session again.
@@ -682,29 +712,51 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 						<span aria-live="polite">{row.line(status)}</span>
 					</p>
 					<form onSubmit={save} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-						<label htmlFor={inputId} className="sr-only">
-							{row.company} API key
-						</label>
-						<Input
-							id={inputId}
-							type="password"
-							value={key}
-							onChange={(e) => {
-								setKey(e.target.value);
-								setError(null);
-							}}
-							placeholder={own ? "Paste a new key to replace it" : `Paste your ${row.company} key`}
-							autoComplete="off"
-							spellCheck={false}
-							aria-describedby={error ? `${labelId} ${errorId}` : labelId}
-							aria-invalid={error ? true : undefined}
-							className="h-8 rounded-pill px-3.5 font-mono sm:max-w-sm"
-						/>
+						{!editing && saved.hint && <SavedKey company={row.company} hint={saved.hint} live={saved.live} />}
+						{editing && (
+							<>
+								<label htmlFor={inputId} className="sr-only">
+									{row.company} API key
+								</label>
+								<Input
+									ref={replacing ? focusOnMount : undefined}
+									id={inputId}
+									type="password"
+									value={key}
+									onChange={(e) => {
+										setKey(e.target.value);
+										setError(null);
+									}}
+									onKeyDown={(e) => {
+										if (e.key !== "Escape" || !replacing) return;
+										e.stopPropagation();
+										cancelReplace();
+									}}
+									placeholder={own ? `Paste a new key to replace the one ending in ${saved.hint}` : `Paste your ${row.company} key`}
+									autoComplete="off"
+									spellCheck={false}
+									aria-describedby={error ? `${labelId} ${errorId}` : labelId}
+									aria-invalid={error ? true : undefined}
+									className="h-8 rounded-pill px-3.5 font-mono sm:max-w-sm"
+								/>
+							</>
+						)}
 						<div className="flex gap-2">
-							<Button type="submit" variant="surface" size="pill-sm" disabled={pending || !key.trim()}>
-								{pending ? "Checking…" : "Save key"}
-							</Button>
-							{own && (
+							{editing ? (
+								<Button type="submit" variant="surface" size="pill-sm" disabled={pending || !key.trim()}>
+									{pending ? "Checking…" : "Save key"}
+								</Button>
+							) : (
+								<Button type="button" variant="surface" size="pill-sm" disabled={pending} onClick={() => setReplacing(true)}>
+									Replace
+								</Button>
+							)}
+							{replacing && (
+								<Button type="button" variant="ghost" size="pill-sm" disabled={pending} onClick={cancelReplace}>
+									Cancel
+								</Button>
+							)}
+							{own && !replacing && (
 								<Button type="button" variant="destructive" size="pill-sm" disabled={pending} onClick={remove}>
 									Remove
 								</Button>
