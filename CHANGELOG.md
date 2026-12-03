@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-03
+
 ### Added
 
 - **SubQ** is now a second engine next to Jev. SubQ Snap can answer
