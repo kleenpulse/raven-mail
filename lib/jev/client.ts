@@ -1,5 +1,6 @@
 import "server-only";
-import { APIConnectionError, APIError, APITimeoutError, AuthenticationError, PermissionDeniedError, TypeSafeClient } from "@typesafe-ai/sdk";
+import { AuthenticationError, PermissionDeniedError, TypeSafeClient } from "@typesafe-ai/sdk";
+import { checkSubqKey } from "@/lib/subq/key-check";
 import { fallbackCount, fallbackReason, recordFallback, type FallbackCount } from "@/lib/jev/fallbacks";
 import { kage, kageEnabled, withKageFallback, type DecisionClient } from "@/lib/kage";
 import type { MailSession } from "@/lib/session";
@@ -77,30 +78,11 @@ function clientFor(found: Found): TypeSafeClient {
   return client;
 }
 
-async function listSubqModels(apiKey: string, timeout: number): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(`${SUBQ_API_URL}/v1/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(timeout),
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") throw new APITimeoutError(timeout, { cause: err });
-    throw new APIConnectionError(undefined, { cause: err });
-  }
-  if (res.ok) return;
-  const text = await res.text().catch(() => "");
-  let body: unknown = text;
-  try {
-    body = JSON.parse(text);
-  } catch {}
-  throw APIError.fromResponse(res.status, body, res.headers);
-}
 
 /** One free call that proves the provider accepts the key. Throws the SDK's error. */
 export async function verifyKey(provider: Provider, apiKey: string, timeout = 5_000): Promise<void> {
   // A throwaway client: rejected keys never enter the cache.
-  if (provider === "subq") await listSubqModels(apiKey, timeout);
+  if (provider === "subq") await checkSubqKey(SUBQ_API_URL, apiKey, timeout);
   else await createClient(provider, apiKey).models.list({ timeout, retry: { maxRetries: 0 } });
   remember(provider, apiKey, true, LIVE_TTL_MS);
 }
@@ -231,6 +213,7 @@ export type KeyStatus = {
   source: Exclude<JevSource, "kage"> | null;
   hint: string | null;
   live: boolean;
+  rejected?: true;
   fallbacks?: FallbackCount;
 };
 
@@ -245,7 +228,8 @@ async function keyStatus(provider: Provider, session: KeyedSession): Promise<Key
   if (!found) return { source: null, hint: null, live: false, fallbacks: { count: 0, last: null } };
   const live = await keyLive(found);
   const hint = found.source === "user" ? found.key.slice(-4) : null;
-  return { source: found.source, hint, live, fallbacks: fallbackCount(found.key) };
+  const rejected = !live && cached(found)?.rejected === true;
+  return { source: found.source, hint, live, ...(rejected ? { rejected: true as const } : {}), fallbacks: fallbackCount(found.key) };
 }
 
 export async function jevStatus(session: KeyedSession): Promise<JevStatus> {

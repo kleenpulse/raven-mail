@@ -576,10 +576,25 @@ function fallbackLine(key: KeyStatus, company: string, engine: string): string {
 	return ` Since this server started, Kage answered ${times} instead, last because ${fallbackCause(company, engine)[fallbacks.last.reason]}.`;
 }
 
-function jevStatusLine(status: JevStatus): string {
-	if (status.source && !status.live && status.kage) {
-		const whose = status.source === "user" ? `your key ending in ${status.hint}` : "this Raven's key";
-		return `TypeSafe isn't accepting ${whose} right now, so Ask and Deep triage run on Kage, Raven's built-in engine.`;
+export type KeyHealth = "working" | "refused" | "unchecked";
+
+export function keyHealth(key: KeyStatus): KeyHealth {
+	if (key.live) return "working";
+	return key.rejected ? "refused" : "unchecked";
+}
+
+function whoseKey(key: KeyStatus): string {
+	return key.source === "user" ? `your key ending in ${key.hint}` : "this Raven's key";
+}
+
+function uncheckedLine(key: KeyStatus, company: string): string {
+	return `Raven couldn't reach ${company} to check ${whoseKey(key)} just now. It still uses the key, and checks again in a minute.`;
+}
+
+export function jevStatusLine(status: JevStatus): string {
+	if (status.source && !status.live) {
+		if (status.rejected && status.kage) return `TypeSafe isn't accepting ${whoseKey(status)}, so Ask and Deep triage run on Kage, Raven's built-in engine.`;
+		if (!status.rejected) return uncheckedLine(status, "TypeSafe");
 	}
 	const fallback = fallbackLine(status, "TypeSafe", "Jev");
 	if (status.source === "user") return `Jev uses your key ending in ${status.hint}.${fallback}`;
@@ -593,8 +608,8 @@ export function subqStatusLine(status: JevStatus): string {
 	const outranks = status.source === "server" && status.live ? ", even before this Raven's Jev key" : "";
 	const order = answeringEngine(status) === "Jev" ? " Jev still answers Ask first, because both keys are yours." : ` SubQ answers Ask${outranks}.`;
 	if (key.source && !key.live) {
-		const whose = key.source === "user" ? `your key ending in ${key.hint}` : "this Raven's key";
-		return `SubQ isn't accepting ${whose} right now, so SubQ is skipped.`;
+		if (key.rejected) return `SubQ isn't accepting ${whoseKey(key)}, so SubQ is skipped. Check the key at console.subq.ai, or replace it.`;
+		return uncheckedLine(key, "SubQ");
 	}
 	const fallback = fallbackLine(key, "SubQ", "SubQ");
 	if (key.source === "user") return `SubQ uses your key ending in ${key.hint}. Summaries, reply drafts and the written brief are on.${order}${fallback}`;
@@ -629,19 +644,26 @@ const KEY_ROWS = {
 	},
 } as const;
 
-export function SavedKey({ company, hint, live }: { company: string; hint: string; live: boolean }) {
+const HEALTH: Record<KeyHealth, { label: string; spoken: (company: string) => string; text: string; dot: string }> = {
+	working: { label: "Working", spoken: (company) => `${company} accepts it.`, text: "text-ink-2", dot: "bg-signal" },
+	refused: { label: "Refused", spoken: (company) => `${company} is refusing it.`, text: "text-destructive", dot: "bg-destructive" },
+	unchecked: { label: "Not checked", spoken: (company) => `Raven couldn't reach ${company} to check it.`, text: "text-ink-3", dot: "bg-transparent ring-1 ring-ink-3" },
+};
+
+export function SavedKey({ company, hint, health }: { company: string; hint: string; health: KeyHealth }) {
+	const look = HEALTH[health];
 	return (
 		<div className="flex h-8 min-w-0 items-center gap-2 rounded-pill bg-card-nested px-3.5 ring-1 ring-border sm:max-w-sm sm:flex-1 dark:ring-glass-border">
-			<span className="sr-only">{`Saved ${company} key ending in ${hint}. ${live ? `${company} accepts it.` : `${company} is refusing it.`}`}</span>
+			<span className="sr-only">{`Saved ${company} key ending in ${hint}. ${look.spoken(company)}`}</span>
 			<span aria-hidden className="truncate font-mono text-[13px] tracking-[0.2em] text-ink-3">
 				••••••••••••
 			</span>
 			<span aria-hidden className="font-mono text-[13px] text-foreground">
 				{hint}
 			</span>
-			<span aria-hidden className={cn("ms-auto flex shrink-0 items-center gap-1.5 text-[11px]", live ? "text-ink-2" : "text-destructive")}>
-				<span className={cn("size-1.5 rounded-full", live ? "bg-signal" : "bg-destructive")} />
-				{live ? "Working" : "Refused"}
+			<span aria-hidden className={cn("ms-auto flex shrink-0 items-center gap-1.5 text-[11px]", look.text)}>
+				<span className={cn("size-1.5 rounded-full", look.dot)} />
+				{look.label}
 			</span>
 		</div>
 	);
@@ -712,7 +734,7 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 						<span aria-live="polite">{row.line(status)}</span>
 					</p>
 					<form onSubmit={save} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-						{!editing && saved.hint && <SavedKey company={row.company} hint={saved.hint} live={saved.live} />}
+						{!editing && saved.hint && <SavedKey company={row.company} hint={saved.hint} health={keyHealth(saved)} />}
 						{editing && (
 							<>
 								<label htmlFor={inputId} className="sr-only">
