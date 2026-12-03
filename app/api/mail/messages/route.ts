@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, parseWith, requireApiSession, route } from "@/lib/server/guard";
 import { listMessages } from "@/lib/mail/imap";
+import { timePhase, timed } from "@/lib/server/request-timing";
 import { devListMessages, isDevSession } from "@/lib/mail/dev-store";
 import { folderParam, mailError, uidParam } from "@/lib/api/mail-read";
 
@@ -13,12 +14,12 @@ const querySchema = z.object({
   before: uidParam.optional(),
 });
 
-export const GET = route(async (request) => {
-  const session = await requireApiSession();
+export const GET = timed(route(async (request) => {
+  const session = await timePhase("auth", requireApiSession);
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const { folder, q, limit, before } = parseWith(querySchema, params);
   const opts = { limit: limit ?? 50, before: before ? Number(before) : undefined, search: q || undefined };
   if (isDevSession(session)) return json({ ok: true, data: devListMessages(folder, opts) });
   const data = await listMessages(session, folder, opts).catch(mailError);
   return json({ ok: true, data });
-});
+}));

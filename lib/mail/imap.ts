@@ -30,6 +30,7 @@ import { sessionKey } from "@/lib/server/session-key";
 import { recallAttachment, rememberAttachment } from "@/lib/mail/attachment-cache";
 import { createKeyedSemaphore } from "@/lib/server/semaphore";
 import { createTtlCache } from "@/lib/server/cache";
+import { timePhase } from "@/lib/server/request-timing";
 import { acceptTerms, neededTerms, parseQuery, termKey, type Term } from "@/lib/search/text";
 
 const connections = createKeyedSemaphore(4);
@@ -101,14 +102,17 @@ function holdClient(client: ImapFlow, free: () => void): { client: ImapFlow; rel
 }
 
 export async function withClient<T>(session: MailSession, fn: (client: ImapFlow) => Promise<T>): Promise<T> {
-  return connections.run(sessionKey(session), async () => {
-    const client = await connectClient(session);
+  const free = await timePhase("wait", () => connections.acquire(sessionKey(session)));
+  try {
+    const client = await timePhase("connect", () => connectClient(session));
     try {
       return await fn(client);
     } finally {
       client.logout().catch(() => client.close());
     }
-  });
+  } finally {
+    free();
+  }
 }
 
 export async function acquireClient(session: MailSession): Promise<{ client: ImapFlow; release: () => void }> {
@@ -120,10 +124,10 @@ export async function openClient(
   session: MailSession,
   { signal, onSlot }: { signal?: AbortSignal; onSlot?: () => void } = {},
 ): Promise<{ client: ImapFlow; release: () => void }> {
-  const free = await connections.acquire(sessionKey(session));
+  const free = await timePhase("wait", () => connections.acquire(sessionKey(session)));
   onSlot?.();
   try {
-    return holdClient(await connectClient(session, signal), free);
+    return holdClient(await timePhase("connect", () => connectClient(session, signal)), free);
   } catch (err) {
     free();
     throw err;
@@ -137,7 +141,7 @@ export async function withMailbox<T>(
   { readOnly = false }: { readOnly?: boolean } = {},
 ): Promise<T> {
   return withClient(session, async (client) => {
-    const lock = await client.getMailboxLock(mailbox, { readOnly });
+    const lock = await timePhase("open", () => client.getMailboxLock(mailbox, { readOnly }));
     try {
       return await fn(client);
     } finally {
@@ -177,7 +181,7 @@ export function toFolders(list: ListResponse[]): MailFolder[] {
 
 export async function listFolders(session: MailSession): Promise<MailFolder[]> {
   return withClient(session, async (client) =>
-    toFolders(await client.list({ statusQuery: { messages: true, unseen: true } })),
+    toFolders(await timePhase("list", () => client.list({ statusQuery: { messages: true, unseen: true } }))),
   );
 }
 
@@ -186,7 +190,7 @@ export async function resolveSpecial(
   role: NonNullable<MailFolder["specialUse"]>,
 ): Promise<string | null> {
   const folders = await folderIndex.get(sessionKey(session), () =>
-    withClient(session, async (client) => toFolders(await client.list({ listOnly: true }))),
+    withClient(session, async (client) => toFolders(await timePhase("list", () => client.list({ listOnly: true })))),
   );
   return resolveSpecialFolder(folders, role);
 }
@@ -295,20 +299,23 @@ export async function listMessages(
       let count = exists;
 
       if (query || opts.before) {
-        const found = query
-          ? await searchTerms(client, query, (t) => ({ or: [{ subject: t }, { body: t }, { from: t }, { to: t }] }))
-          : await client.search({ uid: `1:${Math.max(1, opts.before! - 1)}` }, { uid: true });
+        const found = await timePhase("search", () =>
+          query
+            ? searchTerms(client, query, (t) => ({ or: [{ subject: t }, { body: t }, { from: t }, { to: t }] }))
+            : client.search({ uid: `1:${Math.max(1, opts.before! - 1)}` }, { uid: true }),
+        );
         const uids = (Array.isArray(found) ? found : []).sort((a, b) => b - a);
         if (query) count = uids.length;
         const before = opts.before;
         const page = (before ? uids.filter((u) => u < before) : uids).slice(0, limit);
-        if (page.length) fetched = await client.fetchAll(page, SUMMARY_QUERY, { uid: true });
+        if (page.length) fetched = await timePhase("fetch", () => client.fetchAll(page, SUMMARY_QUERY, { uid: true }));
       } else if (exists > 0) {
-        fetched = await client.fetchAll(`${Math.max(1, exists - limit + 1)}:${exists}`, SUMMARY_QUERY);
+        const range = `${Math.max(1, exists - limit + 1)}:${exists}`;
+        fetched = await timePhase("fetch", () => client.fetchAll(range, SUMMARY_QUERY));
       }
 
       const scope = `${sessionKey(session)}:${folder}:${mailbox ? String(mailbox.uidValidity) : "0"}`;
-      const previews = await fetchPreviews(client, scope, fetched);
+      const previews = await timePhase("previews", () => fetchPreviews(client, scope, fetched));
       const messages = fetched
         .map((m) => toSummary(m, folder, previews.get(m.uid) ?? ""))
         .sort((a, b) => +new Date(b.date) - +new Date(a.date) || Number(b.uid) - Number(a.uid));
@@ -425,13 +432,17 @@ async function toMailMessage(
 }
 
 export async function getMessage(session: MailSession, folder: string, uid: string): Promise<MailMessage> {
-  const msg = await withMailbox(session, folder, (client) => client.fetchOne(uid, MESSAGE_QUERY, { uid: true }), {
-    readOnly: true,
-  });
+  const msg = await withMailbox(
+    session,
+    folder,
+    (client) => timePhase("fetch", () => client.fetchOne(uid, MESSAGE_QUERY, { uid: true })),
+    { readOnly: true },
+  );
   if (!msg || !msg.source) {
     throw new Error("Message not found");
   }
-  return toMailMessage(msg, msg.source, folder, sessionKey(session));
+  const source = msg.source;
+  return timePhase("parse", () => toMailMessage(msg, source, folder, sessionKey(session)));
 }
 
 export async function getUnsubscribeHeaders(session: MailSession, folder: string, uid: string): Promise<Record<string, string>> {
@@ -455,12 +466,12 @@ export async function getMessages(
     session,
     folder,
     async (client) => {
-      const sized = await client.fetchAll(uids, { uid: true, size: true }, { uid: true });
+      const sized = await timePhase("fetch", () => client.fetchAll(uids, { uid: true, size: true }, { uid: true }));
       const found = new Set(sized.map((m) => m.uid));
       const { take, tooBig } = planPreload(sized.map((m) => ({ uid: m.uid, size: m.size ?? Infinity })));
       const skipped = [...uids.filter((uid) => !found.has(uid)), ...tooBig];
       if (take.length === 0 || signal?.aborted) return { fetched: [], skipped };
-      return { fetched: await client.fetchAll(take, MESSAGE_QUERY, { uid: true }), skipped };
+      return { fetched: await timePhase("fetch", () => client.fetchAll(take, MESSAGE_QUERY, { uid: true })), skipped };
     },
     { readOnly: true },
   );
@@ -470,8 +481,9 @@ export async function getMessages(
   for (const msg of fetched) {
     if (signal?.aborted) break;
     try {
-      if (!msg.source) throw new Error("Message not found");
-      messages.push(await toMailMessage(msg, msg.source, folder, owner));
+      const source = msg.source;
+      if (!source) throw new Error("Message not found");
+      messages.push(await timePhase("parse", () => toMailMessage(msg, source, folder, owner)));
     } catch {
       skipped.push(msg.uid);
     }
@@ -596,7 +608,7 @@ export async function getThread(
 }
 
 async function inMailbox<T>(client: ImapFlow, path: string, fn: () => Promise<T>): Promise<T> {
-  const lock = await client.getMailboxLock(path, { readOnly: true });
+  const lock = await timePhase("open", () => client.getMailboxLock(path, { readOnly: true }));
   try {
     return await fn();
   } finally {
@@ -612,7 +624,9 @@ async function threadOn(
   folders: string[],
 ): Promise<MailThread> {
   const anchor = await inMailbox(client, folder, () =>
-    client.fetchOne(uid, { uid: true, envelope: true, internalDate: true, threadId: true, headers: ["references"] }, { uid: true }),
+    timePhase("fetch", () =>
+      client.fetchOne(uid, { uid: true, envelope: true, internalDate: true, threadId: true, headers: ["references"] }, { uid: true }),
+    ),
   );
   if (!anchor) throw new Error("Message not found");
 
@@ -641,13 +655,13 @@ async function threadOn(
   for (const path of folders) {
     found.push(
       ...(await inMailbox(client, path, async () => {
-        const hits = await client.search(criteria, { uid: true });
+        const hits = await timePhase("search", () => client.search(criteria, { uid: true }));
         const uids = (Array.isArray(hits) ? hits : []).sort((a, b) => b - a).slice(0, THREAD_LIMIT);
         if (uids.length === 0) return [];
-        const fetched = await client.fetchAll(uids, SUMMARY_QUERY, { uid: true });
+        const fetched = await timePhase("fetch", () => client.fetchAll(uids, SUMMARY_QUERY, { uid: true }));
         const mailbox = client.mailbox;
         const scope = `${sessionKey(session)}:${path}:${mailbox ? String(mailbox.uidValidity) : "0"}`;
-        const previews = await fetchPreviews(client, scope, fetched);
+        const previews = await timePhase("previews", () => fetchPreviews(client, scope, fetched));
         return fetched.map((m) => toSummary(m, path, previews.get(m.uid) ?? ""));
       })),
     );
