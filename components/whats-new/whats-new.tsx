@@ -4,7 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { releaseFor, type ChangeCategory, type ChangelogEntry, type ChangelogRelease } from "@/lib/changelog/parse";
+import { inlineParts, releaseFor, type ChangeCategory, type ChangelogEntry, type ChangelogRelease } from "@/lib/changelog/parse";
 import { APP_VERSION, readLastSeen, whatsNewAction, writeLastSeen } from "@/lib/changelog/seen";
 import { cn } from "@/lib/utils";
 import { useTourStore } from "@/components/tour/store";
@@ -53,13 +53,38 @@ function CategoryTag({ category }: { category: ChangeCategory }) {
 	);
 }
 
+export function Inline({ text }: { text: string }) {
+	return inlineParts(text).map((part, i) =>
+		part.kind === "strong" ? (
+			<strong key={i} className="font-semibold text-foreground">
+				{part.text}
+			</strong>
+		) : part.kind === "code" ? (
+			<code key={i} className="rounded-sm bg-card-nested px-1 py-px font-mono text-[12px] text-foreground">
+				{part.text}
+			</code>
+		) : (
+			<React.Fragment key={i}>{part.text}</React.Fragment>
+		),
+	);
+}
+
 export function EntryList({ entries, className }: { entries: ChangelogEntry[]; className?: string }) {
 	return (
 		<ul className={cn("flex flex-col gap-2.5", className)}>
 			{entries.map((entry, i) => (
 				<li key={i} className="text-[13px] leading-relaxed text-pretty text-ink-2">
 					<CategoryTag category={entry.category} />
-					{entry.text}
+					<Inline text={entry.text} />
+					{entry.items && entry.items.length > 0 && (
+						<ul className="mt-1.5 flex list-disc flex-col gap-1.5 ps-5 marker:text-ink-3">
+							{entry.items.map((item, j) => (
+								<li key={j}>
+									<Inline text={item} />
+								</li>
+							))}
+						</ul>
+					)}
 				</li>
 			))}
 		</ul>
