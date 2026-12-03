@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { useEdgePadding } from "@/hooks/use-title-bar-inset";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, CheckIcon } from "lucide-react";
 
@@ -29,9 +30,11 @@ function DropdownMenuContent({
 		MenuPrimitive.Positioner.Props,
 		"align" | "alignOffset" | "side" | "sideOffset"
 	>) {
+	const padding = useEdgePadding(5);
 	return (
 		<MenuPrimitive.Portal>
 			<MenuPrimitive.Positioner
+				collisionPadding={padding}
 				className="isolate z-50 outline-none"
 				align={align}
 				alignOffset={alignOffset}

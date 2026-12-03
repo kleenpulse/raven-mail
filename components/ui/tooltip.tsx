@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
+import { useEdgePadding } from "@/hooks/use-title-bar-inset";
 import { cn } from "@/lib/utils";
 
 type Side = TooltipPrimitive.Positioner.Props["side"]
@@ -127,6 +128,7 @@ function MorphPopup({
   glide?: boolean
 }) {
   // useId output isn't a valid url(#…) fragment as-is.
+  const padding = useEdgePadding(8)
   const filterId = `tip-goo-${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`
   // Mid-glide the pill is still the old label's width; wrapping would make
   // the new label reflow onto two lines until the resize catches up.
@@ -138,7 +140,7 @@ function MorphPopup({
           positioner at the viewport edge would widen the page with it. */}
       <TooltipPrimitive.Positioner
         positionMethod="fixed"
-        collisionPadding={8}
+        collisionPadding={padding}
         align={align}
         alignOffset={alignOffset}
         side={side}
