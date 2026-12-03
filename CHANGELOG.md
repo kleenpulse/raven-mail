@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-03
+
 ### Fixed
 
 - In the desktop app on Windows and Linux, tooltips near the top of the
