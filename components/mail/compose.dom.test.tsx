@@ -355,3 +355,34 @@ describe("the SubQ draft", () => {
 		expect(screen.queryByRole("button", { name: "Insert" })).toBeNull();
 	});
 });
+
+describe("which mailbox a message leaves from", () => {
+	test("one mailbox: the dock doesn't say", () => {
+		mount();
+		expect(screen.getByText("Autosaves on this device")).toBeTruthy();
+		expect(screen.queryByText("me@home.example")).toBeNull();
+	});
+
+	test("several: the dock names the sending address", async () => {
+		const { AccountsProvider } = await import("@/components/providers/account-provider");
+		const { NuqsTestingAdapter } = await import("nuqs/adapters/testing");
+		const { setPick } = await import("@/lib/account-pick");
+		const other = { ...(account as object), key: "k2", email: "me@work.example" } as never;
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<NuqsTestingAdapter>
+					<AccountsProvider accounts={[account, other]} initial="k">
+						<ComposeDock />
+					</AccountsProvider>
+				</NuqsTestingAdapter>
+			</QueryClientProvider>,
+		);
+		act(() => {
+			compose().openCompose("new", undefined, { signature: false });
+		});
+		expect(screen.getByText("me@home.example")).toBeTruthy();
+		expect(screen.queryByText("Autosaves on this device")).toBeNull();
+		setPick(null);
+	});
+});

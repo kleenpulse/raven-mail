@@ -42,6 +42,15 @@ describe("shouldPersist", () => {
 	});
 });
 
+describe("shouldPersist with several mailboxes signed in", () => {
+	test("keeps each signed-in mailbox's queries and no one else's", () => {
+		const owners = ["me@home", "me@work"];
+		expect(shouldPersist(q(["acct", "me@home", "overview"]), owners)).toBe(true);
+		expect(shouldPersist(q(["acct", "me@work", "folders"]), owners)).toBe(true);
+		expect(shouldPersist(q(["acct", "gone@old", "overview"]), owners)).toBe(false);
+	});
+});
+
 describe("PERSIST_MAX_AGE", () => {
 	test("one week", () => {
 		expect(PERSIST_MAX_AGE).toBe(7 * 24 * 60 * 60 * 1000);

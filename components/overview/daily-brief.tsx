@@ -18,6 +18,7 @@ import { useAccount } from "@/components/providers/account-provider";
 import { AuroraSweep } from "@/components/subq/aurora-sweep";
 import { SavantText, SavantWaiting } from "@/components/subq/savant-text";
 import { useSavant } from "@/hooks/use-savant";
+import { accountStorageKey } from "@/lib/account-bind";
 import type { BriefLine } from "@/lib/subq/writing";
 
 const DISMISS_KEY = "raven-brief-dismissed";
@@ -25,9 +26,9 @@ const MAX_ITEMS = 5;
 const AUTOPLAY_MS = 8000;
 const SWIPE_PX = 40;
 
-function readDismissed(dateKey: string): Set<string> {
+function readDismissed(storageKey: string, dateKey: string): Set<string> {
 	try {
-		const raw = JSON.parse(localStorage.getItem(DISMISS_KEY) ?? "{}") as { date?: string; ids?: string[] };
+		const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as { date?: string; ids?: string[] };
 		return new Set(raw.date === dateKey ? raw.ids : []);
 	} catch {
 		return new Set();
@@ -136,11 +137,13 @@ export function DailyBrief({
 }) {
 	const deep = useDeepTriage();
 	const note = useSavant("/api/subq/brief", demo ? undefined : `brief:${todayKey}`);
-	const { savant } = useAccount().jev;
+	const account = useAccount();
+	const { savant } = account.jev;
+	const dismissKey = accountStorageKey(DISMISS_KEY, account.key);
 	const reducedMotion = useReducedMotion();
 	const hidden = React.useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
 	const [dismissed, setDismissed] = React.useState<Set<string>>(() =>
-		demo || typeof window === "undefined" ? new Set() : readDismissed(todayKey),
+		demo || typeof window === "undefined" ? new Set() : readDismissed(dismissKey, todayKey),
 	);
 	const [index, setIndex] = React.useState(0);
 	const [dir, setDir] = React.useState(1);
@@ -189,7 +192,7 @@ export function DailyBrief({
 		setDir(1);
 		setAutoplay(false);
 		try {
-			localStorage.setItem(DISMISS_KEY, JSON.stringify({ date: todayKey, ids: [...next] }));
+			localStorage.setItem(dismissKey, JSON.stringify({ date: todayKey, ids: [...next] }));
 		} catch {
 			/* storage blocked */
 		}

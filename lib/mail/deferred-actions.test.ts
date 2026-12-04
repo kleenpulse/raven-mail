@@ -123,6 +123,14 @@ describe("createDeferredQueue", () => {
     expect(q.undoLatest()).toBe(false);
   });
 
+  test("flush can commit the ordinary way, for a page that is staying", async () => {
+    const q = makeQueue();
+    q.defer({ kind: "trash", folder: "INBOX", uids: ["9"] });
+    q.flush({ keepalive: false });
+    await sleep(0);
+    expect(committed.map((c) => c.keepalive)).toEqual([false]);
+  });
+
   test("a failed commit puts the rows back", async () => {
     const q = makeQueue();
     failNext = true;

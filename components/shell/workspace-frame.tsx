@@ -20,7 +20,8 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import { usePaletteStore } from "@/components/shell/palette-store";
 import { useAskName } from "@/components/jev/ask-name";
 import { useComposeStore } from "@/lib/store/compose";
-import { allowSingleKey } from "@/lib/keyboard";
+import { accountSwitchIndex, allowSingleKey } from "@/lib/keyboard";
+import { useAccounts } from "@/components/providers/account-provider";
 import { cn } from "@/lib/utils";
 import { TOUR_TARGET, tourAttr } from "@/components/tour/anchors";
 
@@ -86,8 +87,16 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 	const openAsk = useAskStore((s) => s.requestFocus);
 	const togglePalette = usePaletteStore((s) => s.toggle);
 	const router = useRouter();
+	const { accounts, switchTo } = useAccounts();
 
 	const onKey = React.useEffectEvent((e: KeyboardEvent) => {
+		const nth = accountSwitchIndex(e);
+		const other = nth === null ? undefined : accounts[nth];
+		if (other && accounts.length > 1) {
+			e.preventDefault();
+			switchTo(other.key);
+			return;
+		}
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
 			e.preventDefault();
 			togglePalette();

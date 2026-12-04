@@ -1,4 +1,5 @@
 import { getPref } from "@/lib/prefs/store";
+import { isMacOS } from "@/lib/utils";
 
 export function isTyping(target: EventTarget | null): boolean {
 	const el = target as HTMLElement | null;
@@ -26,6 +27,16 @@ export function allowSingleKey(e: Pick<KeyboardEvent, "key" | "target" | "metaKe
 	if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return false;
 	if (e.key !== "Escape" && inOverlay(e.target)) return false;
 	return e.key.length !== 1 || getPref("keyboard.singleKey");
+}
+
+export function accountSwitchIndex(
+	e: Pick<KeyboardEvent, "code" | "target" | "altKey" | "metaKey" | "ctrlKey" | "shiftKey" | "repeat">,
+	mac = isMacOS(),
+): number | null {
+	if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return null;
+	const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+	if (!digit || (mac && isTyping(e.target))) return null;
+	return Number(digit) - 1;
 }
 
 export type MessageKeyAction = "archive" | "trash" | "star" | "unread" | "reply" | "replyAll" | "forward";

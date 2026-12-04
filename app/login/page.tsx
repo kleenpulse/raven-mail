@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { listSessions } from "@/lib/session";
+import { MAX_MAILBOXES } from "@/lib/account-request";
 import { Kbd } from "@/components/ui/kbd";
 import { RavenMark } from "@/components/shell/raven-mark";
 import { LoginForm } from "@/components/auth/login-form";
@@ -38,13 +41,15 @@ const VALUE_PROPS = [
 	},
 ];
 
-export default async function LoginPage() {
-	const session = await getSession();
-	if (session) redirect("/overview");
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
+	const signedIn = (await listSessions()).length;
+	const adding = signedIn > 0 && (await searchParams).add !== undefined;
+	if (signedIn && !adding) redirect("/overview");
+	const full = signedIn >= MAX_MAILBOXES;
 
 	return (
 		<main className="relative flex min-h-(--app-h) shrink-0 flex-col lg:flex-row">
-			<ForgetCachedMail />
+			{!adding && <ForgetCachedMail />}
 			<section
 				aria-labelledby="login-headline"
 				className="relative flex shrink-0 flex-col overflow-hidden px-5 pt-6 pb-8 sm:px-10 sm:pt-8 lg:w-[46%] lg:px-14 lg:py-12 xl:w-1/2 xl:px-20"
@@ -96,14 +101,27 @@ export default async function LoginPage() {
 				className="relative flex flex-1 flex-col items-center justify-center rounded-t-frame bg-sheet px-4 pt-6 pb-10 sm:px-8 lg:m-3 lg:ml-0 lg:rounded-frame lg:py-8 dark:border dark:border-glass-border"
 			>
 				<div className="bento w-full max-w-108 p-6 sm:px-8 sm:py-7">
+					{adding && (
+						<Link
+							href="/overview"
+							className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-foreground"
+						>
+							<ArrowLeft aria-hidden className="size-3.5" />
+							Back to your mail
+						</Link>
+					)}
 					<h2 className="font-display text-[26px] leading-tight tracking-[-0.02em]">
-						Connect a mailbox
+						{adding ? "Add a mailbox" : "Connect a mailbox"}
 					</h2>
 					<p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-						IMAP to read, SMTP to send.
+						{full
+							? `You have ${MAX_MAILBOXES} mailboxes signed in, which is the most Raven keeps at once. Sign out of one to add another.`
+							: adding
+								? "It joins the ones you are signed in to. Switch between them from the account menu."
+								: "IMAP to read, SMTP to send."}
 					</p>
-					<LoginForm />
-					{process.env.NODE_ENV !== "production" && <DevLoginButton />}
+					{!full && <LoginForm />}
+					{!full && process.env.NODE_ENV !== "production" && <DevLoginButton />}
 				</div>
 			</section>
 		</main>

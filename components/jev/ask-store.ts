@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AskAnswer, AskStage, Intent } from "@/lib/jev/ask/types";
+import { accountStorageKey, forgetAccountStorage, onAccountBind } from "@/lib/account-bind";
 
 export type AskTurn = {
 	id: string;
@@ -34,6 +35,7 @@ type AskState = {
 };
 
 const MAX_TURNS = 30;
+const ASK_KEY = "raven-ask";
 
 /**
  * Tab-scoped (sessionStorage): answers quote senders and subjects, which
@@ -65,7 +67,7 @@ export const useAskStore = create<AskState>()(
 			clear: () => set({ turns: [] }),
 		}),
 		{
-			name: "raven-ask",
+			name: ASK_KEY,
 			storage: createJSONStorage(() => sessionStorage),
 			partialize: (s) => ({
 				// A reload mid-stream can't resume; don't restore spinners.
@@ -76,3 +78,36 @@ export const useAskStore = create<AskState>()(
 		},
 	),
 );
+
+function storedTurns(account: string): AskTurn[] {
+	try {
+		const raw = sessionStorage.getItem(accountStorageKey(ASK_KEY, account));
+		const turns = raw ? (JSON.parse(raw) as { state?: { turns?: AskTurn[] } }).state?.turns : null;
+		return Array.isArray(turns) ? turns : [];
+	} catch {
+		return [];
+	}
+}
+
+onAccountBind((next, prev) => {
+	const turns = prev ? storedTurns(next) : [...storedTurns(next), ...useAskStore.getState().turns].slice(-MAX_TURNS);
+	useAskStore.persist?.setOptions({ name: accountStorageKey(ASK_KEY, next) });
+	useAskStore.setState(prev ? { turns, open: false } : { turns });
+	if (!prev) forgetLegacyTurns();
+});
+
+function forgetLegacyTurns() {
+	try {
+		sessionStorage.removeItem(ASK_KEY);
+	} catch {
+		return;
+	}
+}
+
+export function forgetAskTurns(account?: string): void {
+	try {
+		forgetAccountStorage(sessionStorage, ASK_KEY, account);
+	} catch {
+		return;
+	}
+}

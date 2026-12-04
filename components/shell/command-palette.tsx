@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
 	Archive,
+	AtSign,
 	Blocks,
 	FilePen,
 	Folder,
@@ -15,6 +16,7 @@ import {
 	Mail,
 	Moon,
 	PenSquare,
+	Plus,
 	Reply,
 	ReplyAll,
 	Search,
@@ -47,7 +49,9 @@ import { SECTION_IDS, SECTIONS, searchSettings } from "@/components/settings";
 import { useFolders } from "@/hooks/use-mail";
 import { useComposeStore } from "@/lib/store/compose";
 import { buildCommands, type PaletteAction, type PaletteIcon } from "@/lib/palette/commands";
-import { modKeyLabel } from "@/lib/utils";
+import { altKeyLabel, modKeyLabel } from "@/lib/utils";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
+import { MAX_MAILBOXES } from "@/lib/account-request";
 
 const ICONS: Record<PaletteIcon, LucideIcon> = {
 	ask: Sparkles,
@@ -59,6 +63,8 @@ const ICONS: Record<PaletteIcon, LucideIcon> = {
 	settings: Settings,
 	"page-overview": LayoutGrid,
 	"page-integrations": Blocks,
+	mailbox: AtSign,
+	"mailbox-add": Plus,
 	folder: Folder,
 	"\\Inbox": Inbox,
 	"\\Sent": Send,
@@ -93,6 +99,8 @@ export function CommandPalette() {
 	const ask = useAsk();
 	const askName = useAskName();
 	const { runNow: runRulesNow } = useRuleActions();
+	const account = useAccount();
+	const { accounts, switchTo } = useAccounts();
 	// Runs once the dialog has closed, so the command's own focus isn't taken back.
 	const pending = React.useRef<PaletteAction | null>(null);
 
@@ -104,6 +112,8 @@ export function CommandPalette() {
 		sections: SECTIONS_LIST,
 		settingsHits: query.trim() ? [...new Set(searchSettings(query).map((s) => s.section))] : [],
 		askName,
+		mailboxes: accounts.map((a) => ({ key: a.key, email: a.email, displayName: a.displayName, current: a.key === account.key })),
+		canAddMailbox: accounts.length < MAX_MAILBOXES,
 	});
 
 	function perform(action: PaletteAction) {
@@ -130,6 +140,9 @@ export function CommandPalette() {
 				return;
 			case "theme":
 				revealTheme(action.to, setTheme);
+				return;
+			case "switchAccount":
+				switchTo(action.account);
 				return;
 			case "go":
 				router.push(action.href);
@@ -174,7 +187,7 @@ export function CommandPalette() {
 										{item.keys && (
 											<CommandShortcut className="flex gap-1 tracking-normal">
 												{item.keys.map((k) => (
-													<Kbd key={k}>{k === "mod" ? modKeyLabel() : k}</Kbd>
+													<Kbd key={k}>{k === "mod" ? modKeyLabel() : k === "alt" ? altKeyLabel() : k}</Kbd>
 												))}
 											</CommandShortcut>
 										)}

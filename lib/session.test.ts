@@ -10,6 +10,7 @@ import {
 	isAccountKey,
 	listSessions,
 	needsRenewal,
+	removeSession,
 	RENEW_AFTER_MS,
 	renewSession,
 	SESSION_COOKIE,
@@ -314,6 +315,47 @@ describe("the single cookie from before the jar", () => {
 	test("is dropped when it can't be read", async () => {
 		cookieState.set(SESSION_COOKIE, "garbage");
 		await setSession(makeSession());
+		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
+	});
+});
+
+describe("removeSession", () => {
+	const three = () => [1_000, 2_000, 3_000].map((createdAt) => signIn(makeSession({ createdAt })));
+
+	test("takes one mailbox out and hands back the rest, oldest first", async () => {
+		const [a, b, c] = three();
+		const rest = await removeSession(sessionKey(b!));
+		expect(rest.map((s) => s.email)).toEqual([a!.email, c!.email]);
+		expect(cookieState.has(accountCookie(b!))).toBe(false);
+	});
+
+	test("removing the active mailbox points at the oldest one left", async () => {
+		const [a, b] = three();
+		cookieState.set(ACTIVE_COOKIE, sessionKey(a!));
+		await removeSession(sessionKey(a!));
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(b!));
+	});
+
+	test("removing another mailbox leaves the pointer alone", async () => {
+		const [a, , c] = three();
+		cookieState.set(ACTIVE_COOKIE, sessionKey(c!));
+		await removeSession(sessionKey(a!));
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(c!));
+	});
+
+	test("removing the last mailbox clears the pointer too", async () => {
+		const only = signIn();
+		cookieState.set(ACTIVE_COOKIE, sessionKey(only));
+		expect(await removeSession(sessionKey(only))).toEqual([]);
+		expect([...cookieState.keys()]).toEqual([]);
+	});
+
+	test("a mailbox still in the cookie from before the jar is removed with it", async () => {
+		const old = makeSession({ createdAt: 1_000 });
+		const kept = signIn(makeSession({ createdAt: 2_000 }));
+		cookieState.set(SESSION_COOKIE, encryptSession(old));
+		const rest = await removeSession(sessionKey(old));
+		expect(rest.map((s) => s.email)).toEqual([kept.email]);
 		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
 	});
 });

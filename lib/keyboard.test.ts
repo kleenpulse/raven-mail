@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { allowSingleKey, messageKeyAction, SHORTCUTS } from "@/lib/keyboard";
+import { accountSwitchIndex, allowSingleKey, messageKeyAction, SHORTCUTS } from "@/lib/keyboard";
 import { resetPrefs, setPref } from "@/lib/prefs/store";
 
 type Mods = {
@@ -155,5 +155,40 @@ describe("messageKeyAction", () => {
 		// F and U keep their old meanings in the list too.
 		expect(SHORTCUTS.find((s) => s.keys.join("+") === "F")?.label).toBe("Wide reader on or off");
 		expect(SHORTCUTS.find((s) => s.keys.join("+") === "U")?.label).toBe("Back to the list");
+	});
+});
+
+describe("accountSwitchIndex", () => {
+	const alt = (code: string, over: Mods = {}) => ({
+		code,
+		target: (over.target ?? null) as EventTarget | null,
+		altKey: over.altKey ?? true,
+		metaKey: over.metaKey ?? false,
+		ctrlKey: over.ctrlKey ?? false,
+		shiftKey: over.shiftKey ?? false,
+		repeat: over.repeat ?? false,
+	});
+	const field = { tagName: "INPUT" } as unknown as EventTarget;
+
+	test("Alt with a digit names the mailbox in that place", () => {
+		expect(accountSwitchIndex(alt("Digit1"), false)).toBe(0);
+		expect(accountSwitchIndex(alt("Digit9"), false)).toBe(8);
+	});
+
+	test("nothing else does: no Alt, another modifier, a held key, zero, the number pad", () => {
+		expect(accountSwitchIndex(alt("Digit2", { altKey: false }), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit2", { ctrlKey: true }), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit2", { metaKey: true }), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit2", { shiftKey: true }), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit2", { repeat: true }), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit0"), false)).toBeNull();
+		expect(accountSwitchIndex(alt("Numpad2"), false)).toBeNull();
+		expect(accountSwitchIndex(alt("KeyA"), false)).toBeNull();
+	});
+
+	test("while typing it still switches, except on a Mac where Option types a character", () => {
+		expect(accountSwitchIndex(alt("Digit2", { target: field }), false)).toBe(1);
+		expect(accountSwitchIndex(alt("Digit2", { target: field }), true)).toBeNull();
+		expect(accountSwitchIndex(alt("Digit2"), true)).toBe(1);
 	});
 });

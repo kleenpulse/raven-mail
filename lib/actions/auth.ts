@@ -3,13 +3,24 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { getProvider, type ProviderId } from "@/lib/providers";
-import { activateSession, clearSession, getSession, listSessions, setSession, type MailSession } from "@/lib/session";
+import {
+  activateSession,
+  clearSession,
+  getSession,
+  isAccountKey,
+  listSessions,
+  removeSession,
+  setSession,
+  type MailSession,
+} from "@/lib/session";
 import { buildSession } from "@/lib/auth/build-session";
+import { joinSignedIn, sameAddress } from "@/lib/auth/join-session";
 import { assertPublicMailHost } from "@/lib/auth/host-guard";
 import { describeLoginFailure, type LoginFailure } from "@/lib/auth/login-errors";
 import { verifyCredentials } from "@/lib/mail/imap";
 import { forgetAttachments } from "@/lib/mail/attachment-cache";
 import { sessionKey } from "@/lib/server/session-key";
+import { MAX_MAILBOXES } from "@/lib/account-request";
 import { verifySmtp } from "@/lib/mail/smtp";
 import type { ActionResult } from "@/lib/mail/types";
 
@@ -29,8 +40,14 @@ const loginSchema = z.object({
 export type LoginInput = z.input<typeof loginSchema>;
 
 export type LoginResult =
-  | { ok: true; data: { email: string } }
+  | { ok: true; data: { email: string; account: string } }
   | ({ ok: false } & Omit<LoginFailure, "code"> & { code?: LoginFailure["code"] });
+
+const FULL = {
+  ok: false,
+  error: `You can have ${MAX_MAILBOXES} mailboxes signed in at once.`,
+  hint: "Sign out of one of them, then add this one.",
+} as const;
 
 export async function loginAction(_prev: LoginResult | null, formData: FormData): Promise<LoginResult> {
   // Only the custom provider exposes server fields; presets never read them.
@@ -74,6 +91,19 @@ export async function loginAction(_prev: LoginResult | null, formData: FormData)
     return { ok: false, error: err instanceof Error ? err.message : "Invalid configuration.", field: "server" };
   }
 
+  const signedIn = await listSessions();
+  if (!signedIn.some((s) => sessionKey(s) === sessionKey(session))) {
+    if (signedIn.length >= MAX_MAILBOXES) return FULL;
+    if (signedIn.some((s) => sameAddress(s, session))) {
+      return {
+        ok: false,
+        error: "This address is already signed in through another server.",
+        hint: "Sign out of that mailbox first, then add it with the new server.",
+        field: "email",
+      };
+    }
+  }
+
   // Both sides are checked so the message can say which one failed; reading
   // (IMAP) is reported first since nothing works without it.
   const [imap, smtp] = await Promise.allSettled([verifyCredentials(session), verifySmtp(session)]);
@@ -90,6 +120,7 @@ export async function loginAction(_prev: LoginResult | null, formData: FormData)
   }
 
   try {
+    session = joinSignedIn(session, signedIn, await getSession());
     await setSession(session);
     await activateSession(session);
   } catch (err) {
@@ -100,7 +131,7 @@ export async function loginAction(_prev: LoginResult | null, formData: FormData)
       hint: "The server is missing its session key (SESSION_SECRET). If you run this Raven, set it and redeploy.",
     };
   }
-  return { ok: true, data: { email: session.email } };
+  return { ok: true, data: { email: session.email, account: sessionKey(session) } };
 }
 
 export async function logoutAction(): Promise<void> {
@@ -109,14 +140,28 @@ export async function logoutAction(): Promise<void> {
   redirect("/login");
 }
 
-export async function devLoginAction(): Promise<ActionResult<{ email: string }>> {
+export async function signOutAccountAction(account: string): Promise<void> {
+  if (!isAccountKey(account)) return;
+  forgetAttachments(account);
+  const rest = await removeSession(account);
+  if (!rest.length) redirect("/login");
+}
+
+const DEV_MAILBOXES = Array.from({ length: MAX_MAILBOXES }, (_, i) => (i ? `dev${i + 1}@localhost` : "dev@localhost"));
+
+export async function devLoginAction(): Promise<ActionResult<{ email: string; account: string }>> {
   if (process.env.NODE_ENV === "production") {
     return { ok: false, error: "Dev login is disabled in production." };
   }
 
+  const taken = new Set((await listSessions()).map((s) => s.email));
+  const email = DEV_MAILBOXES.find((address) => !taken.has(address));
+  if (!email) return { ok: false, error: FULL.error };
+  const nth = DEV_MAILBOXES.indexOf(email) + 1;
+
   const session: MailSession = {
-    email: "dev@localhost",
-    displayName: "Dev User",
+    email,
+    displayName: nth > 1 ? `Dev User ${nth}` : "Dev User",
     provider: "custom",
     password: "",
     imap: { host: "dev.local", port: 993, secure: true },
@@ -127,7 +172,7 @@ export async function devLoginAction(): Promise<ActionResult<{ email: string }>>
 
   await setSession(session);
   await activateSession(session);
-  return { ok: true, data: { email: session.email } };
+  return { ok: true, data: { email: session.email, account: sessionKey(session) } };
 }
 
 export async function getSessionAction(): Promise<{

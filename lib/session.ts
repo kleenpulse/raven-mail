@@ -140,6 +140,19 @@ export async function renewSession(session: MailSession): Promise<void> {
   if (needsRenewal(session) || !(await cookies()).has(accountCookie(sessionKey(session)))) await setSession(session);
 }
 
+export async function removeSession(account: string): Promise<MailSession[]> {
+  const store = await cookies();
+  const legacy = legacySession(store);
+  const rest = [...readJar(store)].filter(([key]) => key !== account);
+  store.delete(accountCookie(account));
+  if (legacy && sessionKey(legacy) === account) store.delete(SESSION_COOKIE);
+  const active = store.get(ACTIVE_COOKIE)?.value;
+  const next = rest[0]?.[0];
+  if (!next) store.delete(ACTIVE_COOKIE);
+  else if (!active || active === account || !rest.some(([key]) => key === active)) store.set(ACTIVE_COOKIE, next, cookieOptions());
+  return rest.map(([, session]) => session);
+}
+
 export async function clearSession(): Promise<void> {
   const store = await cookies();
   for (const { name } of store.getAll()) {

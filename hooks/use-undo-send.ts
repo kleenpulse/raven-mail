@@ -2,23 +2,31 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAccount } from "@/components/providers/account-provider";
 import { qk } from "@/lib/query-keys";
 import { sendMessageAction } from "@/lib/actions/mail";
-import { useInvalidateMail } from "@/hooks/use-mail";
+import { mailInvalidator } from "@/hooks/use-mail";
 import { getPref } from "@/lib/prefs/store";
 import { draftBody } from "@/lib/mail/reply";
 import { draftHtml } from "@/lib/mail/rich-text";
 import { fileAllowanceMb, pruneInline } from "@/lib/mail/inline-images";
 import { createSendQueue, pickOrphan, type SendRecord } from "@/lib/mail/pending-send";
-import { useComposeStore, type ComposeAttachment, type ComposeMode } from "@/lib/store/compose";
+import {
+	composeAutosaveKey,
+	composeOpenFor,
+	isComposeBinding,
+	parkCompose,
+	useComposeStore,
+	type ComposeAttachment,
+	type ComposeMode,
+} from "@/lib/store/compose";
+import { boundAccount, onAccountBind } from "@/lib/account-bind";
+import { requestSwitch } from "@/lib/account-pick";
 import type { ComposeDraft } from "@/lib/mail/types";
 import type { SendReminder } from "@/lib/follow-ups/types";
 import { dueLabel } from "@/lib/follow-ups/when";
 
-/** Compose's own local copy; kept until the send succeeds. */
-export const AUTOSAVE_KEY = "em-compose-local";
 // Sends still waiting or on the wire, so a closed tab can bring them back.
 const PENDING_KEY = "em-compose-pending";
 const lockName = (id: string) => `em-send-${id}`;
@@ -32,10 +40,10 @@ export type OutgoingSend = {
 	reminder?: SendReminder;
 };
 
-type QueuedSend = OutgoingSend & { account: string };
+type QueuedSend = OutgoingSend & { account: string; email: string; draftsFolder: string | null };
 
 // Files stay out: base64 would blow the localStorage quota.
-type StoredSend = SendRecord & { mode: ComposeMode; draft: ComposeDraft; draftUid?: string; files: number };
+type StoredSend = SendRecord & { mode: ComposeMode; draft: ComposeDraft; draftUid?: string; files: number; account?: string };
 
 /**
  * What the send and save actions take. Inline images deleted from the body
@@ -75,9 +83,9 @@ export function plainSizeError(err: unknown): Error {
 	return err instanceof Error ? err : new Error(message);
 }
 
-export function forgetLocalCopy() {
+export function forgetLocalCopy(account: string) {
 	try {
-		localStorage.removeItem(AUTOSAVE_KEY);
+		localStorage.removeItem(composeAutosaveKey(account));
 	} catch {
 		/* ignore */
 	}
@@ -122,20 +130,25 @@ function releaseLock(id: string) {
 	} else settledEarly.add(id);
 }
 
-const shared: {
-	invalidate: ReturnType<typeof useInvalidateMail> | null;
-	draftsFolder: string | null;
-	refreshFollowUps: (() => void) | null;
-} = {
-	invalidate: null,
-	draftsFolder: null,
-	refreshFollowUps: null,
-};
+const shared: { qc: QueryClient | null } = { qc: null };
 
 let restoring = false;
+const reopenOnBind = new Map<string, OutgoingSend>();
 
-/** Back into compose with everything it had. */
-function reopen(send: OutgoingSend) {
+type Returned = OutgoingSend & { account?: string };
+
+/** Back into compose with everything it had. False when it went to another mailbox's compose. */
+function reopen(send: Returned): boolean {
+	if (send.account && send.account !== boundAccount()) {
+		parkCompose(send.account, {
+			mode: send.mode,
+			draft: send.draft,
+			draftUid: send.draftUid,
+			attachments: send.attachments,
+		});
+		void queue.flush();
+		return false;
+	}
 	restoring = true;
 	try {
 		const store = useComposeStore.getState();
@@ -148,7 +161,10 @@ function reopen(send: OutgoingSend) {
 	} finally {
 		restoring = false;
 	}
+	return true;
 }
+
+const goThere = (account: string) => ({ label: "Go there", onClick: () => requestSwitch(account) });
 
 const queue = createSendQueue<QueuedSend>({
 	delayMs: () => getPref("mail.undoSend"),
@@ -168,6 +184,7 @@ const queue = createSendQueue<QueuedSend>({
 				draft: send.draft,
 				draftUid: send.draftUid,
 				files: send.attachments.length,
+				account: send.account,
 			};
 			writeRecords([...readRecords().filter((r) => r.id !== id), record]);
 			holdLock(id);
@@ -190,33 +207,59 @@ const queue = createSendQueue<QueuedSend>({
 		});
 		// The message went; only the reminder didn't stick.
 		if (reminder && !reminder.ok) toast.error(reminder.error, { description: reminder.hint });
-		if (reminder?.ok) shared.refreshFollowUps?.();
+		if (reminder?.ok) void shared.qc?.invalidateQueries({ queryKey: qk.followUps(send.email) });
 		// A new compose may be writing its own local copy by now.
-		if (!useComposeStore.getState().open) forgetLocalCopy();
-		if (send.draftUid) void shared.invalidate?.invalidateMessages(shared.draftsFolder ?? undefined);
-		void shared.invalidate?.invalidateFolders();
+		if (!composeOpenFor(send.account)) forgetLocalCopy(send.account);
+		const mail = shared.qc ? mailInvalidator(shared.qc, send.email) : null;
+		if (send.draftUid) void mail?.invalidateMessages(send.draftsFolder ?? undefined);
+		void mail?.invalidateFolders();
 	},
 	onFailed: (send, err, id) => {
 		const message = err instanceof Error ? err.message : "Send failed";
-		if (!useComposeStore.getState().open) {
-			reopen(send);
-			toast.error(message, { id, duration: 6000, description: "Your message is back in compose." });
+		if (!composeOpenFor(send.account)) {
+			if (reopen(send)) toast.error(message, { id, duration: 6000, description: "Your message is back in compose." });
+			else {
+				toast.error(message, {
+					id,
+					duration: Infinity,
+					description: `Your message is back in compose in ${send.email}.`,
+					action: goThere(send.account),
+				});
+			}
 		} else {
 			toast.error(message, {
 				id,
 				duration: Infinity,
 				description: "Your message wasn't sent.",
-				action: { label: "Reopen", onClick: () => reopen(send) },
+				action: {
+					label: "Reopen",
+					onClick: () => {
+						if (send.account === boundAccount()) return void reopen(send);
+						reopenOnBind.set(send.account, send);
+						requestSwitch(send.account);
+					},
+				},
 			});
 		}
 	},
 });
 
+export function sendWaitingNow(): Promise<void> {
+	return queue.flush();
+}
+
 function undoSend(id: string) {
 	const send = queue.undo(id);
 	if (!send) return;
-	reopen(send);
-	toast("Not sent", { id, duration: 3000, action: undefined, description: "It's back in compose." });
+	if (reopen(send)) toast("Not sent", { id, duration: 3000, action: undefined, description: "It's back in compose." });
+	else {
+		toast("Not sent", {
+			id,
+			duration: 8000,
+			action: goThere(send.account),
+			description: `It's back in compose in ${send.email}.`,
+		});
+	}
 }
 
 function showCountdown(id: string, until: number) {
@@ -236,9 +279,9 @@ function showCountdown(id: string, until: number) {
 	}, 1000);
 }
 
-/** A tab that closed mid-send left its message behind: bring it back, unsent. */
-async function recoverOrphans() {
-	const records = readRecords();
+/** A tab that closed mid-send left its message behind: bring it back, unsent, in its own mailbox. */
+async function recoverOrphans(account: string) {
+	const records = readRecords().filter((r) => !r.account || r.account === account);
 	if (records.length === 0) return;
 	let held = new Set<string>();
 	try {
@@ -247,13 +290,14 @@ async function recoverOrphans() {
 	} catch {
 		/* no Web Locks: every record counts as left behind */
 	}
-	const { restore, keep } = pickOrphan(records, (id) => held.has(lockName(id)));
+	const { restore } = pickOrphan(records, (id) => held.has(lockName(id)));
 	if (!restore) return;
-	writeRecords(keep);
-	const open = useComposeStore.getState().open;
+	writeRecords(readRecords().filter((r) => r.id !== restore.id));
+	const open = composeOpenFor(account);
 	// The files lived only in that tab. Forget the Drafts copy too, so a save
 	// doesn't replace the server copy that still has them.
-	const back: OutgoingSend = {
+	const back: Returned = {
+		account,
 		mode: restore.mode,
 		draft: restore.draft,
 		draftUid: restore.files ? undefined : restore.draftUid,
@@ -266,7 +310,11 @@ async function recoverOrphans() {
 			? "Add the files again before you send it."
 			: "It's back in compose.";
 	if (open) {
-		toast(title, { description, duration: Infinity, action: { label: "Open", onClick: () => reopen(back) } });
+		toast(title, {
+			description,
+			duration: Infinity,
+			action: { label: "Open", onClick: () => void (boundAccount() === account && reopen(back)) },
+		});
 	} else {
 		reopen(back);
 		toast(title, { description, duration: 10_000 });
@@ -287,9 +335,14 @@ function listenOnce() {
 	// One compose at a time: opening another sends the waiting one now, so
 	// Undo can never write over the new message.
 	useComposeStore.subscribe((state, prev) => {
-		if (state.open && !prev.open && !restoring) void queue.flush();
+		if (state.open && !prev.open && !restoring && !isComposeBinding()) void queue.flush();
 	});
-	void recoverOrphans();
+	onAccountBind((next) => {
+		const waiting = reopenOnBind.get(next);
+		if (!waiting) return;
+		reopenOnBind.delete(next);
+		queueMicrotask(() => reopen(waiting));
+	});
 }
 
 /**
@@ -298,27 +351,21 @@ function listenOnce() {
  * sends straight away through the same path.
  */
 export function useUndoSend({ draftsFolder }: { draftsFolder: string | null }) {
-	const invalidate = useInvalidateMail();
 	const queryClient = useQueryClient();
 	const { email, key: account } = useAccount();
 
 	React.useEffect(() => {
-		shared.invalidate = invalidate;
-		shared.draftsFolder = draftsFolder;
-		shared.refreshFollowUps = () => void queryClient.invalidateQueries({ queryKey: qk.followUps(email) });
-	}, [invalidate, draftsFolder, queryClient, email]);
-
-	React.useEffect(() => {
+		shared.qc = queryClient;
 		listenOnce();
-	}, []);
+		void recoverOrphans(account);
+	}, [queryClient, account]);
 
 	return React.useCallback(
 		(send: OutgoingSend) => {
-			shared.invalidate = invalidate;
-			shared.draftsFolder = draftsFolder;
-			const { id, until } = queue.defer({ ...send, account });
+			shared.qc = queryClient;
+			const { id, until } = queue.defer({ ...send, account, email, draftsFolder });
 			showCountdown(id, until);
 		},
-		[invalidate, draftsFolder, account],
+		[queryClient, draftsFolder, account, email],
 	);
 }

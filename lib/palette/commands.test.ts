@@ -93,3 +93,37 @@ describe("buildCommands", () => {
     expect(labels).toEqual(["Delete forever", "Remove star", "Mark unread", "Reply", "Forward"]);
   });
 });
+
+describe("mailbox commands", () => {
+  const two = [
+    { key: "k-home", email: "me@home.example", displayName: "Me", current: true },
+    { key: "k-work", email: "me@work.example", displayName: "Me at Work", current: false },
+  ];
+  const mailboxes = (over: Partial<PaletteContext>) =>
+    buildCommands(ctx(over)).find((g) => g.heading === "Mailboxes")?.items ?? [];
+
+  test("one mailbox: only the offer to add another", () => {
+    expect(mailboxes({ mailboxes: [two[0]!], canAddMailbox: true }).map((c) => c.id)).toEqual(["mailbox:add"]);
+  });
+
+  test("several: a row for each other mailbox, with its place as the shortcut", () => {
+    const rows = mailboxes({ mailboxes: two, canAddMailbox: true });
+    expect(rows.map((c) => c.label)).toEqual(["Switch to me@work.example", "Add a mailbox"]);
+    expect(rows[0]!.keys).toEqual(["alt", "2"]);
+    expect(rows[0]!.action).toEqual({ kind: "switchAccount", account: "k-work" });
+    expect(rows[1]!.action).toEqual({ kind: "go", href: "/login?add" });
+  });
+
+  test("full: no offer to add", () => {
+    expect(mailboxes({ mailboxes: two, canAddMailbox: false }).map((c) => c.id)).toEqual(["mailbox:k-work"]);
+  });
+
+  test("typing a mailbox's name or address finds it", () => {
+    expect(ids(buildCommands(ctx({ query: "work", mailboxes: two, canAddMailbox: true })))).toContain("mailbox:k-work");
+    expect(ids(buildCommands(ctx({ query: "switch", mailboxes: two })))).toContain("mailbox:k-work");
+  });
+
+  test("with none passed, the group is absent", () => {
+    expect(headings(buildCommands(ctx()))).not.toContain("Mailboxes");
+  });
+});

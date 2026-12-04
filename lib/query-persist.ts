@@ -23,10 +23,11 @@ let writable = true;
  * each folder's first page, paid Jev results. Message bodies and searches stay
  * in memory only.
  */
-export function shouldPersist(query: Query, account: string): boolean {
+export function shouldPersist(query: Query, account: string | readonly string[]): boolean {
   if (!getPref("sync.offlineCache")) return false;
   const [scope, owner, kind, , search] = query.queryKey;
-  if (scope !== "acct" || owner !== account || !defaultShouldDehydrateQuery(query)) return false;
+  const mine = typeof account === "string" ? owner === account : account.includes(owner as string);
+  if (scope !== "acct" || !mine || !defaultShouldDehydrateQuery(query)) return false;
   return kind === "overview" || kind === "folders" || kind === "deep-triage" || (kind === "messages" && search === "");
 }
 

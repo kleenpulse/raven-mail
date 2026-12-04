@@ -12,7 +12,6 @@ import { RhythmSparkCard } from "@/components/overview/rhythm-spark-card";
 import { MailMixCard } from "@/components/overview/mail-mix-card";
 import { ThreadsRadar } from "@/components/overview/threads-radar";
 import { DailyBrief } from "@/components/overview/daily-brief";
-import type { DecisionEngine } from "@/lib/jev/client";
 import { ReplyDebtCard } from "@/components/overview/reply-debt-card";
 import { FollowUpsCard } from "@/components/overview/follow-ups-card";
 import { OrbitCard } from "@/components/overview/orbit-card";
@@ -61,17 +60,11 @@ function BoardSkeleton() {
 	);
 }
 
-export function OverviewBoard({
-	firstName,
-	engine,
-	owner,
-}: {
-	firstName: string;
-	engine: DecisionEngine | null;
-	/** The signed-in mailbox's opaque id: the saved board is kept per mailbox. */
-	owner: string | null;
-}) {
+export function OverviewBoard() {
 	const account = useAccount();
+	const firstName = account.displayName.split(/\s+/)[0] || "there";
+	const engine = account.engine ?? null;
+	const owner = account.key;
 	const introRef = useIntroGate<HTMLDivElement>();
 	const { data, isPending, isError, error, refetch, isFetching } = useOverview(30);
 	const ask = useAsk();
@@ -83,7 +76,7 @@ export function OverviewBoard({
 
 	// Before paint, so the saved board is in place when the first card draws.
 	React.useLayoutEffect(() => {
-		if (owner) initBoardState(owner);
+		initBoardState(owner);
 	}, [owner]);
 
 	// Here, not in the streak card: the day still counts when that card is off the board.
