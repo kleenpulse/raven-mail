@@ -58,18 +58,24 @@ describe("registry", () => {
 	});
 
 	test("desktop-only rows show in the desktop app and nowhere on the web", () => {
-		const row = SETTINGS.find((s) => s.id === "system-notifications")!;
+		const row = SETTINGS.find((s) => s.id === "email-links")!;
 		expect(row.desktopOnly).toBe(true);
 		expect(shown(row, true)).toBe(true);
 		expect(shown(row, false)).toBe(false);
-		expect(sectionEntries("notifications").map((s) => s.id)).not.toContain("system-notifications");
-		expect(searchSettings("desktop notifications").map((s) => s.id)).not.toContain("system-notifications");
-		expect(shown(SETTINGS.find((s) => s.id === "banner-position")!, false)).toBe(true);
-		expect(SETTINGS.find((s) => s.id === "email-links")?.desktopOnly).toBe(true);
 		expect(sectionEntries("mail").map((s) => s.id)).not.toContain("email-links");
+		expect(searchSettings("email links").map((s) => s.id)).not.toContain("email-links");
+		expect(shown(SETTINGS.find((s) => s.id === "banner-position")!, false)).toBe(true);
 		expect(SETTINGS.find((s) => s.id === "updates")?.desktopOnly).toBe(true);
 		expect(sectionEntries("about").map((s) => s.id)).not.toContain("updates");
 		expect(searchSettings("check for updates").map((s) => s.id)).not.toContain("updates");
+	});
+
+	test("system notifications have a row on the web too", () => {
+		const row = SETTINGS.find((s) => s.id === "system-notifications")!;
+		expect(shown(row, false)).toBe(true);
+		expect(sectionEntries("notifications").map((s) => s.id)).toContain("system-notifications");
+		expect(searchSettings("desktop notifications").map((s) => s.id)).toContain("system-notifications");
+		expect(searchSettings("browser permission").map((s) => s.id)).toEqual(["system-notifications"]);
 	});
 
 	test("row ids are unique", () => {

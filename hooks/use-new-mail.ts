@@ -6,6 +6,7 @@ import { useAccount } from "@/components/providers/account-provider";
 import { getJson, useInvalidateMail, type MessagesPage } from "@/hooks/use-mail";
 import { useBlockedSender } from "@/hooks/use-blocks";
 import { useRulesOnArrival } from "@/hooks/use-rules";
+import { useChecksInBackground } from "@/hooks/use-system-notice";
 import { detectArrivals } from "@/lib/mail/arrivals";
 import { usePref } from "@/lib/prefs/store";
 import { qk } from "@/lib/query-keys";
@@ -15,13 +16,10 @@ const WATCH_LIMIT = 10;
 
 const POLL_MS = { live: 20_000, balanced: 60_000, saver: 5 * 60_000 } as const;
 
-// The desktop app's window is the whole app: keep checking while it's minimised or covered.
-const DESKTOP = Boolean(process.env.RAVEN_DESKTOP_BUILD);
-
 /**
  * Polls the newest Inbox rows and hands over unread arrivals, newest first.
- * On the web, polling pauses in a background tab; the focus refetch on
- * return reports whatever landed meanwhile.
+ * On the web, polling pauses in a background tab unless system notifications
+ * are on; the focus refetch on return reports whatever landed meanwhile.
  */
 export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 	const { email, key: account } = useAccount();
@@ -31,13 +29,14 @@ export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 	const arrive = React.useEffectEvent(onArrive);
 	const blocked = useBlockedSender();
 	const runRules = useRulesOnArrival();
+	const inBackground = useChecksInBackground();
 
 	const { data } = useQuery({
 		queryKey: qk.inboxWatch(email),
 		queryFn: ({ signal }) =>
 			getJson<MessagesPage>(account, `/api/mail/messages?folder=INBOX&limit=${WATCH_LIMIT}`, signal),
 		refetchInterval: POLL_MS[freshness],
-		refetchIntervalInBackground: DESKTOP,
+		refetchIntervalInBackground: inBackground,
 		staleTime: 0,
 	});
 

@@ -38,7 +38,7 @@ export const PREF_SCHEMAS = {
 	"sync.offlineCache": z.boolean(),
 	"keyboard.singleKey": z.boolean(),
 	"notify.bannerPosition": z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]),
-	/** Desktop app: a system notification for new mail while Raven isn't the focused window. */
+	/** A system notification for new mail while Raven isn't the focused window. On the web it also needs the browser's yes. */
 	"notify.system": z.boolean(),
 	/** Kinds of new mail that get the pop-up and the desktop notification, in no particular order. */
 	"notify.kinds": z.array(z.enum(HOME_TABS)).max(HOME_TABS.length),

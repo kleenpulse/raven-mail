@@ -61,6 +61,7 @@ import { requestTourResume, requestTourRestart } from "@/components/tour/store";
 import { setTourVoice, useTourStateStore } from "@/lib/tour/state";
 import { DEFAULT_TOUR_STATE, TOUR_VOICES, VOICE_LABELS, type TourVoice } from "@/lib/tour/types";
 import { BlockedSendersRow } from "@/components/settings/blocked-senders-row";
+import { SystemNotificationsRow } from "@/components/settings/system-notifications-row";
 import { UpdatesRow } from "@/components/settings/updates-row";
 import { ravenDesktop, type DesktopMailAppStatus } from "@/lib/desktop/bridge";
 import { NewRuleRow, RuleActivityRow, RulesListRow } from "@/components/settings/rules-rows";
@@ -1000,7 +1001,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	"email-links": EmailLinksRow,
 	"notify-kinds": NotifyKindsRow,
 	"banner-position": BannerPositionRow,
-	"system-notifications": () => <PrefSwitchRow id="system-notifications" pref="notify.system" />,
+	"system-notifications": SystemNotificationsRow,
 	"focus-refetch": () => <PrefSwitchRow id="focus-refetch" pref="sync.focusRefetch" />,
 	freshness: () => (
 		<PrefSegmentedRow

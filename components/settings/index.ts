@@ -250,7 +250,7 @@ export const SETTINGS: SettingEntry[] = [
 		section: "notifications",
 		card: "New mail",
 		label: "Tell Me About",
-		description: "Pick which kinds of new mail get the pop-up, and the notification in the desktop app. They're the same kinds as the Inbox tabs. Turning a tab off doesn't change this.",
+		description: "Pick which kinds of new mail get the pop-up and the notification from your computer. They're the same kinds as the Inbox tabs. Turning a tab off doesn't change this.",
 		keywords: "filter which mail kinds categories important updates newsletters receipts promotions social mute quiet",
 		prefs: ["notify.kinds"],
 	},
@@ -268,10 +268,11 @@ export const SETTINGS: SettingEntry[] = [
 		section: "notifications",
 		card: "New mail",
 		label: "Desktop Notifications",
-		description: "Show a notification from your computer when new mail reaches your Inbox and Raven isn't the window you're using. Click it to open the message.",
-		keywords: "system notification alert toast windows mac linux action center",
+		description: DESKTOP
+			? "Show a notification from your computer when new mail reaches your Inbox and Raven isn't the window you're using. Click it to open the message."
+			: "Show a notification from your computer when new mail reaches your Inbox and you're in another tab or app. Click it to open the message. Raven has to stay open in a tab.",
+		keywords: "system notification alert toast windows mac linux action center browser permission allow background tab",
 		prefs: ["notify.system"],
-		desktopOnly: true,
 	},
 	{
 		id: "focus-refetch",

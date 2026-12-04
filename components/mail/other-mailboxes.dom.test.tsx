@@ -17,6 +17,8 @@ const { unbindAccount } = await import("@/lib/account-bind");
 const { getPick, setPick } = await import("@/lib/account-pick");
 const { ACCOUNT_HEADER } = await import("@/lib/account-request");
 const { forgetOtherMail, stopWatching, useOtherMail } = await import("@/lib/mail/other-mail");
+const { resetWebNotify } = await import("@/lib/notify/web");
+const { resetPrefs, setPref } = await import("@/lib/prefs/store");
 const { qk } = await import("@/lib/query-keys");
 
 const jev: Account["jev"] = { source: null, hint: null, kage: false, live: false, subq: { source: null, hint: null, live: false }, savant: false };
@@ -286,5 +288,130 @@ describe("desktop notices with several mailboxes", () => {
 		} finally {
 			focus.mockRestore();
 		}
+	});
+});
+
+describe("system notices on the web", () => {
+	type Shown = { title: string; options: NotificationOptions; click: () => void };
+	let shown: Shown[] = [];
+
+	class FakeNotification {
+		static permission: NotificationPermission = "granted";
+		onclick: (() => void) | null = null;
+		close() {}
+		constructor(title: string, options: NotificationOptions = {}) {
+			shown.push({ title, options, click: () => this.onclick?.() });
+		}
+	}
+
+	const g = globalThis as Record<string, unknown>;
+	let focus: ReturnType<typeof spyOn>;
+	const quiet = () => act(async () => await new Promise((r) => setTimeout(r, 300)));
+	const inBackground = (account: Account) =>
+		client.getQueryCache().find({ queryKey: qk.inboxWatch(account.email) })?.observers[0]?.options.refetchIntervalInBackground;
+
+	beforeEach(() => {
+		shown = [];
+		FakeNotification.permission = "granted";
+		g.Notification = FakeNotification;
+		resetWebNotify();
+		focus = spyOn(document, "hasFocus").mockReturnValue(false);
+	});
+
+	afterEach(() => {
+		cleanup();
+		focus.mockRestore();
+		delete g.Notification;
+		resetWebNotify();
+		resetPrefs();
+	});
+
+	test("mail in another mailbox raises one that names it, and a click opens it there", async () => {
+		const front = spyOn(window, "focus").mockImplementation(() => {});
+		try {
+			mount();
+			await deliver(work, row(901));
+			await waitFor(() => expect(shown).toHaveLength(1));
+			expect(shown[0]!.title).toBe("Ada");
+			expect(shown[0]!.options.body).toBe(["Lunch?", work.email].join(String.fromCharCode(10)));
+			expect(shown[0]!.options.tag).toBe(`raven:${work.key}:901`);
+			act(() => shown[0]!.click());
+			expect(front).toHaveBeenCalledTimes(1);
+			expect(getPick()).toBe(work.key);
+			await waitFor(() => expect(router.push.mock.calls).toEqual([["/mail?uid=901"]]));
+		} finally {
+			front.mockRestore();
+		}
+	});
+
+	test("mail in the open mailbox raises one too, and a click opens it in place", async () => {
+		const front = spyOn(window, "focus").mockImplementation(() => {});
+		try {
+			mount();
+			await deliver(home, row(501, "Grace", "Notes"));
+			await waitFor(() => expect(shown).toHaveLength(1));
+			expect(shown[0]!.options.body).toBe(["Notes", home.email].join(String.fromCharCode(10)));
+			act(() => shown[0]!.click());
+			expect(getPick()).toBe(home.key);
+			expect(router.push.mock.calls).toEqual([["/mail?uid=501"]]);
+		} finally {
+			front.mockRestore();
+		}
+	});
+
+	test("with one mailbox there is no mailbox line", async () => {
+		mount([home]);
+		await deliver(home, row(501, "Grace", "Notes"));
+		await waitFor(() => expect(shown).toHaveLength(1));
+		expect(shown[0]!.options.body).toBe("Notes");
+	});
+
+	test("while this tab has the focus, the banner is enough", async () => {
+		focus.mockReturnValue(true);
+		mount();
+		await deliver(work, row(901));
+		expect(await screen.findByText("Lunch?")).toBeTruthy();
+		await quiet();
+		expect(shown).toEqual([]);
+	});
+
+	test("nothing without the browser's yes, or with the setting off", async () => {
+		FakeNotification.permission = "default";
+		resetWebNotify();
+		mount();
+		await deliver(work, row(901));
+		expect(await screen.findByText("Lunch?")).toBeTruthy();
+		await quiet();
+		expect(shown).toEqual([]);
+
+		FakeNotification.permission = "granted";
+		act(() => {
+			resetWebNotify();
+			setPref("notify.system", false);
+		});
+		await deliver(work, row(902, "Grace", "Notes"));
+		expect(await screen.findByText("Notes")).toBeTruthy();
+		await quiet();
+		expect(shown).toEqual([]);
+	});
+
+	test("the watch keeps going in a hidden tab only while notices are on", async () => {
+		mount();
+		await watched(work);
+		await watched(home);
+		expect(inBackground(home)).toBe(true);
+		expect(inBackground(work)).toBe(true);
+
+		act(() => setPref("notify.system", false));
+		await waitFor(() => expect(inBackground(home)).toBe(false));
+		expect(inBackground(work)).toBe(false);
+
+		act(() => {
+			setPref("notify.system", true);
+			FakeNotification.permission = "default";
+			resetWebNotify();
+		});
+		await waitFor(() => expect(inBackground(work)).toBe(false));
+		expect(inBackground(home)).toBe(false);
 	});
 });
