@@ -5,9 +5,11 @@
 
 export type DesktopNewMail = { uid: string; from: string; subject: string };
 
+export type DesktopMailbox = { account: string; label: string };
+
 export type RavenDesktop = {
 	/** Asks for a system notification; the desktop app checks and caps the items. */
-	notifyNewMail(items: DesktopNewMail[]): void;
+	notifyNewMail(items: DesktopNewMail[], mailbox?: DesktopMailbox): void;
 	/** Paths in this app the desktop app wants shown (a notification or a link was clicked). Returns an unsubscribe. */
 	onOpen(callback: (path: string) => void): () => void;
 	/** Whether Raven opens email links, and a way to ask for it. */

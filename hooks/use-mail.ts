@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { setFlagsAction } from "@/lib/actions/mail";
 import { useAccount } from "@/components/providers/account-provider";
+import { boundAccount } from "@/lib/account-bind";
 import { withAccount } from "@/lib/account-request";
 import { ApiError, readApiError, toApiError } from "@/lib/api-error";
 import { qk } from "@/lib/query-keys";
@@ -26,14 +27,17 @@ import { mapCachedPages, type MessagesCache, type MessagesPage } from "@/lib/mai
 
 export { mapCachedPages, type MessagesCache, type MessagesPage };
 
+function expired(account: string): ApiError {
+  const open = boundAccount();
+  // Hard navigation on purpose: drops every in-memory cache of the expired session.
+  if (open === null || open === account) window.location.replace("/login");
+  return new ApiError("Your session expired.", { status: 401, code: "unauthorized" });
+}
+
 /** GET a `{ ok, data }` route; 401 → back to login. Aborts via TanStack's signal. */
 export async function getJson<T>(account: string, url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal, cache: "no-store", headers: withAccount(account, { accept: "application/json" }) });
-  if (res.status === 401) {
-    // Hard navigation on purpose: drops every in-memory cache of the expired session.
-    window.location.replace("/login");
-    throw new Error("Your session expired.");
-  }
+  if (res.status === 401) throw expired(account);
   // ApiError extends Error: callers reading `.message` keep working; new ones get `.code`/`.hint`.
   if (!res.ok) throw await readApiError(res);
   const body = (await res.json().catch(() => null)) as { ok: true; data: T } | { ok: false; error: string } | null;
@@ -53,10 +57,7 @@ export async function sendJson<T>(account: string, method: "POST" | "PATCH" | "D
   } catch (err) {
     throw toApiError(err);
   }
-  if (res.status === 401) {
-    window.location.replace("/login");
-    throw new ApiError("Your session expired.", { status: 401, code: "unauthorized" });
-  }
+  if (res.status === 401) throw expired(account);
   if (!res.ok) throw await readApiError(res);
   return ((await res.json()) as { data: T }).data;
 }

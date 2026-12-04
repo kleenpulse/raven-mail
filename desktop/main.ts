@@ -5,7 +5,7 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { latestBackup } from "./backups";
-import { CHANNELS, newMailNotice, openPath, parseMenuAnchor, parseNewMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
+import { CHANNELS, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
 import { contentSecurityPolicy, withCsp } from "./csp";
 import { serverEnv } from "./env";
 import { hasTray, onAllWindowsClosed, onQuerySessionEnd, onSessionEnd, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
@@ -118,14 +118,15 @@ function boot(): void {
 	// Notifications are kept until clicked or closed: one that's garbage collected loses its click.
 	const notices = new Set<Notification>();
 
-	ipcMain.on(CHANNELS.notifyNewMail, (event, payload: unknown) => {
+	ipcMain.on(CHANNELS.notifyNewMail, (event, payload: unknown, to: unknown) => {
 		if (!fromMainWindow(event)) return;
 		const items = parseNewMail(payload);
-		if (!items) return log.info("dropped a malformed new-mail message from the page");
-		const { title, body } = newMailNotice(items);
+		const mailbox = parseMailbox(to);
+		if (!items || mailbox === null) return log.info("dropped a malformed new-mail message from the page");
+		const { title, body } = newMailNotice(items, mailbox);
 		notify(title, body, () => {
 			showWindow();
-			openInApp(pathForNewMail(items));
+			openInApp(pathForNewMail(items, mailbox));
 		});
 	});
 

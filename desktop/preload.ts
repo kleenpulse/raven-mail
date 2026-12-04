@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import { CHANNELS, type MailAppStatus, type MenuAnchor, type NewMail, type TitleBarColors, type UpdateAction, type UpdateCheck, type UpdateState } from "./bridge";
+import { CHANNELS, type MailAppStatus, type MenuAnchor, type NewMail, type NewMailbox, type TitleBarColors, type UpdateAction, type UpdateCheck, type UpdateState } from "./bridge";
 
 /*
  * Runs sandboxed in the main window's top frame before the page. It has no
@@ -8,8 +8,9 @@ import { CHANNELS, type MailAppStatus, type MenuAnchor, type NewMail, type Title
  */
 
 contextBridge.exposeInMainWorld("ravenDesktop", {
-	notifyNewMail(items: NewMail[]): void {
-		ipcRenderer.send(CHANNELS.notifyNewMail, items);
+	notifyNewMail(items: NewMail[], mailbox?: NewMailbox): void {
+		if (mailbox) ipcRenderer.send(CHANNELS.notifyNewMail, items, mailbox);
+		else ipcRenderer.send(CHANNELS.notifyNewMail, items);
 	},
 	onOpen(callback: (path: string) => void): () => void {
 		const listener = (_event: IpcRendererEvent, path: unknown) => {

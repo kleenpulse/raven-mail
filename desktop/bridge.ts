@@ -49,6 +49,8 @@ export function parseMenuAnchor(payload: unknown): MenuAnchor | null {
 
 export type NewMail = { uid: string; from: string; subject: string };
 
+export type NewMailbox = { account: string; label: string };
+
 /**
  * Where an update stands, for the page's pill. `available` is for builds that
  * can't install updates themselves (unsigned macOS, the .deb): they link to
@@ -104,6 +106,17 @@ export function parseNewMail(payload: unknown): NewMail[] | null {
 	return items;
 }
 
+const ACCOUNT = /^[A-Za-z0-9_-]{22}$/;
+
+export function parseMailbox(payload: unknown): NewMailbox | null | undefined {
+	if (payload === undefined || payload === null) return undefined;
+	if (typeof payload !== "object") return null;
+	const { account, label } = payload as Record<string, unknown>;
+	const name = text(label)?.replace(/\s+/g, " ").trim();
+	if (typeof account !== "string" || !ACCOUNT.test(account) || !name) return null;
+	return { account, label: name };
+}
+
 export type SenderFrame = { origin: string; isTop: boolean };
 
 /** Only the app's own top frame may use the bridge: not an email's frame, not another site. */
@@ -112,7 +125,7 @@ export function trustedSender(frame: SenderFrame | null | undefined, appOrigin: 
 }
 
 const OPEN_PARAMS: Record<string, ReadonlySet<string>> = {
-	"/mail": new Set(["folder", "uid", "mid", "compose"]),
+	"/mail": new Set(["folder", "uid", "mid", "compose", "acct"]),
 	"/overview": new Set(),
 };
 
@@ -138,15 +151,19 @@ export function openPath(path: string): string | null {
 }
 
 /** Where clicking a notification for these messages goes. */
-export function pathForNewMail(items: readonly NewMail[]): string {
-	return items.length === 1 ? `/mail?folder=INBOX&uid=${items[0]!.uid}` : "/mail";
+export function pathForNewMail(items: readonly NewMail[], mailbox?: NewMailbox): string {
+	const query = new URLSearchParams(items.length === 1 ? { folder: "INBOX", uid: items[0]!.uid } : {});
+	if (mailbox) query.set("acct", mailbox.account);
+	const search = query.toString();
+	return search ? `/mail?${search}` : "/mail";
 }
 
 /** A notification's title and body: one message names its sender, several are counted. */
-export function newMailNotice(items: readonly NewMail[]): { title: string; body: string } {
+export function newMailNotice(items: readonly NewMail[], mailbox?: NewMailbox): { title: string; body: string } {
+	const lines = (first: string) => [first, mailbox?.label].filter(Boolean).join("\n");
 	if (items.length === 1) {
 		const [item] = items;
-		return { title: item!.from || "New message", body: item!.subject || "(no subject)" };
+		return { title: item!.from || "New message", body: lines(item!.subject || "(no subject)") };
 	}
-	return { title: `${items.length} new messages`, body: [...new Set(items.map((item) => item.from).filter(Boolean))].slice(0, 3).join(", ") };
+	return { title: `${items.length} new messages`, body: lines([...new Set(items.map((item) => item.from).filter(Boolean))].slice(0, 3).join(", ")) };
 }

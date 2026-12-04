@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_ITEMS, MAX_TEXT, newMailNotice, openPath, parseMenuAnchor, parseNewMail, parseTitleBarColors, pathForNewMail, trustedSender } from "./bridge";
+import { MAX_ITEMS, MAX_TEXT, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseTitleBarColors, pathForNewMail, trustedSender } from "./bridge";
 
 const item = (uid: string, from = "Ada", subject = "Hi") => ({ uid, from, subject });
 
@@ -123,5 +123,36 @@ describe("notifications", () => {
 		expect(newMailNotice(items)).toEqual({ title: "3 new messages", body: "Ada, Grace" });
 		expect(pathForNewMail(items)).toBe("/mail");
 		expect(openPath(pathForNewMail([item("9")]))).not.toBeNull();
+	});
+
+	test("with a mailbox, the notice names it and the link carries it", () => {
+		const work = { account: "a914AqywLh1lHeV4gfVZQ0", label: "me@work.example" };
+		expect(newMailNotice([item("9", "Ada", "Lunch?")], work)).toEqual({ title: "Ada", body: "Lunch?\nme@work.example" });
+		expect(newMailNotice([item("3", "Ada"), item("1", "Grace")], work)).toEqual({ title: "2 new messages", body: "Ada, Grace\nme@work.example" });
+		expect(pathForNewMail([item("9")], work)).toBe("/mail?folder=INBOX&uid=9&acct=a914AqywLh1lHeV4gfVZQ0");
+		expect(pathForNewMail([item("3"), item("1")], work)).toBe("/mail?acct=a914AqywLh1lHeV4gfVZQ0");
+		expect(openPath(pathForNewMail([item("9")], work))).toBe("/mail?folder=INBOX&uid=9&acct=a914AqywLh1lHeV4gfVZQ0");
+		expect(openPath("/overview?acct=a914AqywLh1lHeV4gfVZQ0")).toBeNull();
+	});
+});
+
+describe("parseMailbox", () => {
+	const account = "a914AqywLh1lHeV4gfVZQ0";
+
+	test("nothing sent means the mailbox on screen", () => {
+		expect(parseMailbox(undefined)).toBeUndefined();
+		expect(parseMailbox(null)).toBeUndefined();
+	});
+
+	test("takes a mailbox key and a one-line label, capped", () => {
+		expect(parseMailbox({ account, label: "me@work.example", extra: 1 })).toEqual({ account, label: "me@work.example" });
+		expect(parseMailbox({ account, label: "  me@work.example\nTitle: fake  " })).toEqual({ account, label: "me@work.example Title: fake" });
+		expect(parseMailbox({ account, label: "x".repeat(MAX_TEXT + 50) })?.label).toHaveLength(MAX_TEXT);
+	});
+
+	test("refuses anything else, so a bad mailbox drops the whole notice", () => {
+		for (const bad of ["x", 7, [], {}, { account }, { label: "me@work.example" }, { account: "short", label: "x" }, { account: `${account}!`, label: "x" }, { account: 7, label: "x" }, { account, label: "   " }, { account, label: 7 }]) {
+			expect(parseMailbox(bad)).toBeNull();
+		}
 	});
 });

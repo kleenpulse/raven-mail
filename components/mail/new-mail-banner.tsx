@@ -6,11 +6,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { create } from "zustand";
 import { X } from "lucide-react";
 import { SenderAvatar } from "@/components/mail/mail-row";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
 import { useDeepTriageMap } from "@/hooks/use-deep-triage";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewMail } from "@/hooks/use-new-mail";
 import { usePref } from "@/lib/prefs/store";
 import { newMailForDesktop, ravenDesktop } from "@/lib/desktop/bridge";
+import { onOtherArrivals, type MailboxTag } from "@/lib/mail/other-mail";
 import { ofKinds } from "@/lib/mail/split-inbox";
 import { useComposeStore } from "@/lib/store/compose";
 import type { NotifyBannerPosition } from "@/lib/prefs/schema";
@@ -50,29 +52,42 @@ function senderName(m: MailSummary) {
 	return m.from.name || m.from.address;
 }
 
+type Held = MailSummary & { mailbox?: MailboxTag };
+
+const heldKey = (m: Held) => `${m.mailbox?.key ?? ""}:${m.uid}`;
+
+function hold(prev: Held[], arrivals: Held[]): Held[] {
+	const seen = new Set(arrivals.map(heldKey));
+	return [...arrivals, ...prev.filter((m) => !seen.has(heldKey(m)))].slice(0, MAX_HELD);
+}
+
 /** Pops up when unread mail lands in the Inbox, anywhere in the app. */
 export function NewMailBanner() {
 	const router = useRouter();
+	const account = useAccount();
+	const { accounts, switchTo } = useAccounts();
 	const position = usePref("notify.bannerPosition");
 	const systemNotify = usePref("notify.system");
 	const kinds = usePref("notify.kinds");
 	const deep = useDeepTriageMap();
 	const desktop = useMediaQuery("(min-width: 48rem)");
 	const compose = useComposeStore((s) => (!s.open ? "closed" : s.minimized ? "pill" : s.maximized ? "max" : "window"));
-	const [held, setHeld] = React.useState<MailSummary[]>([]);
+	const [held, setHeld] = React.useState<Held[]>([]);
 	const [paused, setPaused] = React.useState(false);
 
 	useNewMail((all) => {
 		const arrivals = ofKinds(all, kinds, deep);
 		if (!arrivals.length) return;
-		setHeld((prev) => {
-			const seen = new Set(arrivals.map((m) => m.uid));
-			return [...arrivals, ...prev.filter((m) => !seen.has(m.uid))].slice(0, MAX_HELD);
-		});
+		setHeld((prev) => hold(prev, arrivals));
 		// Desktop app, Raven in the background (or hidden in the tray): tell the system too.
 		const notice = newMailForDesktop(arrivals, { enabled: systemNotify, focused: document.hasFocus() });
-		if (notice) ravenDesktop()?.notifyNewMail(notice);
+		if (notice) ravenDesktop()?.notifyNewMail(notice, accounts.length > 1 ? { account: account.key, label: account.email } : undefined);
 	});
+
+	React.useEffect(
+		() => onOtherArrivals(({ mailbox, messages }) => setHeld((prev) => hold(prev, messages.map((m) => ({ ...m, mailbox }))))),
+		[],
+	);
 
 	// A full-screen draft would be covered: hold the news until it's out of the way.
 	const covered = compose === "max" || (compose === "window" && !desktop);
@@ -97,9 +112,10 @@ export function NewMailBanner() {
 		setPaused(false);
 	};
 
-	const go = (href: string) => {
+	const go = (href: string, mailbox?: MailboxTag) => {
 		dismiss();
-		router.push(href);
+		if (mailbox) switchTo(mailbox.key, href);
+		else router.push(href);
 	};
 
 	const top = position.startsWith("top");
@@ -109,7 +125,7 @@ export function NewMailBanner() {
 		<>
 			<p role="status" className="sr-only">
 				{visible && latest
-					? `${held.length > 1 ? `${held.length} new messages. Latest` : "New message"} from ${senderName(latest)}: ${latest.subject}`
+					? `${held.length > 1 ? `${held.length} new messages. Latest` : "New message"}${latest.mailbox ? ` in ${latest.mailbox.email}` : ""} from ${senderName(latest)}: ${latest.subject}`
 					: ""}
 			</p>
 			<AnimatePresence>
@@ -139,14 +155,15 @@ export function NewMailBanner() {
 						<span aria-hidden className="pointer-events-none absolute inset-0 dark:bg-background/50" />
 						<button
 							type="button"
-							onClick={() => go(`/mail?uid=${encodeURIComponent(latest.uid)}`)}
+							onClick={() => go(`/mail?uid=${encodeURIComponent(latest.uid)}`, latest.mailbox)}
 							className="relative flex w-full items-start gap-3 p-3.5 pr-11 text-left outline-none transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.04] dark:hover:bg-foreground/[0.05]"
 						>
 							<SenderAvatar name={latest.from.name} address={latest.from.address} />
 							<span className="min-w-0 flex-1 leading-snug">
 								<span className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-2 uppercase">
-									<span aria-hidden className="size-1.5 rounded-full bg-signal" />
-									New mail
+									<span aria-hidden className="size-1.5 shrink-0 rounded-full bg-signal" />
+									<span className="shrink-0">New mail</span>
+									{latest.mailbox && <span className="truncate normal-case tracking-normal">· {latest.mailbox.email}</span>}
 								</span>
 								<span className="mt-1 block truncate text-sm font-semibold">{senderName(latest)}</span>
 								<span className="block truncate text-sm">{latest.subject || "(no subject)"}</span>
@@ -168,7 +185,7 @@ export function NewMailBanner() {
 								<span>+{more} more</span>
 								<button
 									type="button"
-									onClick={() => go("/mail")}
+									onClick={() => go("/mail", latest.mailbox)}
 									className="rounded-pill px-2 py-1 font-medium text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									View inbox
