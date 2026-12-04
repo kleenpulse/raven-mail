@@ -11,9 +11,9 @@ import { draftFromMessage } from "@/lib/mail/reply";
 import { adoptDataImages } from "@/lib/mail/inline-images";
 import type { AttachmentMeta } from "@/lib/mail/types";
 
-async function loadFile(folder: string, uid: string, file: AttachmentMeta): Promise<ComposeAttachment> {
+async function loadFile(account: string, folder: string, uid: string, file: AttachmentMeta): Promise<ComposeAttachment> {
 	if (!file.part) throw new Error("No part");
-	const res = await fetch(attachmentHref(folder, uid, file.part), { cache: "no-store" });
+	const res = await fetch(attachmentHref(account, folder, uid, file.part), { cache: "no-store" });
 	if (!res.ok) throw new Error(`Download failed (${res.status})`);
 	const bytes = await res.arrayBuffer();
 	return {
@@ -36,7 +36,7 @@ async function loadFile(folder: string, uid: string, file: AttachmentMeta): Prom
  */
 export function useResumeDraft() {
 	const client = useQueryClient();
-	const { email } = useAccount();
+	const account = useAccount();
 	const opening = React.useRef<string | null>(null);
 	return React.useCallback(
 		async (folder: string, uid: string) => {
@@ -49,7 +49,7 @@ export function useResumeDraft() {
 			opening.current = uid;
 			let message;
 			try {
-				message = await client.fetchQuery(messageQuery(email, folder, uid));
+				message = await client.fetchQuery(messageQuery(account, folder, uid));
 			} catch (err) {
 				if (opening.current !== uid) return;
 				opening.current = null;
@@ -60,7 +60,7 @@ export function useResumeDraft() {
 			opening.current = null;
 			const files = message.attachments;
 			const loadFiles = async () => {
-				const results = await Promise.allSettled(files.map((f) => loadFile(folder, uid, f)));
+				const results = await Promise.allSettled(files.map((f) => loadFile(account.key, folder, uid, f)));
 				const current = useComposeStore.getState();
 				// Closed or replaced while the files were loading.
 				if (current.draftUid !== uid || !current.attachmentsLoading) return;
@@ -91,6 +91,6 @@ export function useResumeDraft() {
 			});
 			await loading;
 		},
-		[client, email],
+		[client, account],
 	);
 }

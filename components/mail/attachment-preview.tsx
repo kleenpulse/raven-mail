@@ -17,7 +17,7 @@ export const TEXT_PREVIEW_BYTES = 1_000_000;
 /** Bytes already in the page (a compose attachment) or a part of a message on the server. */
 export type PreviewSource =
 	| { filename: string; contentType: string; size: number; contentBase64: string }
-	| { filename: string; contentType: string; size: number; folder: string; uid: string; part: string };
+	| { filename: string; contentType: string; size: number; account: string; folder: string; uid: string; part: string };
 
 type Shown = {
 	id: number;
@@ -68,7 +68,7 @@ type MediaShown = { id: number; items: MediaItem[]; index: number; origin: DOMRe
 // Streaming video would need a Range-capable route and the server's own type on the response.
 async function loadBlob(source: PreviewSource, type: string, signal?: AbortSignal): Promise<Blob> {
 	if ("contentBase64" in source) return new Blob([base64ToBytes(source.contentBase64)], { type });
-	const href = attachmentHref(source.folder, source.uid, source.part);
+	const href = attachmentHref(source.account, source.folder, source.uid, source.part);
 	const blob = await loadPreview(
 		previewKey(source, 0),
 		async (s) => {
@@ -249,7 +249,7 @@ export function useAttachmentPreview() {
 					size: s.size,
 					kind: t.startsWith("image/") ? "image" : "video",
 					url: null,
-					fallbackHref: "contentBase64" in s ? undefined : attachmentHref(s.folder, s.uid, s.part),
+					fallbackHref: "contentBase64" in s ? undefined : attachmentHref(s.account, s.folder, s.uid, s.part),
 				})),
 			});
 			loadAround(id, index);

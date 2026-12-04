@@ -18,6 +18,7 @@ import {
 import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
 import { usePreloadInView } from "@/hooks/use-preload-in-view";
 import { useMailRows } from "@/hooks/use-mail-rows";
+import { useAccount } from "@/components/providers/account-provider";
 import { useWheelScrollX } from "@/hooks/use-wheel-scroll-x";
 import { setFlagsAction } from "@/lib/actions/mail";
 import { folderSpecialUse, resolveSpecialFolder } from "@/lib/mail/folders";
@@ -220,6 +221,7 @@ function MailListInner({
 	const invalidate = useInvalidateMail();
 	const { defer } = useDeferredMailAction();
 	const { mutate: mutateFlags } = useSetFlags();
+	const { key: account } = useAccount();
 	// Row keys (a conversation's newest uid); bulk actions expand them to every member.
 	const [checked, setChecked] = React.useState<Set<string>>(new Set());
 	const [busy, setBusy] = React.useState(false);
@@ -306,7 +308,7 @@ function MailListInner({
 
 		setBusy(true);
 		try {
-			const res = await setFlagsAction({
+			const res = await setFlagsAction(account, {
 				folder,
 				uids,
 				seen: kind === "read",

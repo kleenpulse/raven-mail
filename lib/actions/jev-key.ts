@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { getSession, setSession, type MailSession } from "@/lib/session";
+import { getSession, isAccountKey, setSession, type MailSession } from "@/lib/session";
 import { jevStatus, verifyKey, type JevStatus, type Provider } from "@/lib/jev/client";
 import { classifyJevError } from "@/lib/integrations/diagnostics/jev";
 import type { ActionResult } from "@/lib/mail/types";
@@ -24,8 +24,10 @@ const NO_SESSION = "Your session ended. Sign in again, then save the key.";
  * Saves the user's own key into their encrypted session cookie, after
  * one free models call proves the provider accepts it.
  */
-async function saveKey(provider: Provider, raw: string): Promise<ActionResult<JevStatus>> {
-  const session = await getSession();
+const sessionFor = async (account: string) => (isAccountKey(account) ? getSession(account) : null);
+
+async function saveKey(account: string, provider: Provider, raw: string): Promise<ActionResult<JevStatus>> {
+  const session = await sessionFor(account);
   if (!session) return { ok: false, error: NO_SESSION };
 
   const parsed = keySchema(provider).safeParse(raw);
@@ -47,8 +49,8 @@ async function saveKey(provider: Provider, raw: string): Promise<ActionResult<Je
   return { ok: true, data: await jevStatus(next) };
 }
 
-async function removeKey(provider: Provider): Promise<ActionResult<JevStatus>> {
-  const session = await getSession();
+async function removeKey(account: string, provider: Provider): Promise<ActionResult<JevStatus>> {
+  const session = await sessionFor(account);
   if (!session) return { ok: false, error: NO_SESSION };
   const rest = { ...session };
   delete rest[FIELD[provider]];
@@ -56,18 +58,18 @@ async function removeKey(provider: Provider): Promise<ActionResult<JevStatus>> {
   return { ok: true, data: await jevStatus(rest) };
 }
 
-export async function saveJevKeyAction(raw: string): Promise<ActionResult<JevStatus>> {
-  return saveKey("typesafe", raw);
+export async function saveJevKeyAction(account: string, raw: string): Promise<ActionResult<JevStatus>> {
+  return saveKey(account, "typesafe", raw);
 }
 
-export async function removeJevKeyAction(): Promise<ActionResult<JevStatus>> {
-  return removeKey("typesafe");
+export async function removeJevKeyAction(account: string): Promise<ActionResult<JevStatus>> {
+  return removeKey(account, "typesafe");
 }
 
-export async function saveSubqKeyAction(raw: string): Promise<ActionResult<JevStatus>> {
-  return saveKey("subq", raw);
+export async function saveSubqKeyAction(account: string, raw: string): Promise<ActionResult<JevStatus>> {
+  return saveKey(account, "subq", raw);
 }
 
-export async function removeSubqKeyAction(): Promise<ActionResult<JevStatus>> {
-  return removeKey("subq");
+export async function removeSubqKeyAction(account: string): Promise<ActionResult<JevStatus>> {
+  return removeKey(account, "subq");
 }

@@ -13,6 +13,10 @@ mock.module("sonner", () => ({
 
 const { render, screen, fireEvent, cleanup, waitFor } = await import("@testing-library/react");
 const { UnsubscribeButton } = await import("./unsubscribe-button");
+const React = await import("react");
+const { AccountProvider } = await import("@/components/providers/account-provider");
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const wrapper = ({ children }: { children: React.ReactNode }) => <AccountProvider account={account}>{children}</AccountProvider>;
 const { useComposeStore } = await import("@/lib/store/compose");
 const { setPref, resetPrefs } = await import("@/lib/prefs/store");
 
@@ -66,13 +70,13 @@ function confirmWith(label: string) {
 
 describe("UnsubscribeButton", () => {
 	test("nothing to show without List-Unsubscribe", () => {
-		const { container } = render(<UnsubscribeButton message={message({})} />);
+		const { container } = render(<UnsubscribeButton message={message({})} />, { wrapper });
 		expect(container.innerHTML).toBe("");
 	});
 
 	test("one-click: asks first, then posts this message and shows Unsubscribed", async () => {
 		stubFetch(jsonResponse({ ok: true, data: null }));
-		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS, "list-unsubscribe-post": "List-Unsubscribe=One-Click" })} />);
+		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS, "list-unsubscribe-post": "List-Unsubscribe=One-Click" })} />, { wrapper });
 		fireEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
 		expect(screen.getByText("Unsubscribe from Weekly Reads?")).toBeTruthy();
 		expect(screen.getByText("Raven asks reads.example to take you off this list.")).toBeTruthy();
@@ -86,7 +90,7 @@ describe("UnsubscribeButton", () => {
 
 	test("one-click failure offers the sender's page", async () => {
 		stubFetch(jsonResponse({ ok: false, error: "Their server didn't confirm it.", code: "unsubscribe_failed" }, 502));
-		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS, "list-unsubscribe-post": "List-Unsubscribe=One-Click" })} />);
+		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS, "list-unsubscribe-post": "List-Unsubscribe=One-Click" })} />, { wrapper });
 		fireEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
 		fireEvent.click(screen.getAllByRole("button", { name: "Unsubscribe" }).at(-1)!);
 		await waitFor(() => expect(toasts).toHaveLength(1));
@@ -105,7 +109,7 @@ describe("UnsubscribeButton", () => {
 			opened.push(url);
 			return null;
 		}) as typeof window.open;
-		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS })} />);
+		render(<UnsubscribeButton message={message({ "list-unsubscribe": LINKS })} />, { wrapper });
 		confirmWith("Open page");
 		expect(opened).toEqual(["https://reads.example/u/abc"]);
 		expect(posts).toHaveLength(0);
@@ -113,7 +117,7 @@ describe("UnsubscribeButton", () => {
 
 	test("mailto only: a prefilled email with no signature", () => {
 		setPref("mail.signature", "Sam Rivera");
-		render(<UnsubscribeButton message={message({ "list-unsubscribe": "<mailto:leave@reads.example?subject=stop>" })} />);
+		render(<UnsubscribeButton message={message({ "list-unsubscribe": "<mailto:leave@reads.example?subject=stop>" })} />, { wrapper });
 		confirmWith("Write email");
 		const { open, draft } = useComposeStore.getState();
 		expect(open).toBe(true);

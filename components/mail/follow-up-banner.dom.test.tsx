@@ -62,7 +62,7 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 });
 
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 
 function wrap(node: React.ReactNode) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { useAskStore } from "@/components/jev/ask-store";
+import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { useTimeZone } from "@/hooks/use-overview";
 import type { AskEvent, Intent } from "@/lib/jev/ask/types";
 
@@ -17,6 +19,7 @@ export type AskOptions = {
 /** POST a question and fold the NDJSON stage/answer events into the store. */
 export function useAsk() {
 	const tz = useTimeZone();
+	const { key: account } = useAccount();
 
 	return React.useCallback(
 		async (question: string, options: AskOptions = {}) => {
@@ -33,7 +36,7 @@ export function useAsk() {
 			try {
 				const res = await fetch("/api/jev/ask", {
 					method: "POST",
-					headers: { "content-type": "application/json" },
+					headers: withAccount(account, { "content-type": "application/json" }),
 					body: JSON.stringify({
 						question: text,
 						forcedIntent: options.forcedIntent,
@@ -89,6 +92,6 @@ export function useAsk() {
 				if (inflight === controller) inflight = null;
 			}
 		},
-		[tz],
+		[tz, account],
 	);
 }

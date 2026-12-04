@@ -13,7 +13,7 @@ const { useResumeDraft } = await import("./use-resume-draft");
 
 // A saved draft as the server hands it back: the inline image is a data: URL in the HTML, and isn't listed.
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
 const compose = () => useComposeStore.getState();
 

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 /** DailyBrief reads an account for its triage cache key; nothing is fetched for it. */
 const DEMO_ACCOUNT: Account = {
+	key: "demo",
 	email: "demo@raven.invalid",
 	displayName: "Demo",
 	provider: "Demo mailbox",

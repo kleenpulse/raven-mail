@@ -4,6 +4,10 @@ import type { TestHistory, TestReport, TestRunEvent } from "@/lib/dev/test-repor
 
 const { act, renderHook } = await import("@testing-library/react");
 const { useTestRun } = await import("./use-test-run");
+const React = await import("react");
+const { AccountProvider } = await import("@/components/providers/account-provider");
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const wrapper = ({ children }: { children: React.ReactNode }) => <AccountProvider account={account}>{children}</AccountProvider>;
 
 const realFetch = globalThis.fetch;
 let fetchMock: ReturnType<typeof mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>>;
@@ -40,7 +44,7 @@ const EVENTS: TestRunEvent[] = [
 ];
 
 async function runHook(url?: string) {
-	const hook = renderHook(() => useTestRun(url));
+	const hook = renderHook(() => useTestRun(url), { wrapper });
 	await act(async () => {
 		await hook.result.current.run();
 	});
@@ -49,7 +53,7 @@ async function runHook(url?: string) {
 
 describe("useTestRun", () => {
 	test("starts idle", () => {
-		const { result } = renderHook(() => useTestRun());
+		const { result } = renderHook(() => useTestRun(), { wrapper });
 		expect(result.current.state.status).toBe("idle");
 		expect(result.current.running).toBe(false);
 	});
@@ -97,7 +101,7 @@ describe("useTestRun", () => {
 					}),
 				),
 		);
-		const { result } = renderHook(() => useTestRun());
+		const { result } = renderHook(() => useTestRun(), { wrapper });
 		let pending!: Promise<void>;
 		act(() => {
 			pending = result.current.run();

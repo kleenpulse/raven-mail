@@ -12,10 +12,10 @@ import { qk } from "@/lib/query-keys";
 
 /** The mailbox's blocked senders. Errors (no database) never retry. */
 export function useBlocks({ enabled = true }: { enabled?: boolean } = {}) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	return useQuery({
 		queryKey: qk.blocks(email),
-		queryFn: ({ signal }) => getJson<BlockDTO[]>("/api/blocks", signal),
+		queryFn: ({ signal }) => getJson<BlockDTO[]>(account, "/api/blocks", signal),
 		enabled,
 		staleTime: 5 * 60_000,
 		retry: (count, err) => count < 2 && !(err instanceof ApiError && !err.retryable),
@@ -33,7 +33,7 @@ const isPending = (b: BlockDTO) => b.id.startsWith("pending:");
 /** Block and unblock with the list updated first, so rows hide (or come back) at once. */
 export function useBlockActions() {
 	const queryClient = useQueryClient();
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 
 	const block = React.useCallback(
 		async (kind: BlockKind, value: string): Promise<BlockDTO | null> => {
@@ -43,7 +43,7 @@ export function useBlockActions() {
 			const loaded = queryClient.getQueryData<BlockDTO[]>(key) !== undefined;
 			if (loaded) queryClient.setQueryData<BlockDTO[]>(key, (list = []) => [...list, temp]);
 			try {
-				const saved = await sendJson<BlockDTO>("POST", "/api/blocks", { kind, value });
+				const saved = await sendJson<BlockDTO>(account, "POST", "/api/blocks", { kind, value });
 				if (loaded) {
 					queryClient.setQueryData<BlockDTO[]>(key, (list = []) => [...list.filter((b) => b.id !== temp.id && b.id !== saved.id), saved]);
 				} else {
@@ -57,7 +57,7 @@ export function useBlockActions() {
 				return null;
 			}
 		},
-		[queryClient, email],
+		[queryClient, email, account],
 	);
 
 	const unblock = React.useCallback(
@@ -68,7 +68,7 @@ export function useBlockActions() {
 			const before = queryClient.getQueryData<BlockDTO[]>(key);
 			queryClient.setQueryData<BlockDTO[]>(key, (list) => list?.filter((b) => b.id !== entry.id));
 			try {
-				await sendJson("DELETE", `/api/blocks?${new URLSearchParams({ id: entry.id })}`);
+				await sendJson(account, "DELETE", `/api/blocks?${new URLSearchParams({ id: entry.id })}`);
 				return true;
 			} catch (err) {
 				const e = toApiError(err);
@@ -79,7 +79,7 @@ export function useBlockActions() {
 				return false;
 			}
 		},
-		[queryClient, email],
+		[queryClient, email, account],
 	);
 
 	return { block, unblock };

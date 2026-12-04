@@ -8,6 +8,8 @@ import { mock } from "bun:test";
 /** Ambient request cookies, as `next/headers` `cookies()` sees them. */
 export const cookieState = new Map<string, string>();
 
+export const headerState = { current: new Headers() };
+
 /** Callbacks handed to `after()` from `next/server`. */
 export const afterQueue: (() => unknown)[] = [];
 

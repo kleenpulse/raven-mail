@@ -50,7 +50,7 @@ export function usePreloadInView(
   selectedUid: string | null,
 ) {
   const client = useQueryClient();
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   const [root, setRoot] = React.useState<HTMLElement | null>(null);
   const preloader = React.useRef<Preloader | null>(null);
   const rowsKey = messages?.map((m) => m.uid).join(",") ?? "";
@@ -61,7 +61,7 @@ export function usePreloadInView(
     if (!enabled || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     const detail = (uid: string) => qk.message(email, folder, uid);
     const p = createPreloader({
-      load: (uids, signal) => preloadMessages(folder, uids, signal),
+      load: (uids, signal) => preloadMessages(account, folder, uids, signal),
       isWarm: (uid) => {
         const state = client.getQueryState(detail(uid));
         return state !== undefined && (state.data !== undefined || state.fetchStatus !== "idle");
@@ -85,7 +85,7 @@ export function usePreloadInView(
       preloader.current = null;
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [client, email, folder, enabled]);
+  }, [client, email, account, folder, enabled]);
 
   // Rows are observed afresh whenever the set of rows changes, not on flag changes.
   React.useEffect(() => {

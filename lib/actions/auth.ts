@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { getProvider, type ProviderId } from "@/lib/providers";
-import { clearSession, getSession, setSession, type MailSession } from "@/lib/session";
+import { activateSession, clearSession, getSession, listSessions, setSession, type MailSession } from "@/lib/session";
 import { buildSession } from "@/lib/auth/build-session";
 import { assertPublicMailHost } from "@/lib/auth/host-guard";
 import { describeLoginFailure, type LoginFailure } from "@/lib/auth/login-errors";
@@ -91,6 +91,7 @@ export async function loginAction(_prev: LoginResult | null, formData: FormData)
 
   try {
     await setSession(session);
+    await activateSession(session);
   } catch (err) {
     console.error("[login] could not write the session", err);
     return {
@@ -103,8 +104,7 @@ export async function loginAction(_prev: LoginResult | null, formData: FormData)
 }
 
 export async function logoutAction(): Promise<void> {
-  const session = await getSession();
-  if (session) forgetAttachments(sessionKey(session));
+  for (const session of await listSessions()) forgetAttachments(sessionKey(session));
   await clearSession();
   redirect("/login");
 }
@@ -126,6 +126,7 @@ export async function devLoginAction(): Promise<ActionResult<{ email: string }>>
   };
 
   await setSession(session);
+  await activateSession(session);
   return { ok: true, data: { email: session.email } };
 }
 
@@ -141,10 +142,4 @@ export async function getSessionAction(): Promise<{
     displayName: session.displayName,
     provider: session.provider,
   };
-}
-
-export async function requireSession(): Promise<MailSession> {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  return session;
 }

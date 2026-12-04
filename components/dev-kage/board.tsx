@@ -10,6 +10,8 @@ import { formatAgo } from "@/components/overview/orbit/format";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNow } from "@/hooks/use-now";
+import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { readApiError, toApiError } from "@/lib/api-error";
 import type { Agreement, CaseKind, EngineMetrics, EvalCase, EvalEngine, EvalSplit, KageEvalReport, Rate } from "@/lib/dev/kage-eval";
 import type { FallbackReason, FallbackStats } from "@/lib/jev/fallbacks";
@@ -601,6 +603,7 @@ function runSummary(prev: KageEvalReport | null, next: KageEvalReport): string {
 /** Starts an eval on the dev server; the finished report replaces the page's copy. */
 function useEvalRun(initial: KageEvalReport | null) {
 	const router = useRouter();
+	const { key: account } = useAccount();
 	// A finished run shows immediately; router.refresh() then brings the server copy in line.
 	const [fresh, setFresh] = React.useState<KageEvalReport | null>(null);
 	const [running, setRunning] = React.useState(false);
@@ -616,7 +619,7 @@ function useEvalRun(initial: KageEvalReport | null) {
 			toast.error("Eval failed", { description: message });
 		};
 		try {
-			const res = await fetch("/api/dev/kage-eval", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+			const res = await fetch("/api/dev/kage-eval", { method: "POST", headers: withAccount(account, { "content-type": "application/json" }), body: "{}" });
 			if (res.status === 401) {
 				window.location.replace("/login");
 				return;
@@ -634,7 +637,7 @@ function useEvalRun(initial: KageEvalReport | null) {
 		} finally {
 			setRunning(false);
 		}
-	}, [router]);
+	}, [router, account]);
 
 	return { report, run, running, error };
 }

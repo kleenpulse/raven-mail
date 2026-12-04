@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { setFlagsAction } from "@/lib/actions/mail";
 import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { ApiError, readApiError, toApiError } from "@/lib/api-error";
 import { qk } from "@/lib/query-keys";
 import { PERSIST_MAX_AGE } from "@/lib/query-persist";
@@ -26,8 +27,8 @@ import { mapCachedPages, type MessagesCache, type MessagesPage } from "@/lib/mai
 export { mapCachedPages, type MessagesCache, type MessagesPage };
 
 /** GET a `{ ok, data }` route; 401 → back to login. Aborts via TanStack's signal. */
-export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal, cache: "no-store", headers: { accept: "application/json" } });
+export async function getJson<T>(account: string, url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal, cache: "no-store", headers: withAccount(account, { accept: "application/json" }) });
   if (res.status === 401) {
     // Hard navigation on purpose: drops every in-memory cache of the expired session.
     window.location.replace("/login");
@@ -41,12 +42,12 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
 }
 
 /** POST, PATCH or DELETE a `{ ok, data }` route; 401 → back to login, failures as ApiError. */
-export async function sendJson<T>(method: "POST" | "PATCH" | "DELETE", url: string, body?: unknown): Promise<T> {
+export async function sendJson<T>(account: string, method: "POST" | "PATCH" | "DELETE", url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
       method,
-      headers: body === undefined ? { accept: "application/json" } : { accept: "application/json", "content-type": "application/json" },
+      headers: withAccount(account, body === undefined ? { accept: "application/json" } : { accept: "application/json", "content-type": "application/json" }),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
@@ -61,10 +62,10 @@ export async function sendJson<T>(method: "POST" | "PATCH" | "DELETE", url: stri
 }
 
 export function useFolders() {
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   return useQuery({
     queryKey: qk.folders(email),
-    queryFn: ({ signal }) => getJson<MailFolder[]>("/api/mail/folders", signal),
+    queryFn: ({ signal }) => getJson<MailFolder[]>(account, "/api/mail/folders", signal),
     staleTime: stale(60_000),
     gcTime: PERSIST_MAX_AGE,
   });
@@ -72,10 +73,10 @@ export function useFolders() {
 
 /** To/Cc/Bcc suggestions; fetched once compose opens, then kept a while. */
 export function useContacts(enabled: boolean) {
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   return useQuery({
     queryKey: qk.contacts(email),
-    queryFn: ({ signal }) => getJson<Contact[]>("/api/mail/contacts", signal),
+    queryFn: ({ signal }) => getJson<Contact[]>(account, "/api/mail/contacts", signal),
     enabled,
     staleTime: 10 * 60_000,
     gcTime: PERSIST_MAX_AGE,
@@ -98,7 +99,7 @@ function flattenPages(data: MessagesCache): MessagesPage {
 }
 
 export function useMessages(folder: string, search?: string) {
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   return useInfiniteQuery({
     queryKey: qk.messages(email, folder, search ?? ""),
     initialPageParam: null as string | null,
@@ -106,7 +107,7 @@ export function useMessages(folder: string, search?: string) {
       const params = new URLSearchParams({ folder, limit: String(PAGE_SIZE) });
       if (search) params.set("q", search);
       if (pageParam) params.set("before", pageParam);
-      return getJson<MessagesPage>(`/api/mail/messages?${params}`, signal);
+      return getJson<MessagesPage>(account, `/api/mail/messages?${params}`, signal);
     },
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + p.messages.length, 0);
@@ -120,36 +121,36 @@ export function useMessages(folder: string, search?: string) {
   });
 }
 
-export function messageQuery(email: string, folder: string, uid: string, mid?: string | null) {
+export function messageQuery({ email, key: account }: { email: string; key: string }, folder: string, uid: string, mid?: string | null) {
   return {
     queryKey: qk.message(email, folder, uid),
     queryFn: ({ signal }: { signal: AbortSignal }) => {
       const params = new URLSearchParams({ folder, uid });
       if (mid) params.set("mid", mid);
-      return getJson<MailMessage>(`/api/mail/message?${params}`, signal);
+      return getJson<MailMessage>(account, `/api/mail/message?${params}`, signal);
     },
     staleTime: stale(5 * 60_000),
   };
 }
 
 export function useMessage(folder: string, uid: string | null) {
-  const { email } = useAccount();
+  const account = useAccount();
   // Links from Overview/Ask carry `mid` as a fallback locator; it isn't part of the cache key.
   const mid = useSearchParams().get("mid");
   return useQuery({
-    ...messageQuery(email, folder, uid ?? "", mid),
+    ...messageQuery(account, folder, uid ?? "", mid),
     enabled: Boolean(folder && uid),
   });
 }
 
 /** The conversation around the open message (its folder plus Sent). Off when threading is. */
 export function useThread(folder: string, uid: string | null) {
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   const threading = usePref("mail.threading");
   return useQuery({
     queryKey: qk.thread(email, folder, uid ?? ""),
     queryFn: ({ signal }) =>
-      getJson<MailThread>(`/api/mail/thread?${new URLSearchParams({ folder, uid: uid ?? "" })}`, signal),
+      getJson<MailThread>(account, `/api/mail/thread?${new URLSearchParams({ folder, uid: uid ?? "" })}`, signal),
     enabled: threading && Boolean(folder && uid),
     staleTime: stale(5 * 60_000),
   });
@@ -164,21 +165,21 @@ export function useThread(folder: string, uid: string | null) {
  */
 export function usePrefetchNeighbours(folder: string, uids: readonly (string | undefined)[]) {
   const client = useQueryClient();
-  const { email } = useAccount();
+  const account = useAccount();
   const key = uids.join(",");
   const preload = usePref("mail.preload");
   React.useEffect(() => {
     if (!preload || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     for (const uid of key.split(",")) {
-      if (uid) void client.prefetchQuery(messageQuery(email, folder, uid));
+      if (uid) void client.prefetchQuery(messageQuery(account, folder, uid));
     }
-  }, [client, email, folder, key, preload]);
+  }, [client, account, folder, key, preload]);
 }
 
 /** Bodies for the list rows in view; see `usePreloadInView`. */
-export function preloadMessages(folder: string, uids: string[], signal: AbortSignal): Promise<PreloadResult> {
+export function preloadMessages(account: string, folder: string, uids: string[], signal: AbortSignal): Promise<PreloadResult> {
   const params = new URLSearchParams({ folder, uids: uids.join(",") });
-  return getJson<PreloadResult>(`/api/mail/preload?${params}`, signal);
+  return getJson<PreloadResult>(account, `/api/mail/preload?${params}`, signal);
 }
 
 export function useInvalidateMail() {
@@ -235,13 +236,13 @@ function showsFlags(data: MessagesCache | undefined, ids: Set<string>, patch: Fl
 /** Optimistic flag changes across every cached list + the open message. */
 export function useSetFlags() {
   const client = useQueryClient();
-  const { email } = useAccount();
+  const { email, key: account } = useAccount();
   const invalidate = useInvalidateMail();
 
   return useMutation({
     mutationKey: SET_FLAGS_KEY,
     mutationFn: async (input: { folder: string; uids: string[] } & FlagPatch) => {
-      const res = await setFlagsAction(input);
+      const res = await setFlagsAction(account, input);
       if (!res.ok) throw new Error(res.error);
     },
     onMutate: async ({ folder, uids, ...patch }) => {

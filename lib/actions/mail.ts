@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { requireSession } from "@/lib/actions/auth";
+import { requireSession } from "@/lib/server/guard";
 import {
   appendRaw,
   deleteMessages,
@@ -129,8 +129,8 @@ const devFrom = (session: MailSession) => ({
 
 // requireSession() stays outside try: redirect() works by throwing and must not be swallowed.
 
-export async function setFlagsAction(input: z.input<typeof setFlagsSchema>): Promise<ActionResult> {
-  const session = await requireSession();
+export async function setFlagsAction(account: string, input: z.input<typeof setFlagsSchema>): Promise<ActionResult> {
+  const session = await requireSession(account);
   const parsed = setFlagsSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { folder, seen, flagged, threadIds } = parsed.data;
@@ -154,8 +154,8 @@ export async function setFlagsAction(input: z.input<typeof setFlagsSchema>): Pro
   }
 }
 
-export async function moveMessagesAction(input: z.input<typeof moveSchema>): Promise<ActionResult> {
-  const session = await requireSession();
+export async function moveMessagesAction(account: string, input: z.input<typeof moveSchema>): Promise<ActionResult> {
+  const session = await requireSession(account);
   const parsed = moveSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { folder, destination, threadIds } = parsed.data;
@@ -176,8 +176,8 @@ export async function moveMessagesAction(input: z.input<typeof moveSchema>): Pro
   }
 }
 
-export async function deleteMessagesAction(input: z.input<typeof deleteSchema>): Promise<ActionResult> {
-  const session = await requireSession();
+export async function deleteMessagesAction(account: string, input: z.input<typeof deleteSchema>): Promise<ActionResult> {
+  const session = await requireSession(account);
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { folder, threadIds } = parsed.data;
@@ -215,12 +215,12 @@ async function markAnswered(session: MailSession, draft: ComposeDraft): Promise<
   if (uid) await setFlags(session, "INBOX", [uid], { add: ["\\Answered"] });
 }
 
-export async function sendMessageAction(input: {
+export async function sendMessageAction(account: string, input: {
   draft: ComposeDraft;
   /** The saved draft this message came from; its server copy goes once sent. */
   draftUid?: string;
 }): Promise<ActionResult<{ messageId: string; reminder?: SendReminder }>> {
-  const session = await requireSession();
+  const session = await requireSession(account);
   const parsed = draftSchema.safeParse(input.draft);
   if (!parsed.success) return invalid(parsed.error);
   const fromDraft = draftUidSchema.safeParse(input.draftUid);
@@ -288,11 +288,11 @@ async function remindAfterSend(
  * Saves a new server copy, then deletes the one it replaces (`draftUid`). In
  * that order, a failure part way leaves an extra copy, never no copy.
  */
-export async function saveDraftAction(input: {
+export async function saveDraftAction(account: string, input: {
   draft: ComposeDraft;
   draftUid?: string;
 }): Promise<ActionResult<{ uid?: string }>> {
-  const session = await requireSession();
+  const session = await requireSession(account);
   const parsed = draftSchema.safeParse(input.draft);
   if (!parsed.success) return invalid(parsed.error);
   const previous = draftUidSchema.safeParse(input.draftUid);
@@ -336,8 +336,8 @@ async function removeDraftCopy(session: MailSession, draftUid: string): Promise<
   if (drafts) await deleteMessages(session, drafts, [draftUid], null);
 }
 
-export async function discardDraftAction(input: { draftUid: string }): Promise<ActionResult> {
-  const session = await requireSession();
+export async function discardDraftAction(account: string, input: { draftUid: string }): Promise<ActionResult> {
+  const session = await requireSession(account);
   const parsed = uidSchema.safeParse(input.draftUid);
   if (!parsed.success) return invalid(parsed.error);
   try {

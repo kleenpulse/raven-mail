@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { deleteMessagesAction, moveMessagesAction } from "@/lib/actions/mail";
 import { useInvalidateMail } from "@/hooks/use-mail";
 import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { getPref } from "@/lib/prefs/store";
 import { qk } from "@/lib/query-keys";
 import { isTyping } from "@/lib/keyboard";
@@ -17,8 +18,9 @@ import { createDeferredQueue, type DeferredKind, type DeferredMove } from "@/lib
 const shared: {
 	qc: QueryClient | null;
 	email: string;
+	account: string;
 	invalidate: ReturnType<typeof useInvalidateMail> | null;
-} = { qc: null, email: "", invalidate: null };
+} = { qc: null, email: "", account: "", invalidate: null };
 
 async function commitMove(move: DeferredMove, { keepalive }: { keepalive: boolean }) {
 	if (keepalive) {
@@ -26,7 +28,7 @@ async function commitMove(move: DeferredMove, { keepalive }: { keepalive: boolea
 		await fetch("/api/mail/actions", {
 			method: "POST",
 			keepalive: true,
-			headers: { "content-type": "application/json" },
+			headers: withAccount(shared.account, { "content-type": "application/json" }),
 			body: JSON.stringify(move),
 		});
 		return;
@@ -34,8 +36,8 @@ async function commitMove(move: DeferredMove, { keepalive }: { keepalive: boolea
 	const { folder, uids, threadIds } = move;
 	const res =
 		move.kind === "archive" || move.kind === "inbox"
-			? await moveMessagesAction({ folder, uids, destination: move.destination ?? "", threadIds })
-			: await deleteMessagesAction({ folder, uids, threadIds });
+			? await moveMessagesAction(shared.account, { folder, uids, destination: move.destination ?? "", threadIds })
+			: await deleteMessagesAction(shared.account, { folder, uids, threadIds });
 	if (!res.ok) throw new Error(res.error);
 }
 
@@ -85,20 +87,22 @@ function listenOnce() {
 export function useDeferredMailAction() {
 	const qc = useQueryClient();
 	const invalidate = useInvalidateMail();
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 
 	React.useEffect(() => {
 		shared.qc = qc;
 		shared.email = email;
+		shared.account = account;
 		shared.invalidate = invalidate;
 		listenOnce();
-	}, [qc, email, invalidate]);
+	}, [qc, email, account, invalidate]);
 
 	const defer = React.useCallback(
 		(move: DeferredMove, { onUndo }: { onUndo?: () => void } = {}): string | null => {
 			// The effect above may not have run yet on a first-render click.
 			shared.qc = qc;
 			shared.email = email;
+			shared.account = account;
 			const toastId = `undo-${++toasts}`;
 			const id = queue.defer(move, {
 				onSettled: () => toast.dismiss(toastId),
@@ -117,7 +121,7 @@ export function useDeferredMailAction() {
 			});
 			return id;
 		},
-		[qc, email],
+		[qc, email, account],
 	);
 
 	return { defer };

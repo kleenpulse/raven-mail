@@ -13,7 +13,7 @@ const calls = { messages: 0, folders: 0, flags: 0 };
 const realActions = { ...(await import("@/lib/actions/mail")) };
 mock.module("@/lib/actions/mail", () => ({
 	...realActions,
-	setFlagsAction: async (input: { seen?: boolean }) => {
+	setFlagsAction: async (_account: string, input: { seen?: boolean }) => {
 		calls.flags += 1;
 		await flagGate;
 		if (server.flagFails) return { ok: false, error: "The mail server said no." };
@@ -30,7 +30,7 @@ const { qk } = await import("@/lib/query-keys");
 const { refreshFoldersSoon, useFolders, useMessages, useSetFlags } = await import("./use-mail");
 
 const EMAIL = "me@home.example";
-const account = { email: EMAIL, displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: EMAIL, displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
 
 function row(uid: string, seen: boolean): MailSummary {

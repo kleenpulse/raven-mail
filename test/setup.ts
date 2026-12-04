@@ -1,6 +1,6 @@
 import { beforeEach, mock, setSystemTime } from "bun:test";
 import path from "node:path";
-import { afterQueue, cookieState, fakeJev } from "./state";
+import { afterQueue, cookieState, fakeJev, headerState } from "./state";
 
 /*
  * Preload for every test file (bunfig.toml). Keeps the suite hermetic: bun
@@ -48,7 +48,7 @@ mock.module("next/headers", () => {
 	};
 	return {
 		cookies: async () => jar,
-		headers: async () => new Headers(),
+		headers: async () => headerState.current,
 		draftMode: async () => ({ isEnabled: false, enable() {}, disable() {} }),
 	};
 });
@@ -98,6 +98,7 @@ mock.module(path.resolve(import.meta.dir, "../lib/jev/client.ts"), () => ({
 
 beforeEach(() => {
 	cookieState.clear();
+	headerState.current = new Headers();
 	afterQueue.length = 0;
 	fakeJev.reset();
 	setSystemTime();

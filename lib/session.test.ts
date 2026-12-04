@@ -1,7 +1,22 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { clearSession, decryptSession, encryptSession, getSession, needsRenewal, RENEW_AFTER_MS, renewSession, SESSION_COOKIE, setSession } from "@/lib/session";
-import { makeSession } from "@/test/helpers/session";
+import {
+	ACTIVE_COOKIE,
+	activateSession,
+	clearSession,
+	decryptSession,
+	encryptSession,
+	getSession,
+	isAccountKey,
+	listSessions,
+	needsRenewal,
+	RENEW_AFTER_MS,
+	renewSession,
+	SESSION_COOKIE,
+	setSession,
+} from "@/lib/session";
+import { sessionKey } from "@/lib/server/session-key";
+import { accountCookie, makeSession, signIn } from "@/test/helpers/session";
 import { cookieState } from "@/test/state";
 
 const envVars = process.env as Record<string, string | undefined>;
@@ -151,10 +166,10 @@ describe("setSession / clearSession", () => {
 	test("set writes a cookie getSession can read; clear removes it", async () => {
 		const session = makeSession();
 		await setSession(session);
-		expect(cookieState.has(SESSION_COOKIE)).toBe(true);
+		expect(cookieState.has(accountCookie(session))).toBe(true);
 		expect(await getSession()).toEqual({ ...session, issuedAt: expect.any(Number) });
 		await clearSession();
-		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
+		expect(cookieState.size).toBe(0);
 		expect(await getSession()).toBeNull();
 	});
 });
@@ -182,10 +197,10 @@ describe("renewal", () => {
 	test("an old cookie is written again with a fresh stamp and the same mailbox", async () => {
 		const session = makeSession({ issuedAt: Date.now() - 13 * day, jevKey: "k" });
 		const old = encryptSession(session);
-		cookieState.set(SESSION_COOKIE, old);
+		cookieState.set(accountCookie(session), old);
 		await renewSession(session);
 		const renewed = await getSession();
-		expect(cookieState.get(SESSION_COOKIE)).not.toBe(old);
+		expect(cookieState.get(accountCookie(session))).not.toBe(old);
 		expect(renewed!.issuedAt).toBeGreaterThan(session.issuedAt!);
 		expect({ ...renewed, issuedAt: 0 }).toEqual({ ...session, issuedAt: 0 });
 	});
@@ -193,8 +208,112 @@ describe("renewal", () => {
 	test("a fresh cookie is left alone", async () => {
 		const session = makeSession({ issuedAt: Date.now() - 1000 });
 		const token = encryptSession(session);
-		cookieState.set(SESSION_COOKIE, token);
+		cookieState.set(accountCookie(session), token);
 		await renewSession(session);
-		expect(cookieState.get(SESSION_COOKIE)).toBe(token);
+		expect(cookieState.get(accountCookie(session))).toBe(token);
+	});
+});
+
+describe("account jar", () => {
+	const older = () => makeSession({ createdAt: 1_000 });
+	const newer = () => makeSession({ createdAt: 2_000 });
+
+	test("each mailbox has its own cookie, named after its key", async () => {
+		const [a, b] = [older(), newer()];
+		await setSession(a);
+		await setSession(b);
+		expect(accountCookie(a)).not.toBe(accountCookie(b));
+		expect(decryptSession(cookieState.get(accountCookie(a))!)!.email).toBe(a.email);
+		expect(decryptSession(cookieState.get(accountCookie(b))!)!.email).toBe(b.email);
+	});
+
+	test("lists every mailbox, oldest sign-in first, whatever order the cookies come in", async () => {
+		const [a, b] = [older(), newer()];
+		signIn(b);
+		signIn(a);
+		expect((await listSessions()).map((s) => s.email)).toEqual([a.email, b.email]);
+	});
+
+	test("a named mailbox is answered by its key; an unknown key by null", async () => {
+		const [a, b] = [signIn(older()), signIn(newer())];
+		expect((await getSession(sessionKey(b)))!.email).toBe(b.email);
+		expect((await getSession(sessionKey(a)))!.email).toBe(a.email);
+		expect(await getSession(sessionKey(makeSession()))).toBeNull();
+	});
+
+	test("with no name, the active mailbox answers; with no pointer, the oldest", async () => {
+		const [a, b] = [signIn(older()), signIn(newer())];
+		expect((await getSession())!.email).toBe(a.email);
+		await activateSession(b);
+		expect((await getSession())!.email).toBe(b.email);
+	});
+
+	test("the first mailbox written becomes active, and a second one doesn't take over", async () => {
+		const [a, b] = [older(), newer()];
+		await setSession(a);
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(a));
+		await setSession(b);
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(a));
+	});
+
+	test("a pointer at a mailbox that is gone falls back to the oldest, and the next write repairs it", async () => {
+		const [a, b] = [signIn(older()), signIn(newer())];
+		cookieState.set(ACTIVE_COOKIE, sessionKey(makeSession()));
+		expect((await getSession())!.email).toBe(a.email);
+		await setSession(b);
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(b));
+	});
+
+	test("a cookie moved under another mailbox's name is ignored", async () => {
+		const [a, b] = [older(), newer()];
+		cookieState.set(accountCookie(a), encryptSession(b));
+		expect(await listSessions()).toEqual([]);
+		expect(await getSession(sessionKey(a))).toBeNull();
+	});
+
+	test("clearing removes every mailbox, the pointer and the old cookie, and nothing else", async () => {
+		await setSession(older());
+		await setSession(newer());
+		cookieState.set(SESSION_COOKIE, encryptSession(makeSession()));
+		cookieState.set("raven-mail-layout", "split");
+		await clearSession();
+		expect([...cookieState.keys()]).toEqual(["raven-mail-layout"]);
+	});
+
+	test("only a 22-character key names a mailbox", () => {
+		expect(isAccountKey(sessionKey(makeSession()))).toBe(true);
+		for (const bad of ["", "short", "a".repeat(23), "../../../../../../etc/x", `${"a".repeat(21)};`, null, undefined, 22]) expect(isAccountKey(bad)).toBe(false);
+	});
+});
+
+describe("the single cookie from before the jar", () => {
+	test("is read as the only mailbox, and as the active one", async () => {
+		const session = makeSession();
+		cookieState.set(SESSION_COOKIE, encryptSession(session));
+		expect((await listSessions()).map((s) => s.email)).toEqual([session.email]);
+		expect(await getSession(sessionKey(session))).toEqual(session);
+	});
+
+	test("moves into the jar the first time it is used, even when it is fresh", async () => {
+		const session = makeSession({ issuedAt: Date.now() - 1000 });
+		cookieState.set(SESSION_COOKIE, encryptSession(session));
+		await renewSession(session);
+		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
+		expect(cookieState.get(ACTIVE_COOKIE)).toBe(sessionKey(session));
+		expect({ ...(await getSession()), issuedAt: 0 }).toEqual({ ...session, issuedAt: 0 });
+	});
+
+	test("stays while it holds a different mailbox from the one being written", async () => {
+		const [old, other] = [makeSession({ createdAt: 1_000 }), makeSession({ createdAt: 2_000 })];
+		cookieState.set(SESSION_COOKIE, encryptSession(old));
+		await setSession(other);
+		expect(cookieState.has(SESSION_COOKIE)).toBe(true);
+		expect((await listSessions()).map((s) => s.email)).toEqual([old.email, other.email]);
+	});
+
+	test("is dropped when it can't be read", async () => {
+		cookieState.set(SESSION_COOKIE, "garbage");
+		await setSession(makeSession());
+		expect(cookieState.has(SESSION_COOKIE)).toBe(false);
 	});
 });

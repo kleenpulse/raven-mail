@@ -21,12 +21,12 @@ export function useTimeZone(): string {
 }
 
 export function useOverview(days: 7 | 30 = 30, { enabled = true }: { enabled?: boolean } = {}) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const tz = useTimeZone();
 	return useQuery({
 		queryKey: qk.overview(email, days, tz),
 		queryFn: ({ signal }) =>
-			getJson<Overview>(`/api/overview?${new URLSearchParams({ days: String(days), tz })}`, signal),
+			getJson<Overview>(account, `/api/overview?${new URLSearchParams({ days: String(days), tz })}`, signal),
 		enabled: enabled && Boolean(tz),
 		staleTime: stale(60_000),
 		gcTime: PERSIST_MAX_AGE,

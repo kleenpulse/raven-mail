@@ -100,7 +100,7 @@ function subscribe(notify: () => void) {
  * looked up.
  */
 export function useLocalWeather() {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const on = usePref("overview.localWeather");
 	// undefined on the server and during hydration: localStorage only exists in the browser.
 	const stored = React.useSyncExternalStore(subscribe, readStored, () => undefined);
@@ -111,7 +111,7 @@ export function useLocalWeather() {
 	const query = useQuery({
 		queryKey: qk.weather(email, coords ? `${coords.lat},${coords.lon}` : "ip"),
 		queryFn: ({ signal }) =>
-			getJson<WeatherReply>(coords ? `/api/weather?lat=${coords.lat}&lon=${coords.lon}` : "/api/weather", signal),
+			getJson<WeatherReply>(account, coords ? `/api/weather?lat=${coords.lat}&lon=${coords.lon}` : "/api/weather", signal),
 		enabled: on && place !== undefined,
 		staleTime: 15 * 60_000,
 		refetchInterval: 30 * 60_000,

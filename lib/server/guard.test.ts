@@ -1,9 +1,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { z } from "zod";
-import { assertSameOrigin, HttpError, json, parseWith, readJson, requireApiSession, route } from "@/lib/server/guard";
+import { assertSameOrigin, HttpError, json, parseWith, readJson, requireApiSession, requireSession, route } from "@/lib/server/guard";
+import { ACCOUNT_HEADER, ACCOUNT_PARAM } from "@/lib/account-request";
 import { decryptSession, encryptSession, RENEW_AFTER_MS, SESSION_COOKIE } from "@/lib/session";
-import { makeSession } from "@/test/helpers/session";
-import { cookieState } from "@/test/state";
+import { sessionKey } from "@/lib/server/session-key";
+import { accountCookie, makeSession, signIn } from "@/test/helpers/session";
+import { cookieState, headerState } from "@/test/state";
 
 const URL_ = "http://localhost:3000/api/x";
 
@@ -160,10 +162,87 @@ describe("requireApiSession", () => {
 
 	test("renews a cookie that is more than a day old, so active use never signs out", async () => {
 		const issuedAt = Date.now() - 13 * RENEW_AFTER_MS;
-		cookieState.set(SESSION_COOKIE, encryptSession(makeSession({ issuedAt })));
+		const session = signIn(makeSession({ issuedAt }));
 		await requireApiSession();
-		expect(decryptSession(cookieState.get(SESSION_COOKIE)!)!.issuedAt).toBeGreaterThan(issuedAt);
+		expect(decryptSession(cookieState.get(accountCookie(session))!)!.issuedAt).toBeGreaterThan(issuedAt);
 	});
+});
+
+describe("requireApiSession with several mailboxes", () => {
+	const name = (key: string) => {
+		headerState.current = new Headers({ [ACCOUNT_HEADER]: key });
+	};
+	const two = () => [signIn(makeSession({ createdAt: 1_000 })), signIn(makeSession({ createdAt: 2_000 }))] as const;
+
+	test("the header picks the mailbox, whichever one is active", async () => {
+		const [a, b] = two();
+		name(sessionKey(b));
+		expect((await requireApiSession()).email).toBe(b.email);
+		name(sessionKey(a));
+		expect((await requireApiSession()).email).toBe(a.email);
+	});
+
+	test("a request that names none is refused, not guessed", async () => {
+		two();
+		const err = await httpErrorAsync(requireApiSession());
+		expect([err.status, err.code]).toEqual([400, "account_required"]);
+	});
+
+	test("with one mailbox, a request that names none gets it", async () => {
+		const only = signIn();
+		expect((await requireApiSession()).email).toBe(only.email);
+	});
+
+	test("a mailbox that isn't signed in is 401, never another mailbox", async () => {
+		two();
+		name(sessionKey(makeSession()));
+		const err = await httpErrorAsync(requireApiSession());
+		expect([err.status, err.code]).toEqual([401, "unauthorized"]);
+	});
+
+	test("a name that isn't a key is 400", async () => {
+		two();
+		name("not-a-key");
+		const err = await httpErrorAsync(requireApiSession());
+		expect([err.status, err.code]).toEqual([400, "bad_account"]);
+	});
+
+	test("a link can name the mailbox in its query, for routes that read it", async () => {
+		const [a, b] = two();
+		const link = new Request(`http://localhost:3000/api/mail/attachment?${ACCOUNT_PARAM}=${sessionKey(b)}`);
+		expect((await requireApiSession(link)).email).toBe(b.email);
+		name(sessionKey(a));
+		expect((await requireApiSession(link)).email).toBe(a.email);
+		headerState.current = new Headers();
+		const err = await httpErrorAsync(requireApiSession());
+		expect(err.code).toBe("account_required");
+	});
+
+	test("using one mailbox renews that one only", async () => {
+		const issuedAt = Date.now() - 13 * RENEW_AFTER_MS;
+		const a = signIn(makeSession({ issuedAt, createdAt: 1_000 }));
+		const b = signIn(makeSession({ issuedAt, createdAt: 2_000 }));
+		name(sessionKey(b));
+		await requireApiSession();
+		expect(decryptSession(cookieState.get(accountCookie(b))!)!.issuedAt).toBeGreaterThan(issuedAt);
+		expect(decryptSession(cookieState.get(accountCookie(a))!)!.issuedAt).toBe(issuedAt);
+	});
+});
+
+describe("requireSession, for server actions", () => {
+	test("answers the named mailbox", async () => {
+		signIn(makeSession({ createdAt: 1_000 }));
+		const b = signIn(makeSession({ createdAt: 2_000 }));
+		expect((await requireSession(sessionKey(b))).email).toBe(b.email);
+	});
+
+	test.each([["an unknown key", sessionKey(makeSession())], ["no key", undefined], ["a wrong type", { key: 1 }], ["an empty string", ""]])(
+		"%s goes to sign-in, never to another mailbox",
+		async (_name, account) => {
+			signIn();
+			await expect(requireSession(account)).rejects.toThrow("NEXT_REDIRECT");
+		},
+	);
 });
 
 describe("route", () => {

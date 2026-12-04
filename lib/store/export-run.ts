@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { logExportAction } from "@/lib/actions/integrations";
+import { withAccount } from "@/lib/account-request";
 import { ApiError, readApiError, toApiError } from "@/lib/api-error";
 import { exportFileName } from "@/lib/integrations/export/mbox";
 import { advance, startProgress, type ExportProgress } from "@/lib/integrations/export/progress";
@@ -87,6 +88,7 @@ export function canStreamToDisk(): boolean {
 /* ── Runner ──────────────────────────────────────────────────────────────── */
 
 let sink: Sink | null = null;
+let account = "";
 let controller: AbortController | null = null;
 let chunkIndex = 0;
 
@@ -111,7 +113,7 @@ async function fetchChunk(plan: ExportPlan, index: number, signal: AbortSignal) 
 	const started = performance.now();
 	const res = await fetch("/api/integrations/export/chunk", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: withAccount(account, { "content-type": "application/json" }),
 		body: JSON.stringify({ folder: plan.folder, uidValidity: plan.uidValidity, uids: chunk.uids }),
 		signal,
 	});
@@ -128,7 +130,7 @@ async function fetchChunk(plan: ExportPlan, index: number, signal: AbortSignal) 
 async function report(outcome: "completed" | "partial" | "cancelled" | "failed", errorCode?: string) {
 	const { plan, progress, folder, range } = get();
 	if (!folder || !range) return;
-	await logExportAction({
+	await logExportAction(account, {
 		folder,
 		range,
 		outcome,
@@ -199,8 +201,9 @@ export const exportRun = {
 	 * Call straight from the click handler: the save picker needs the gesture,
 	 * so it runs before anything else is awaited.
 	 */
-	async start(folder: string, range: ExportRange) {
+	async start(mailbox: string, folder: string, range: ExportRange) {
 		if (["planning", "running", "saving", "paused"].includes(get().phase)) return;
+		account = mailbox;
 		const fileName = exportFileName(folder, new Date());
 		const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
 		let next: Sink;
@@ -224,7 +227,7 @@ export const exportRun = {
 		try {
 			const res = await fetch("/api/integrations/export/plan", {
 				method: "POST",
-				headers: { "content-type": "application/json" },
+				headers: withAccount(account, { "content-type": "application/json" }),
 				body: JSON.stringify({ folder, range }),
 				signal: controller.signal,
 			});

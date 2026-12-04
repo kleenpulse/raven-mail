@@ -9,7 +9,15 @@ import { createReachWatch, probeMailServer } from "@/lib/desktop/reach-watch";
 const DESKTOP = Boolean(process.env.RAVEN_DESKTOP_BUILD);
 
 /** One watch for the whole page; it does nothing until something reports trouble. */
-const reach = createReachWatch(probeMailServer);
+let mailbox = "";
+
+const reach = createReachWatch(async () => (mailbox ? probeMailServer(mailbox) : null));
+
+export function useReachMailbox(account: string): void {
+	React.useEffect(() => {
+		mailbox = account;
+	}, [account]);
+}
 
 /**
  * Whether the app should act offline. On the web, Next's own check. On

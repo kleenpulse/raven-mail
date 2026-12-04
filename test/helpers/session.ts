@@ -1,4 +1,6 @@
-import { encryptSession, SESSION_COOKIE, type MailSession } from "@/lib/session";
+import { ACCOUNT_COOKIE_PREFIX, encryptSession, type MailSession } from "@/lib/session";
+import { sessionKey } from "@/lib/server/session-key";
+import { cookieState } from "../state";
 
 /** A dev-mailbox session. Unique email per call keeps per-session rate limiters apart. */
 export function makeSession(over: Partial<MailSession> = {}): MailSession {
@@ -15,6 +17,13 @@ export function makeSession(over: Partial<MailSession> = {}): MailSession {
 	} as MailSession;
 }
 
+export const accountCookie = (session: MailSession) => `${ACCOUNT_COOKIE_PREFIX}${sessionKey(session)}`;
+
 export function sessionCookie(session: MailSession = makeSession()): string {
-	return `${SESSION_COOKIE}=${encryptSession(session)}`;
+	return `${accountCookie(session)}=${encryptSession(session)}`;
+}
+
+export function signIn(session: MailSession = makeSession()): MailSession {
+	cookieState.set(accountCookie(session), encryptSession(session));
+	return session;
 }

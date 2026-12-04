@@ -1,7 +1,9 @@
+import { ACCOUNT_PARAM } from "@/lib/account-request";
+
 export const SECTION_RE = /^\d{1,4}(\.\d{1,4}){0,9}$/;
 
-export function attachmentHref(folder: string, uid: string, part: string): string {
-  const params = new URLSearchParams({ folder, uid, part });
+export function attachmentHref(account: string, folder: string, uid: string, part: string): string {
+  const params = new URLSearchParams({ folder, uid, part, [ACCOUNT_PARAM]: account });
   return `/api/mail/attachment?${params}`;
 }
 

@@ -26,6 +26,7 @@ import { composeImages, useComposeStore, type ComposeAttachment } from "@/lib/st
 import { useMounted } from "@/hooks/use-mounted";
 import { useSaveDraft } from "@/hooks/use-save-draft";
 import { useContacts, useFolders, useInvalidateMail } from "@/hooks/use-mail";
+import { useAccount } from "@/components/providers/account-provider";
 import { RecipientField } from "@/components/mail/recipient-field";
 import { RemindMenu } from "@/components/mail/remind-menu";
 import { choiceLabel } from "@/lib/follow-ups/when";
@@ -221,6 +222,7 @@ export function ComposeDock() {
   const { data: contacts = [] } = useContacts(open);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const preview = useAttachmentPreview();
+  const { key: account } = useAccount();
   const savedRef = React.useRef<string>("");
   const editorRef = React.useRef<RichEditorApi | null>(null);
   const ownDrag = React.useRef(false);
@@ -322,7 +324,7 @@ export function ComposeDock() {
     forgetLocalCopy();
     const hasContent = Boolean(draft.to.trim() || draft.subject.trim() || draft.text.trim() || attachments.length);
     if (saved) {
-      void discardDraftAction({ draftUid: saved }).then((res) => {
+      void discardDraftAction(account, { draftUid: saved }).then((res) => {
         if (!res.ok) toast.error(res.error);
         refreshDrafts();
       });

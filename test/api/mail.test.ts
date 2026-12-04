@@ -11,6 +11,7 @@ import { POST as UNSUBSCRIBE } from "@/app/api/mail/unsubscribe/route";
 import { devAllMessages } from "@/lib/mail/dev-store";
 import { attachmentHref } from "@/lib/mail/attachment";
 import { SESSION_COOKIE } from "@/lib/session";
+import { sessionKey } from "@/lib/server/session-key";
 import type { MailFolder, MailMessage, MailSummary } from "@/lib/mail/types";
 import type { PreloadResult } from "@/lib/mail/preload";
 import { call, readJson, req } from "../helpers/request";
@@ -22,11 +23,12 @@ type List = { messages: MailSummary[]; count: number };
 
 function tamperedCookie(): string {
 	const cookie = sessionCookie();
-	const value = cookie.slice(SESSION_COOKIE.length + 1);
+	const name = cookie.slice(0, cookie.indexOf("="));
+	const value = cookie.slice(name.length + 1);
 	// Flip one character in the ciphertext body: GCM auth must reject it.
 	const i = Math.floor(value.length / 2);
 	const flipped = value[i] === "A" ? "B" : "A";
-	return `${SESSION_COOKIE}=${value.slice(0, i)}${flipped}${value.slice(i + 1)}`;
+	return `${name}=${value.slice(0, i)}${flipped}${value.slice(i + 1)}`;
 }
 
 async function list(query: string): Promise<List> {
@@ -64,6 +66,44 @@ describe("auth", () => {
 			expect(res.status).toBe(401);
 		});
 	}
+});
+
+describe("two mailboxes signed in", () => {
+	const both = () => {
+		const [a, b] = [makeSession({ createdAt: 1_000 }), makeSession({ createdAt: 2_000 })];
+		return { a, b, cookie: `${sessionCookie(a)}; ${sessionCookie(b)}` };
+	};
+
+	for (const [name, handler, path] of handlers) {
+		test(`${name}: a request that names no mailbox is refused`, async () => {
+			const res = await call(handler, req(path, { session: null, headers: { cookie: both().cookie } }));
+			expect(res.status).toBe(400);
+			expect((await readJson<Err>(res)).code).toBe("account_required");
+		});
+
+		test(`${name}: a mailbox that isn't signed in is 401`, async () => {
+			const res = await call(handler, req(path, { session: null, account: sessionKey(makeSession()), headers: { cookie: both().cookie } }));
+			expect(res.status).toBe(401);
+		});
+	}
+
+	test("the named mailbox answers, whichever it is", async () => {
+		const { a, b, cookie } = both();
+		for (const session of [a, b]) {
+			const res = await call(FOLDERS, req("/api/mail/folders", { session: null, account: sessionKey(session), headers: { cookie } }));
+			expect(res.status).toBe(200);
+		}
+	});
+
+	test("an attachment link names its mailbox in the query", async () => {
+		const { b, cookie } = both();
+		const m = devAllMessages().find((x) => x.attachments.some((f) => f.part))!;
+		const part = m.attachments.find((f) => f.part)!.part!;
+		const linked = await call(ATTACHMENT, req(attachmentHref(sessionKey(b), m.folder, m.uid, part), { session: null, headers: { cookie } }));
+		expect(linked.status).toBe(200);
+		const bare = await call(ATTACHMENT, req(`/api/mail/attachment?${new URLSearchParams({ folder: m.folder, uid: m.uid, part })}`, { session: null, headers: { cookie } }));
+		expect(bare.status).toBe(400);
+	});
 });
 
 describe("GET /api/mail/folders", () => {
@@ -263,11 +303,15 @@ describe("GET /api/mail/attachment", () => {
 		const m = devAllMessages().find((x) => x.attachments.some((a) => a.filename === filename))!;
 		return { m, a: m.attachments.find((a) => a.filename === filename)! };
 	};
-	const get = (path: string) => call(ATTACHMENT, req(path));
+	const getRaw = (path: string) => call(ATTACHMENT, req(path));
+	const get = (folder: string, uid: string, part: string) => {
+		const session = makeSession();
+		return call(ATTACHMENT, req(attachmentHref(sessionKey(session), folder, uid, part), { session, account: null }));
+	};
 
 	test("dev path: streams fixture bytes as a download", async () => {
 		const { m, a } = withFile("invoice-1842.pdf");
-		const res = await get(attachmentHref(m.folder, m.uid, a.part!));
+		const res = await get(m.folder, m.uid, a.part!);
 		expect(res.status).toBe(200);
 		expect(res.headers.get("content-type")).toBe("application/pdf");
 		expect(res.headers.get("content-disposition")).toBe(
@@ -282,7 +326,7 @@ describe("GET /api/mail/attachment", () => {
 
 	test("dev path: an SVG is never served as an image", async () => {
 		const { m, a } = withFile("critique-board.svg");
-		const res = await get(attachmentHref(m.folder, m.uid, a.part!));
+		const res = await get(m.folder, m.uid, a.part!);
 		expect(res.status).toBe(200);
 		expect(res.headers.get("content-type")).toBe("application/octet-stream");
 		expect(res.headers.get("content-disposition")!.startsWith("attachment;")).toBe(true);
@@ -290,7 +334,7 @@ describe("GET /api/mail/attachment", () => {
 
 	test("dev path: a unicode name comes through RFC 5987", async () => {
 		const { m, a } = withFile("Notes – Tuesday critique.txt");
-		const res = await get(attachmentHref(m.folder, m.uid, a.part!));
+		const res = await get(m.folder, m.uid, a.part!);
 		const header = res.headers.get("content-disposition")!;
 		expect(decodeURIComponent(header.split("filename*=UTF-8''")[1]!)).toBe("Notes – Tuesday critique.txt");
 		expect(res.headers.get("content-type")).toBe("text/plain");
@@ -298,9 +342,9 @@ describe("GET /api/mail/attachment", () => {
 
 	test("unknown part or message → 404", async () => {
 		const { m } = withFile("invoice-1842.pdf");
-		expect((await get(attachmentHref(m.folder, m.uid, "9"))).status).toBe(404);
-		expect((await get(attachmentHref("INBOX", "999999", "2"))).status).toBe(404);
-		expect((await get(attachmentHref("Trash", m.uid, "2"))).status).toBe(404);
+		expect((await get(m.folder, m.uid, "9")).status).toBe(404);
+		expect((await get("INBOX", "999999", "2")).status).toBe(404);
+		expect((await get("Trash", m.uid, "2")).status).toBe(404);
 	});
 
 	test.each([
@@ -313,7 +357,7 @@ describe("GET /api/mail/attachment", () => {
 		["empty folder", "folder=&uid=1&part=2"],
 		["newline folder", "folder=IN%0D%0ABOX&uid=1&part=2"],
 	])("%s → 400", async (_name, query) => {
-		const res = await get(`/api/mail/attachment?${query}`);
+		const res = await getRaw(`/api/mail/attachment?${query}`);
 		expect(res.status).toBe(400);
 		expect((await readJson<Err>(res)).code).toBe("bad_request");
 	});

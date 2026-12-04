@@ -48,3 +48,4 @@ git grep -n "lib/mail/imap.ts" -- docs/adr
 | [0024](0024-subq-second-engine-and-savant-writing.md) | SubQ is a second decision engine, and Savant writes only with the user's own key | `lib/jev/client.ts`, `lib/subq/`, `app/api/subq/` |
 | [0025](0025-mail-routes-report-where-the-time-went.md) | Mail read routes report where the time went | `lib/server/request-timing.ts`, `lib/mail/imap.ts`, `app/api/mail/` |
 | [0026](0026-flag-changes-keep-the-cached-lists.md) | A flag change keeps the cached lists and does not load them again | `hooks/use-mail.ts` |
+| [0027](0027-one-cookie-per-mailbox-and-requests-name-theirs.md) | Each mailbox has its own cookie, and every request names its mailbox | `lib/session.ts`, `lib/server/guard.ts`, `lib/account-request.ts`, `lib/actions/` |

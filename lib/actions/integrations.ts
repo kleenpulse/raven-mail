@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { requireSession } from "@/lib/actions/auth";
+import { requireSession } from "@/lib/server/guard";
 import { IntegrationError, toIntegrationError } from "@/lib/integrations/errors";
 import {
 	disconnect,
@@ -38,8 +38,8 @@ const renameSchema = z.object({
 
 // requireSession() stays outside try: redirect() works by throwing.
 
-export async function renameIntegrationAction(input: z.input<typeof renameSchema>): Promise<IntegrationActionResult<ConnectionDTO>> {
-	const session = await requireSession();
+export async function renameIntegrationAction(account: string, input: z.input<typeof renameSchema>): Promise<IntegrationActionResult<ConnectionDTO>> {
+	const session = await requireSession(account);
 	const parsed = renameSchema.safeParse(input);
 	if (!parsed.success) return invalid(parsed.error);
 	try {
@@ -51,8 +51,8 @@ export async function renameIntegrationAction(input: z.input<typeof renameSchema
 
 const pauseSchema = z.object({ id: idSchema, paused: z.boolean() });
 
-export async function setIntegrationPausedAction(input: z.input<typeof pauseSchema>): Promise<IntegrationActionResult<ConnectionDTO>> {
-	const session = await requireSession();
+export async function setIntegrationPausedAction(account: string, input: z.input<typeof pauseSchema>): Promise<IntegrationActionResult<ConnectionDTO>> {
+	const session = await requireSession(account);
 	const parsed = pauseSchema.safeParse(input);
 	if (!parsed.success) return invalid(parsed.error);
 	try {
@@ -62,8 +62,8 @@ export async function setIntegrationPausedAction(input: z.input<typeof pauseSche
 	}
 }
 
-export async function disconnectIntegrationAction(id: string): Promise<IntegrationActionResult<null>> {
-	const session = await requireSession();
+export async function disconnectIntegrationAction(account: string, id: string): Promise<IntegrationActionResult<null>> {
+	const session = await requireSession(account);
 	const parsed = idSchema.safeParse(id);
 	if (!parsed.success) return invalid(parsed.error);
 	try {
@@ -74,8 +74,8 @@ export async function disconnectIntegrationAction(id: string): Promise<Integrati
 	}
 }
 
-export async function rotateSigningSecretAction(id: string): Promise<IntegrationActionResult<{ signingSecret: string }>> {
-	const session = await requireSession();
+export async function rotateSigningSecretAction(account: string, id: string): Promise<IntegrationActionResult<{ signingSecret: string }>> {
+	const session = await requireSession(account);
 	const parsed = idSchema.safeParse(id);
 	if (!parsed.success) return invalid(parsed.error);
 	try {
@@ -86,8 +86,8 @@ export async function rotateSigningSecretAction(id: string): Promise<Integration
 }
 
 /** Best effort: an export works without a database; this only files it in the activity log. */
-export async function logExportAction(input: z.input<typeof logExportSchema>): Promise<IntegrationActionResult<null>> {
-	const session = await requireSession();
+export async function logExportAction(account: string, input: z.input<typeof logExportSchema>): Promise<IntegrationActionResult<null>> {
+	const session = await requireSession(account);
 	const parsed = logExportSchema.safeParse(input);
 	if (!parsed.success) return invalid(parsed.error);
 	try {

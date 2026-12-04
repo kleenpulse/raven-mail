@@ -11,6 +11,12 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- On the sign-in page, picking Custom IMAP / SMTP no longer makes the
+  form spill out of its panel. The page now grows and scrolls so the
+  whole form fits.
+
 ## [0.20.0] - 2026-12-04
 
 ### Added

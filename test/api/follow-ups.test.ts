@@ -2,10 +2,9 @@ import { beforeEach, describe, expect, mock, setSystemTime, test } from "bun:tes
 import path from "node:path";
 import type { FollowUpDTO, FollowUpView } from "@/lib/follow-ups/types";
 import type { MailSession } from "@/lib/session";
-import { encryptSession, SESSION_COOKIE } from "@/lib/session";
-import { makeSession } from "../helpers/session";
+import { sessionKey } from "@/lib/server/session-key";
+import { makeSession, signIn as signInAs } from "../helpers/session";
 import { call, readJson, req } from "../helpers/request";
-import { cookieState } from "../state";
 
 // /api/follow-ups over an in-memory repo and the dev mailbox. The no-database path is in follow-ups-nodb.test.ts.
 
@@ -186,13 +185,14 @@ describe("/api/follow-ups", () => {
 });
 
 describe("Remind me if no reply, from compose", () => {
+	let account = "";
 	function signIn() {
-		cookieState.set(SESSION_COOKIE, encryptSession(me));
+		account = sessionKey(signInAs(me));
 	}
 
 	test("sending sets the reminder on the message that went, and finds its Sent copy when due", async () => {
 		signIn();
-		const res = await sendMessageAction({ draft: { to: "Maya <maya@acme.example>", subject: "Q3 plan", text: "Thoughts?", remind: { days: 3 } } });
+		const res = await sendMessageAction(account, { draft: { to: "Maya <maya@acme.example>", subject: "Q3 plan", text: "Thoughts?", remind: { days: 3 } } });
 		if (!res.ok) throw new Error(res.error);
 		expect(res.data.reminder).toEqual({ ok: true, dueAt: new Date(start.getTime() + 3 * DAY).toISOString() });
 
@@ -208,7 +208,7 @@ describe("Remind me if no reply, from compose", () => {
 
 	test("no reminder asked, none set", async () => {
 		signIn();
-		const res = await sendMessageAction({ draft: { to: "maya@acme.example", subject: "Hi", text: "x" } });
+		const res = await sendMessageAction(account, { draft: { to: "maya@acme.example", subject: "Hi", text: "x" } });
 		if (!res.ok) throw new Error(res.error);
 		expect(res.data.reminder).toBeUndefined();
 		expect(rows).toEqual([]);

@@ -11,7 +11,7 @@ const { AccountProvider } = await import("@/components/providers/account-provide
 const { useComposeStore } = await import("@/lib/store/compose");
 const { useResumeDraft } = await import("./use-resume-draft");
 
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
 const fetched: string[] = [];
 /** Message fetches held back until released, to stage a slow draft. */

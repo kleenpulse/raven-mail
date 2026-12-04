@@ -53,7 +53,7 @@ const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query
 const { AccountProvider } = await import("@/components/providers/account-provider");
 const { ComposeDock } = await import("./compose");
 
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
 const realBitmap = (globalThis as { createImageBitmap?: unknown }).createImageBitmap;
 const compose = () => useComposeStore.getState();
