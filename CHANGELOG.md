@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-04
+
 ### Added
 
 - If you run your own Raven: mail requests now say where their time
