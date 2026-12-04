@@ -18,6 +18,7 @@ export type PaletteAction =
   | { kind: "runRules" }
   | { kind: "theme"; to: "light" | "dark" }
   | { kind: "go"; href: string }
+  | { kind: "switchAccount"; account: string }
   | { kind: "message"; action: MessageKeyAction };
 
 export type PaletteIcon =
@@ -30,6 +31,8 @@ export type PaletteIcon =
   | "settings"
   | "page-overview"
   | "page-integrations"
+  | "mailbox"
+  | "mailbox-add"
   | "folder"
   | NonNullable<MailFolder["specialUse"]>
   | MessageKeyAction;
@@ -37,7 +40,7 @@ export type PaletteIcon =
 export type PaletteCommand = {
   id: string;
   label: string;
-  /** Shortcut hint; "mod" becomes ⌘ or Ctrl. */
+  /** Shortcut hint; "mod" becomes ⌘ or Ctrl, "alt" becomes ⌥ or Alt. */
   keys?: string[];
   keywords?: string;
   icon: PaletteIcon;
@@ -59,7 +62,42 @@ export type PaletteContext = {
   settingsHits: string[];
   /** Who answers Ask: Kage when there's no Jev key (`askName`). */
   askName?: EngineName;
+  mailboxes?: { key: string; email: string; displayName: string; current: boolean }[];
+  canAddMailbox?: boolean;
 };
+
+function mailboxCommands(ctx: PaletteContext): PaletteCommand[] {
+  const all = ctx.mailboxes ?? [];
+  const others: PaletteCommand[] =
+    all.length > 1
+      ? all.flatMap((m, i) =>
+          m.current
+            ? []
+            : [
+                {
+                  id: `mailbox:${m.key}`,
+                  label: `Switch to ${m.email}`,
+                  keys: i < 9 ? ["alt", String(i + 1)] : undefined,
+                  keywords: `${m.displayName} mailbox account switch change`,
+                  icon: "mailbox" as const,
+                  action: { kind: "switchAccount" as const, account: m.key },
+                },
+              ],
+        )
+      : [];
+  const add: PaletteCommand[] = ctx.canAddMailbox
+    ? [
+        {
+          id: "mailbox:add",
+          label: "Add a mailbox",
+          keywords: "account another email sign in connect work personal",
+          icon: "mailbox-add",
+          action: { kind: "go", href: "/login?add" },
+        },
+      ]
+    : [];
+  return [...others, ...add];
+}
 
 const ROLES: [NonNullable<MailFolder["specialUse"]>, string][] = [
   ["\\Inbox", "Inbox"],
@@ -146,6 +184,7 @@ export function buildCommands(ctx: PaletteContext): PaletteGroup[] {
       ],
     },
     { heading: "This message", items: ctx.message ? messageCommands(ctx.message) : [] },
+    { heading: "Mailboxes", items: mailboxCommands(ctx) },
     {
       heading: "Go to",
       items: [

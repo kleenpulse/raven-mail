@@ -22,15 +22,15 @@ import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Tip, TooltipGroup } from "@/components/ui/tooltip";
 import { discardDraftAction } from "@/lib/actions/mail";
-import { composeImages, useComposeStore, type ComposeAttachment } from "@/lib/store/compose";
+import { composeAutosaveKey, composeImages, useComposeStore, type ComposeAttachment } from "@/lib/store/compose";
 import { useMounted } from "@/hooks/use-mounted";
 import { useSaveDraft } from "@/hooks/use-save-draft";
 import { useContacts, useFolders, useInvalidateMail } from "@/hooks/use-mail";
-import { useAccount } from "@/components/providers/account-provider";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
 import { RecipientField } from "@/components/mail/recipient-field";
 import { RemindMenu } from "@/components/mail/remind-menu";
 import { choiceLabel } from "@/lib/follow-ups/when";
-import { AUTOSAVE_KEY, forgetLocalCopy, toOutgoing, useUndoSend } from "@/hooks/use-undo-send";
+import { forgetLocalCopy, toOutgoing, useUndoSend } from "@/hooks/use-undo-send";
 import {
   fileAllowanceMb,
   isInlineType,
@@ -222,7 +222,8 @@ export function ComposeDock() {
   const { data: contacts = [] } = useContacts(open);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const preview = useAttachmentPreview();
-  const { key: account } = useAccount();
+  const { key: account, email: sender } = useAccount();
+  const severalMailboxes = useAccounts().accounts.length > 1;
   const savedRef = React.useRef<string>("");
   const editorRef = React.useRef<RichEditorApi | null>(null);
   const ownDrag = React.useRef(false);
@@ -245,7 +246,7 @@ export function ComposeDock() {
 
   React.useEffect(() => {
     try {
-      const raw = localStorage.getItem(AUTOSAVE_KEY);
+      const raw = localStorage.getItem(composeAutosaveKey(account));
       if (raw) {
         const parsed = JSON.parse(raw) as { draft?: typeof draft };
         if (parsed.draft && !draft.to && !draft.subject && !draft.text && !draft.quote) {
@@ -265,13 +266,13 @@ export function ComposeDock() {
     const timer = setTimeout(() => {
       savedRef.current = payload;
       try {
-        localStorage.setItem(AUTOSAVE_KEY, payload);
+        localStorage.setItem(composeAutosaveKey(account), payload);
       } catch {
         /* quota */
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [draft, open]);
+  }, [draft, open, account]);
 
   if (!open || !mounted) return null;
 
@@ -321,7 +322,7 @@ export function ComposeDock() {
     const snapshot = { mode, draft, attachments };
     const saved = draftUid;
     closeCompose();
-    forgetLocalCopy();
+    forgetLocalCopy(account);
     const hasContent = Boolean(draft.to.trim() || draft.subject.trim() || draft.text.trim() || attachments.length);
     if (saved) {
       void discardDraftAction(account, { draftUid: saved }).then((res) => {
@@ -521,7 +522,15 @@ export function ComposeDock() {
         <div className="flex h-16 shrink-0 items-center gap-2 border-b border-border pr-3 pl-5 dark:border-glass-border dark:bg-background/25">
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="truncate font-display text-[17px] tracking-[-0.01em]">{title}</h2>
-            <p className="readout mt-1 truncate">Autosaves on this device</p>
+            <p className="readout mt-1 truncate">
+              {severalMailboxes ? (
+                <>
+                  From <span className="normal-case">{sender}</span>
+                </>
+              ) : (
+                "Autosaves on this device"
+              )}
+            </p>
           </div>
           <TooltipGroup>
             <IconCircle label="Minimize" onClick={minimize}>

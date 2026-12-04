@@ -11,6 +11,21 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- You can now sign in to more than one mailbox, like personal and
+  work, and switch between them without signing out. Open the account
+  menu (your initials) and choose Add a mailbox. Switch from the same
+  menu, with Alt+1 to Alt+9, or from the command palette. You can have
+  up to 5.
+- Each mailbox keeps its own message in compose. Switch away while you
+  write and it is still there, files and all, when you come back. With
+  more than one mailbox signed in, compose shows which address the
+  message leaves from.
+- You can sign out of one mailbox and stay signed in to the others.
+- A mailbox you add gets your own Jev and SubQ keys, so you don't
+  paste them again.
+
 ### Fixed
 
 - On the sign-in page, picking Custom IMAP / SMTP no longer makes the

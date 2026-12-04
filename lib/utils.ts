@@ -23,3 +23,7 @@ export function isMacOS(): boolean {
 export function modKeyLabel(): string {
 	return isMacOS() ? "⌘" : "Ctrl";
 }
+
+export function altKeyLabel(): string {
+	return isMacOS() ? "⌥" : "Alt";
+}

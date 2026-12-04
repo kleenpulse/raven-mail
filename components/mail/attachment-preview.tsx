@@ -51,7 +51,7 @@ function useCoarsePointer(): boolean {
  * caller's full list.
  */
 export function previewKey(source: PreviewSource, index: number): string {
-	return "contentBase64" in source ? `compose/${index}` : `${source.folder}/${source.uid}/${source.part}`;
+	return "contentBase64" in source ? `compose/${index}` : `${source.account}/${source.folder}/${source.uid}/${source.part}`;
 }
 
 /** The chip a viewer item came from, by its `data-preview-key`. */

@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { hasUnsavedChanges, useComposeStore } from "@/lib/store/compose";
+import {
+  composeOpenFor,
+  forgetCompose,
+  hasUnsavedChanges,
+  isComposeBinding,
+  parkCompose,
+  useComposeStore,
+  type ComposeAttachment,
+} from "@/lib/store/compose";
+import { bindAccount, unbindAccount } from "@/lib/account-bind";
 import { resetPrefs, setPref } from "@/lib/prefs/store";
 
 afterEach(() => {
   resetPrefs();
   useComposeStore.getState().closeCompose();
+  unbindAccount();
+  forgetCompose();
 });
 
 const text = () => useComposeStore.getState().draft.text;
@@ -133,5 +144,114 @@ describe("unsaved changes", () => {
     store().openCompose("new", { subject: "A" });
     expect(store().openCompose("new", { subject: "B" })).toBe(true);
     expect(store().draft.subject).toBe("B");
+  });
+});
+
+describe("one compose per mailbox", () => {
+  const compose = () => useComposeStore.getState();
+  const file: ComposeAttachment = { filename: "a.txt", contentType: "text/plain", contentBase64: "aGk=", size: 2 };
+
+  test("switching away parks the message, and switching back returns it with its files", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com", text: "see you at six" });
+    compose().addAttachments([file]);
+    compose().setDraftUid("41");
+
+    bindAccount("work");
+    expect(compose().open).toBe(false);
+    expect(compose().draft.to).toBe("");
+    expect(compose().attachments).toEqual([]);
+    expect(compose().draftUid).toBeUndefined();
+
+    compose().openCompose("new", { subject: "Quarterly numbers" });
+    bindAccount("home");
+    expect(compose().open).toBe(true);
+    expect(compose().draft.to).toBe("sam@example.com");
+    expect(compose().draft.text).toContain("see you at six");
+    expect(compose().attachments).toEqual([file]);
+    expect(compose().draftUid).toBe("41");
+    expect(hasUnsavedChanges(compose())).toBe(true);
+
+    bindAccount("work");
+    expect(compose().draft.subject).toBe("Quarterly numbers");
+  });
+
+  test("a mailbox seen for the first time starts with compose closed", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com" });
+    bindAccount("work");
+    expect(compose().open).toBe(false);
+    expect(compose().mode).toBe("new");
+    expect(compose().edits).toBe(0);
+  });
+
+  test("each switch starts a new session, so a save still running can't land in the other mailbox", () => {
+    bindAccount("home");
+    const before = compose().session;
+    bindAccount("work");
+    expect(compose().session).toBeGreaterThan(before);
+  });
+
+  test("a message whose files were still loading comes back without its Drafts copy", () => {
+    bindAccount("home");
+    compose().openCompose("new", { subject: "With files" }, { draftUid: "7", attachmentsLoading: true });
+    bindAccount("work");
+    bindAccount("home");
+    expect(compose().attachmentsLoading).toBe(false);
+    expect(compose().draftUid).toBeUndefined();
+    expect(compose().draft.subject).toBe("With files");
+  });
+
+  test("a pending replace question does not follow to the other mailbox", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com" });
+    compose().setDraft({ text: "typed" });
+    expect(compose().openCompose("new", { subject: "another" })).toBe(false);
+    expect(compose().pendingOpen).not.toBeNull();
+    bindAccount("work");
+    expect(compose().pendingOpen).toBeNull();
+  });
+
+  test("composeOpenFor answers for the mailbox on screen and for a parked one", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com" });
+    expect(composeOpenFor("home")).toBe(true);
+    bindAccount("work");
+    expect(composeOpenFor("home")).toBe(true);
+    expect(composeOpenFor("work")).toBe(false);
+    expect(composeOpenFor("never-seen")).toBe(false);
+  });
+
+  test("parkCompose puts a message into another mailbox's compose, unsaved", () => {
+    bindAccount("work");
+    parkCompose("home", { mode: "reply", draft: { to: "sam@example.com", subject: "Re: six", text: "ok" }, draftUid: "9", attachments: [file] });
+    expect(compose().open).toBe(false);
+    bindAccount("home");
+    expect(compose().open).toBe(true);
+    expect(compose().mode).toBe("reply");
+    expect(compose().draftUid).toBe("9");
+    expect(compose().draftRow).toBe("9");
+    expect(compose().attachments).toEqual([file]);
+    expect(hasUnsavedChanges(compose())).toBe(true);
+  });
+
+  test("forgetting a mailbox drops what was parked for it", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com" });
+    bindAccount("work");
+    forgetCompose("home");
+    bindAccount("home");
+    expect(compose().open).toBe(false);
+    expect(compose().draft.to).toBe("");
+  });
+
+  test("the store says when it is switching, and only then", () => {
+    const seen: boolean[] = [];
+    const stop = useComposeStore.subscribe(() => seen.push(isComposeBinding()));
+    bindAccount("home");
+    compose().openCompose("new");
+    stop();
+    expect(seen).toEqual([true, false]);
+    expect(isComposeBinding()).toBe(false);
   });
 });

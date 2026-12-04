@@ -4,9 +4,10 @@ import * as React from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { deleteMessagesAction, moveMessagesAction } from "@/lib/actions/mail";
-import { useInvalidateMail } from "@/hooks/use-mail";
+import { mailInvalidator } from "@/hooks/use-mail";
 import { useAccount } from "@/components/providers/account-provider";
 import { withAccount } from "@/lib/account-request";
+import { onAccountBind } from "@/lib/account-bind";
 import { getPref } from "@/lib/prefs/store";
 import { qk } from "@/lib/query-keys";
 import { isTyping } from "@/lib/keyboard";
@@ -15,20 +16,25 @@ import { createDeferredQueue, type DeferredKind, type DeferredMove } from "@/lib
 // Module-level so a batch outlives the component that started it: the reader
 // remounts per message (key={uid}) and the list per folder, and neither may
 // cut the undo window short.
-const shared: {
-	qc: QueryClient | null;
-	email: string;
-	account: string;
-	invalidate: ReturnType<typeof useInvalidateMail> | null;
-} = { qc: null, email: "", account: "", invalidate: null };
+const shared: { qc: QueryClient | null } = { qc: null };
 
-async function commitMove(move: DeferredMove, { keepalive }: { keepalive: boolean }) {
+type OwnedMove = DeferredMove & { account: string; email: string };
+
+async function commitMove(owned: OwnedMove, { keepalive }: { keepalive: boolean }) {
+	const { account } = owned;
+	const move: DeferredMove = {
+		kind: owned.kind,
+		folder: owned.folder,
+		uids: owned.uids,
+		destination: owned.destination,
+		threadIds: owned.threadIds,
+	};
 	if (keepalive) {
 		// The page is going away; only a keepalive request is sure to reach the server.
 		await fetch("/api/mail/actions", {
 			method: "POST",
 			keepalive: true,
-			headers: withAccount(shared.account, { "content-type": "application/json" }),
+			headers: withAccount(account, { "content-type": "application/json" }),
 			body: JSON.stringify(move),
 		});
 		return;
@@ -36,25 +42,31 @@ async function commitMove(move: DeferredMove, { keepalive }: { keepalive: boolea
 	const { folder, uids, threadIds } = move;
 	const res =
 		move.kind === "archive" || move.kind === "inbox"
-			? await moveMessagesAction(shared.account, { folder, uids, destination: move.destination ?? "", threadIds })
-			: await deleteMessagesAction(shared.account, { folder, uids, threadIds });
+			? await moveMessagesAction(account, { folder, uids, destination: move.destination ?? "", threadIds })
+			: await deleteMessagesAction(account, { folder, uids, threadIds });
 	if (!res.ok) throw new Error(res.error);
 }
 
-const queue = createDeferredQueue({
+const queue = createDeferredQueue<OwnedMove>({
 	client: () => shared.qc,
-	listRoot: (folder) => [...qk.messagesRoot(shared.email), folder],
+	listRoot: (folder, move) => [...qk.messagesRoot(move.email), folder],
 	commit: commitMove,
 	delayMs: () => getPref("mail.undoMs"),
 	onCommitted: (move) => {
-		void shared.invalidate?.invalidateMessages(move.folder);
-		if (move.destination) void shared.invalidate?.invalidateMessages(move.destination);
-		void shared.invalidate?.invalidateFolders();
+		if (!shared.qc) return;
+		const mail = mailInvalidator(shared.qc, move.email);
+		void mail.invalidateMessages(move.folder);
+		if (move.destination) void mail.invalidateMessages(move.destination);
+		void mail.invalidateFolders();
 	},
 	onFailed: (_move, err) => {
 		toast.error(err instanceof Error ? err.message : "That didn't go through. The messages are back.");
 	},
 });
+
+export function commitMovesNow(): void {
+	queue.flush({ keepalive: false });
+}
 
 const DONE: Record<DeferredKind, [one: string, many: (n: number) => string]> = {
 	archive: ["Archived", (n) => `${n} messages archived`],
@@ -77,6 +89,9 @@ function listenOnce() {
 		if (isTyping(e.target)) return;
 		if (queue.undoLatest()) e.preventDefault();
 	});
+	onAccountBind((_next, prev) => {
+		if (prev) queue.flush({ keepalive: false });
+	});
 }
 
 /**
@@ -86,25 +101,19 @@ function listenOnce() {
  */
 export function useDeferredMailAction() {
 	const qc = useQueryClient();
-	const invalidate = useInvalidateMail();
 	const { email, key: account } = useAccount();
 
 	React.useEffect(() => {
 		shared.qc = qc;
-		shared.email = email;
-		shared.account = account;
-		shared.invalidate = invalidate;
 		listenOnce();
-	}, [qc, email, account, invalidate]);
+	}, [qc]);
 
 	const defer = React.useCallback(
 		(move: DeferredMove, { onUndo }: { onUndo?: () => void } = {}): string | null => {
 			// The effect above may not have run yet on a first-render click.
 			shared.qc = qc;
-			shared.email = email;
-			shared.account = account;
 			const toastId = `undo-${++toasts}`;
-			const id = queue.defer(move, {
+			const id = queue.defer({ ...move, account, email }, {
 				onSettled: () => toast.dismiss(toastId),
 				onUndo: () => {
 					onUndo?.();

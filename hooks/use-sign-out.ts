@@ -1,15 +1,23 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { logoutAction } from "@/lib/actions/auth";
-import { useComposeStore } from "@/lib/store/compose";
+import { toast } from "sonner";
+import { logoutAction, signOutAccountAction } from "@/lib/actions/auth";
+import { forgetCompose, useComposeStore } from "@/lib/store/compose";
 import { exportRun } from "@/lib/store/export-run";
 import { forgetWeatherPlace } from "@/hooks/use-local-weather";
 import { stopPreloading } from "@/hooks/use-preload-in-view";
+import { commitMovesNow } from "@/hooks/use-deferred-mail-action";
+import { sendWaitingNow } from "@/hooks/use-undo-send";
 import { forgetPersistedQueries } from "@/lib/query-persist";
 import { forgetPreviews } from "@/lib/mail/preview-cache";
+import { forgetAskTurns } from "@/components/jev/ask-store";
+import { useAccounts, type Account } from "@/components/providers/account-provider";
+import { unbindAccount } from "@/lib/account-bind";
+import { setPick } from "@/lib/account-pick";
+import { qk } from "@/lib/query-keys";
 
-/** Nothing from this mailbox may survive into the next session on this device. */
+/** Nothing from any signed-in mailbox may survive into the next session on this device. */
 export function useSignOut() {
 	const queryClient = useQueryClient();
 	return async () => {
@@ -23,13 +31,35 @@ export function useSignOut() {
 		forgetWeatherPlace();
 		await forgetPersistedQueries();
 		useComposeStore.getState().closeCompose();
+		forgetCompose();
 		try {
-			localStorage.removeItem("em-compose");
-			localStorage.removeItem("em-compose-local");
 			sessionStorage.clear();
 		} catch {
 			/* storage unavailable */
 		}
+		setPick(null);
+		unbindAccount();
 		await logoutAction();
+	};
+}
+
+export function useSignOutMailbox() {
+	const queryClient = useQueryClient();
+	const { accounts, switchTo } = useAccounts();
+	const signOutAll = useSignOut();
+	return async (leaving: Account) => {
+		const next = accounts.find((a) => a.key !== leaving.key);
+		if (!next) return signOutAll();
+		if (exportRun.mailbox() === leaving.key) exportRun.abort();
+		stopPreloading();
+		commitMovesNow();
+		await sendWaitingNow();
+		switchTo(next.key);
+		await signOutAccountAction(leaving.key);
+		queryClient.removeQueries({ queryKey: qk.all(leaving.email) });
+		forgetPreviews();
+		forgetCompose(leaving.key);
+		forgetAskTurns(leaving.key);
+		toast(`Signed out of ${leaving.email}`);
 	};
 }

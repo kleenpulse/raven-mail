@@ -611,7 +611,7 @@
   },
   "components/overview/board.tsx": {
     "local/no-comments": {
-      "count": 7
+      "count": 6
     }
   },
   "components/overview/daily-brief.tsx": {
@@ -1406,7 +1406,7 @@
   },
   "hooks/use-undo-send.ts": {
     "local/no-comments": {
-      "count": 22
+      "count": 21
     }
   },
   "hooks/use-wheel-scroll-x.dom.test.tsx": {

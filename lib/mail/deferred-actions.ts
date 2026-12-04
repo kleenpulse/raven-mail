@@ -15,22 +15,22 @@ export type DeferredMove = {
 type RemovedItem = { message: MailSummary; page: number; index: number };
 type RemovedFromList = { key: QueryKey; items: RemovedItem[] };
 
-type Batch = {
+type Batch<M extends DeferredMove> = {
   id: string;
-  move: DeferredMove;
+  move: M;
   removed: RemovedFromList[];
   timer: ReturnType<typeof setTimeout>;
   onUndo?: () => void;
   onSettled?: () => void;
 };
 
-export type DeferredQueueOptions = {
+export type DeferredQueueOptions<M extends DeferredMove = DeferredMove> = {
   client: () => QueryClient | null;
-  listRoot: (folder: string) => QueryKey;
-  commit: (move: DeferredMove, opts: { keepalive: boolean }) => Promise<void>;
+  listRoot: (folder: string, move: M) => QueryKey;
+  commit: (move: M, opts: { keepalive: boolean }) => Promise<void>;
   delayMs: () => number;
-  onCommitted?: (move: DeferredMove) => void;
-  onFailed?: (move: DeferredMove, err: unknown) => void;
+  onCommitted?: (move: M) => void;
+  onFailed?: (move: M, err: unknown) => void;
 };
 
 function merge(messages: MailSummary[], items: RemovedItem[]): MailSummary[] {
@@ -45,15 +45,15 @@ function merge(messages: MailSummary[], items: RemovedItem[]): MailSummary[] {
 
 let seq = 0;
 
-export function createDeferredQueue(opts: DeferredQueueOptions) {
-  const pending = new Map<string, Batch>();
+export function createDeferredQueue<M extends DeferredMove = DeferredMove>(opts: DeferredQueueOptions<M>) {
+  const pending = new Map<string, Batch<M>>();
 
-  function removeRows(move: DeferredMove): RemovedFromList[] {
+  function removeRows(move: M): RemovedFromList[] {
     const qc = opts.client();
     if (!qc) return [];
     const ids = new Set(move.uids);
     const out: RemovedFromList[] = [];
-    for (const [key, data] of qc.getQueriesData<MessagesCache>({ queryKey: opts.listRoot(move.folder) })) {
+    for (const [key, data] of qc.getQueriesData<MessagesCache>({ queryKey: opts.listRoot(move.folder, move) })) {
       if (!data?.pages) continue;
       const items: RemovedItem[] = [];
       data.pages.forEach((p, page) =>
@@ -70,7 +70,7 @@ export function createDeferredQueue(opts: DeferredQueueOptions) {
     return out;
   }
 
-  function restoreRows(batch: Batch) {
+  function restoreRows(batch: Batch<M>) {
     const qc = opts.client();
     if (!qc) return;
     for (const { key, items } of batch.removed) {
@@ -80,7 +80,7 @@ export function createDeferredQueue(opts: DeferredQueueOptions) {
     }
   }
 
-  function take(id: string): Batch | undefined {
+  function take(id: string): Batch<M> | undefined {
     const batch = pending.get(id);
     if (!batch) return undefined;
     pending.delete(id);
@@ -102,7 +102,7 @@ export function createDeferredQueue(opts: DeferredQueueOptions) {
   }
 
   return {
-    defer(move: DeferredMove, hooks: { onUndo?: () => void; onSettled?: () => void } = {}): string | null {
+    defer(move: M, hooks: { onUndo?: () => void; onSettled?: () => void } = {}): string | null {
       if (move.uids.length === 0) return null;
       const id = `deferred-${++seq}`;
       const removed = removeRows(move);
@@ -122,8 +122,8 @@ export function createDeferredQueue(opts: DeferredQueueOptions) {
       const latest = [...pending.keys()].at(-1);
       return latest ? this.undo(latest) : false;
     },
-    flush() {
-      for (const id of [...pending.keys()]) void commit(id, true);
+    flush({ keepalive = true }: { keepalive?: boolean } = {}) {
+      for (const id of [...pending.keys()]) void commit(id, keepalive);
     },
     get size() {
       return pending.size;

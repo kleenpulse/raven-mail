@@ -6,6 +6,7 @@ import { FlaskConical, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { devLoginAction } from "@/lib/actions/auth";
+import { setPick } from "@/lib/account-pick";
 
 export function DevLoginButton() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export function DevLoginButton() {
       const result = await devLoginAction();
       if (result.ok) {
         toast.success(`Dev mailbox ready — ${result.data.email}`);
+        setPick(result.data.account);
         router.push("/overview");
         router.refresh();
       } else {

@@ -24,7 +24,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
 import { SIGNATURE_MAX } from "@/lib/mail/signature";
 import { HOME_TABS, OPTIONAL_TABS, TAB_LABEL, type HomeTab } from "@/lib/mail/split-inbox";
-import { useAccount } from "@/components/providers/account-provider";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
 import { askName as answeringEngine, useAskName } from "@/components/jev/ask-name";
 import { centerOf, revealTheme, type ThemeChoice } from "@/components/shell/theme-toggle";
 import { sectionEntries, type SectionId, type SettingEntry } from "@/components/settings";
@@ -40,7 +40,7 @@ import { stopPreloading } from "@/hooks/use-preload-in-view";
 import { requestChangelogOpen } from "@/components/whats-new/store";
 import { EntryList, useReleases } from "@/components/whats-new/whats-new";
 import { forgetWeatherPlace, useTemperatureUnit, type TemperatureUnit } from "@/hooks/use-local-weather";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut, useSignOutMailbox } from "@/hooks/use-sign-out";
 import { useRefreshIntegrations } from "@/hooks/use-integrations";
 import { removeJevKeyAction, removeSubqKeyAction, saveJevKeyAction, saveSubqKeyAction } from "@/lib/actions/jev-key";
 import type { JevStatus, KeyStatus } from "@/lib/jev/client";
@@ -547,13 +547,24 @@ function IdentityRow() {
 
 function SignOutRow() {
 	const signOut = useSignOut();
+	const signOutMailbox = useSignOutMailbox();
+	const account = useAccount();
+	const several = useAccounts().accounts.length > 1;
 	return (
 		<SettingRow id="sign-out">
 			{(labelId) => (
-				<Button variant="destructive" size="pill-sm" aria-describedby={labelId} onClick={() => void signOut()}>
-					<LogOut />
-					Sign out
-				</Button>
+				<div className="flex flex-wrap justify-end gap-2">
+					{several && (
+						<Button variant="surface" size="pill-sm" aria-describedby={labelId} onClick={() => void signOutMailbox(account)}>
+							<LogOut />
+							This mailbox
+						</Button>
+					)}
+					<Button variant="destructive" size="pill-sm" aria-describedby={labelId} onClick={() => void signOut()}>
+						<LogOut />
+						{several ? "All mailboxes" : "Sign out"}
+					</Button>
+				</div>
 			)}
 		</SettingRow>
 	);

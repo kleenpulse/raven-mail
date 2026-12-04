@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import type { ComposeDraft } from "@/lib/mail/types";
 import { onlySignature, withSignature } from "@/lib/mail/signature";
 import { getPref } from "@/lib/prefs/store";
+import { accountStorageKey, boundAccount, forgetAccountStorage, onAccountBind } from "@/lib/account-bind";
 
 export type ComposeMode = "new" | "reply" | "replyAll" | "forward";
 
@@ -109,6 +110,11 @@ export function hasUnsavedChanges(state: Pick<ComposeState, "open" | "edits" | "
   return Boolean(to.trim() || cc?.trim() || bcc?.trim() || subject.trim() || body || state.attachments.length);
 }
 
+const COMPOSE_KEY = "em-compose";
+const AUTOSAVE_KEY = "em-compose-local";
+
+export const composeAutosaveKey = (account: string) => accountStorageKey(AUTOSAVE_KEY, account);
+
 export const useComposeStore = create<ComposeState>()(
   persist(
     (set, get) => ({
@@ -189,7 +195,7 @@ export const useComposeStore = create<ComposeState>()(
       resetDraft: () => set({ draft: emptyDraft() }),
     }),
     {
-      name: "em-compose",
+      name: COMPOSE_KEY,
       // Attachments stay in memory: base64 files would blow the localStorage quota. So
       // with files attached, a reload forgets draftUid too: the next save then adds a
       // copy instead of replacing the server one, which still has the files.
@@ -208,3 +214,109 @@ export const useComposeStore = create<ComposeState>()(
     },
   ),
 );
+
+type Parked = Pick<
+  ComposeState,
+  | "open"
+  | "minimized"
+  | "maximized"
+  | "mode"
+  | "draft"
+  | "draftUid"
+  | "draftRow"
+  | "attachments"
+  | "attachmentsLoading"
+  | "edits"
+  | "savedEdits"
+>;
+
+const parked = new Map<string, Parked>();
+let binding = false;
+
+export const isComposeBinding = () => binding;
+
+const closed = (): Parked => ({
+  open: false,
+  minimized: false,
+  maximized: false,
+  mode: "new",
+  draft: emptyDraft(),
+  draftUid: undefined,
+  draftRow: undefined,
+  attachments: [],
+  attachmentsLoading: false,
+  edits: 0,
+  savedEdits: 0,
+});
+
+function park(state: ComposeState): Parked {
+  const loading = state.attachmentsLoading;
+  return {
+    open: state.open,
+    minimized: state.minimized,
+    maximized: state.maximized,
+    mode: state.mode,
+    draft: state.draft,
+    draftUid: loading ? undefined : state.draftUid,
+    draftRow: loading ? undefined : state.draftRow,
+    attachments: state.attachments,
+    attachmentsLoading: false,
+    edits: state.edits,
+    savedEdits: state.savedEdits,
+  };
+}
+
+function stored(account: string): Partial<Parked> | null {
+  try {
+    const raw = localStorage.getItem(accountStorageKey(COMPOSE_KEY, account));
+    return raw ? ((JSON.parse(raw) as { state?: Partial<Parked> }).state ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+function adoptLegacy(account: string) {
+  try {
+    const local = localStorage.getItem(AUTOSAVE_KEY);
+    if (local && !localStorage.getItem(composeAutosaveKey(account))) localStorage.setItem(composeAutosaveKey(account), local);
+    localStorage.removeItem(AUTOSAVE_KEY);
+    localStorage.removeItem(COMPOSE_KEY);
+  } catch {
+    return;
+  }
+}
+
+onAccountBind((next, prev) => {
+  const state = useComposeStore.getState();
+  if (prev) parked.set(prev, park(state));
+  const back = parked.get(next) ?? stored(next) ?? (prev ? null : park(state));
+  parked.delete(next);
+  binding = true;
+  try {
+    useComposeStore.persist?.setOptions({ name: accountStorageKey(COMPOSE_KEY, next) });
+    useComposeStore.setState({ ...closed(), ...back, session: state.session + 1, pendingOpen: null });
+    if (!prev) adoptLegacy(next);
+  } finally {
+    binding = false;
+  }
+});
+
+export function composeOpenFor(account: string): boolean {
+  if (boundAccount() === account) return useComposeStore.getState().open;
+  return parked.get(account)?.open ?? false;
+}
+
+export function parkCompose(account: string, message: Pick<Parked, "mode" | "draft" | "draftUid" | "attachments">): void {
+  parked.set(account, { ...closed(), ...message, draftRow: message.draftUid, open: true, edits: 1 });
+}
+
+export function forgetCompose(account?: string): void {
+  if (account) parked.delete(account);
+  else parked.clear();
+  try {
+    forgetAccountStorage(localStorage, COMPOSE_KEY, account);
+    forgetAccountStorage(localStorage, AUTOSAVE_KEY, account);
+  } catch {
+    return;
+  }
+}

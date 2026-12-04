@@ -19,6 +19,7 @@ import {
 import { loginAction, type LoginResult } from "@/lib/actions/auth";
 import { PROVIDERS, type PasswordKind, type ProviderId } from "@/lib/providers";
 import { cn } from "@/lib/utils";
+import { setPick } from "@/lib/account-pick";
 
 const fieldClass = "h-11 rounded-xl px-3.5";
 
@@ -147,6 +148,7 @@ export function LoginForm() {
     if (!state) return;
     if (state.ok) {
       toast.success(`Connected ${state.data.email}`);
+      setPick(state.data.account);
       router.push("/overview");
       router.refresh();
     } else if (state.field === "password") {

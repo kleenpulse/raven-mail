@@ -34,6 +34,15 @@ mock.module("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light", s
 
 const { render, screen, fireEvent, cleanup, waitFor, act } = await import("@testing-library/react");
 const { CommandPalette } = await import("./command-palette");
+const { AccountProvider } = await import("@/components/providers/account-provider");
+
+const account = {
+	key: "k",
+	email: "me@x",
+	displayName: "Me",
+	provider: "custom",
+	jev: { source: null, hint: null, kage: false, live: false, subq: { source: null, hint: null, live: false }, savant: false },
+};
 const { usePaletteStore, registerMessageCommands } = await import("./palette-store");
 const { useComposeStore } = await import("@/lib/store/compose");
 
@@ -48,7 +57,11 @@ afterEach(() => {
 
 function openPalette() {
 	usePaletteStore.setState({ open: true });
-	render(<CommandPalette />);
+	render(
+		<AccountProvider account={account}>
+			<CommandPalette />
+		</AccountProvider>,
+	);
 	return screen.getByRole("combobox") as HTMLInputElement;
 }
 

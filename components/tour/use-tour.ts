@@ -4,6 +4,7 @@
 // over intro.js: small, TS-native, framework-agnostic, and onPopoverRender
 // lets the buttons render with our own styles.
 import { useRouter } from "next/navigation";
+import { useAccounts } from "@/components/providers/account-provider";
 import { useCallback, useEffect, useRef } from "react";
 import type { Driver, DriveStep, PopoverDOM } from "driver.js";
 
@@ -356,6 +357,7 @@ export function useTour() {
 	const router = useRouter();
 	const { tour, synced } = useTourState();
 	const { isActive, restartToken, resumeToken } = useTourStore();
+	const { accounts } = useAccounts();
 
 	const lastRestartTokenRef = useRef(restartToken);
 	const lastResumeTokenRef = useRef(resumeToken);
@@ -575,6 +577,12 @@ export function useTour() {
 			return;
 		}
 
+		if (accounts.length > 1) {
+			initializedRef.current = true;
+			writeStatus({ skipped: true });
+			return;
+		}
+
 		let cancelled = false;
 		void (async () => {
 			const mod = await tryLoadDriver();
@@ -596,7 +604,7 @@ export function useTour() {
 		return () => {
 			cancelled = true;
 		};
-	}, [synced, tour, isActive, advance]);
+	}, [synced, tour, isActive, advance, accounts.length, writeStatus]);
 
 	// RESTART: bumped via requestTourRestart(). Tear down any in-flight tour,
 	// then write a non-terminal status — AUTO-START re-fires off the change.

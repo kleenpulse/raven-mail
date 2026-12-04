@@ -182,26 +182,27 @@ export function preloadMessages(account: string, folder: string, uids: string[],
   return getJson<PreloadResult>(account, `/api/mail/preload?${params}`, signal);
 }
 
+export function mailInvalidator(client: QueryClient, email: string) {
+  return {
+    invalidateFolders: () => client.invalidateQueries({ queryKey: qk.folders(email) }),
+    // Anything that changes messages also changes the Overview numbers.
+    invalidateMessages: (folder?: string) =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: folder ? [...qk.messagesRoot(email), folder] : qk.messagesRoot(email),
+        }),
+        client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
+      ]),
+    invalidateOverview: () => client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
+    invalidateMessage: () => client.invalidateQueries({ queryKey: qk.messageRoot(email) }),
+  };
+}
+
 export function useInvalidateMail() {
   const client = useQueryClient();
   const { email } = useAccount();
   // Stable identity: consumers put this in effect deps.
-  return React.useMemo(
-    () => ({
-      invalidateFolders: () => client.invalidateQueries({ queryKey: qk.folders(email) }),
-      // Anything that changes messages also changes the Overview numbers.
-      invalidateMessages: (folder?: string) =>
-        Promise.all([
-          client.invalidateQueries({
-            queryKey: folder ? [...qk.messagesRoot(email), folder] : qk.messagesRoot(email),
-          }),
-          client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
-        ]),
-      invalidateOverview: () => client.invalidateQueries({ queryKey: [...qk.all(email), "overview"] }),
-      invalidateMessage: () => client.invalidateQueries({ queryKey: qk.messageRoot(email) }),
-    }),
-    [client, email],
-  );
+  return React.useMemo(() => mailInvalidator(client, email), [client, email]);
 }
 
 type FlagPatch = Partial<Pick<MailFlags, "seen" | "flagged">>;

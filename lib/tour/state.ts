@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import { withAccount } from "@/lib/account-request";
+import { accountStorageKey } from "@/lib/account-bind";
 import { parseBlob, reconcile, serializeBlob, stamp, TOUR_STORAGE_KEY } from "./sync";
 import { DEFAULT_TOUR_STATE, type TourResponse, type TourState, type TourVoice } from "./types";
 
@@ -30,7 +31,7 @@ let warnedPushFailure = false;
 function writeLocal(state: TourState) {
 	if (!owner) return;
 	try {
-		localStorage.setItem(TOUR_STORAGE_KEY, serializeBlob(owner, state));
+		localStorage.setItem(accountStorageKey(TOUR_STORAGE_KEY, owner), serializeBlob(owner, state));
 	} catch {
 		/* storage blocked — this session only */
 	}
@@ -107,7 +108,9 @@ export function initTourState(nextOwner: string) {
 		owner = nextOwner;
 		let saved: TourState | null = null;
 		try {
-			saved = parseBlob(localStorage.getItem(TOUR_STORAGE_KEY), nextOwner);
+			saved =
+				parseBlob(localStorage.getItem(accountStorageKey(TOUR_STORAGE_KEY, nextOwner)), nextOwner) ??
+				parseBlob(localStorage.getItem(TOUR_STORAGE_KEY), nextOwner);
 		} catch {
 			/* storage blocked */
 		}

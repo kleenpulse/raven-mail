@@ -297,6 +297,10 @@ export const exportRun = {
 		void report("cancelled", get().error?.code);
 	},
 
+	mailbox(): string {
+		return account;
+	},
+
 	/** Sign-out and hard stops: drop everything, no prompts. */
 	abort() {
 		controller?.abort();
