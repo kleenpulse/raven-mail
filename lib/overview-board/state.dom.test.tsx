@@ -12,6 +12,14 @@ const { BOARD_PARTS } = await import("./types");
 // applies the same last-write-wins rule as the real route.
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function until(what: string, done: () => boolean, withinMs = 2000): Promise<void> {
+	const deadline = performance.now() + withinMs;
+	while (!done()) {
+		if (performance.now() > deadline) throw new Error(`Timed out after ${String(withinMs)} ms waiting for ${what}`);
+		await sleep(2);
+	}
+}
 const realTiming = { ...boardTiming };
 Object.assign(boardTiming, { push: 20, gate: 80, retry: 30, retryMax: 120, rateLimited: 40 });
 
@@ -19,7 +27,7 @@ const PAST = "2026-11-01T10:00:00.000Z";
 const FUTURE = "2099-01-01T00:00:00.000Z";
 const layout = (updatedAt: string, x = 0): LayoutPart => ({ items: [{ i: "volume", x, y: 0, w: 4, h: 8 }], updatedAt });
 
-type Call = { method: string; body: BoardDoc | null; keepalive: boolean };
+type Call = { method: string; body: BoardDoc | null; keepalive: boolean; at: number };
 
 let calls: Call[];
 let server: BoardDoc;
@@ -47,6 +55,7 @@ globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
 		method: init?.method ?? "GET",
 		body: typeof init?.body === "string" ? (JSON.parse(init.body) as BoardDoc) : null,
 		keepalive: init?.keepalive === true,
+		at: performance.now(),
 	};
 	calls.push(call);
 	return (await respond(call)) ?? serve(call);
@@ -293,11 +302,10 @@ describe("when a save cannot land", () => {
 		let failures = 2;
 		respond = (call) => (call.method === "PUT" && failures-- > 0 ? jsonResponse({ ok: false }, 503) : undefined);
 		moveCards("lg", moved(1));
-		await sleep(boardTiming.push + 20);
-		expect(state().save).toBe("waiting");
+		await until("the first save to fail", () => state().save === "waiting");
 		// The edit is on the device whatever the account says.
 		expect((JSON.parse(mirror() ?? "{}") as BoardDoc).lg?.items?.find((i) => i.i === "orbit")?.x).toBe(1);
-		await sleep(boardTiming.retry * 3 + 60);
+		await until("the save to land", () => state().save === "saved");
 		expect(puts()).toHaveLength(3);
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(state().save).toBe("saved");
@@ -312,7 +320,7 @@ describe("when a save cannot land", () => {
 			return undefined;
 		};
 		moveCards("lg", moved(1));
-		await sleep(boardTiming.push + boardTiming.retry + 50);
+		await until("the save to land", () => state().save === "saved");
 		expect(puts()).toHaveLength(2);
 		expect(state().save).toBe("saved");
 	});
@@ -320,13 +328,17 @@ describe("when a save cannot land", () => {
 	test("too many saves in a minute: it waits and sends again, without a notice", async () => {
 		await start();
 		let limited = 1;
-		respond = (call) => (call.method === "PUT" && limited-- > 0 ? jsonResponse({ ok: false, code: "rate_limited" }, 429) : undefined);
+		const statusAtEachSave: string[] = [];
+		respond = (call) => {
+			if (call.method !== "PUT") return undefined;
+			statusAtEachSave.push(state().save);
+			return limited-- > 0 ? jsonResponse({ ok: false, code: "rate_limited" }, 429) : undefined;
+		};
 		moveCards("lg", moved(1));
-		await sleep(boardTiming.push + 15);
-		expect(puts()).toHaveLength(1);
-		expect(state().save).toBe("saving");
-		await sleep(boardTiming.rateLimited + 30);
+		await until("the save to land", () => state().save === "saved");
 		expect(puts()).toHaveLength(2);
+		expect(statusAtEachSave).toEqual(["saving", "saving"]);
+		expect((puts()[1]?.at ?? 0) - (puts()[0]?.at ?? 0)).toBeGreaterThanOrEqual(boardTiming.rateLimited - 5);
 		expect(warn).not.toHaveBeenCalled();
 		expect(state().save).toBe("saved");
 	});
@@ -335,7 +347,8 @@ describe("when a save cannot land", () => {
 		await start();
 		respond = (call) => (call.method === "PUT" ? jsonResponse({ ok: false, code: "bad_request" }, 400) : undefined);
 		moveCards("lg", moved(1));
-		await sleep(boardTiming.push + boardTiming.retry * 3 + 40);
+		await until("the refusal", () => state().save === "waiting");
+		await sleep(boardTiming.retry * 3 + 40);
 		expect(puts()).toHaveLength(1);
 		expect(state().save).toBe("waiting");
 		expect(warn).toHaveBeenCalledTimes(1);
@@ -345,18 +358,17 @@ describe("when a save cannot land", () => {
 		await start();
 		let down = true;
 		respond = () => (down ? jsonResponse({ ok: false }, 503) : undefined);
-		Object.assign(boardTiming, { retry: 5000 });
+		Object.assign(boardTiming, { retry: 5000, retryMax: 5000 });
 		try {
 			moveCards("lg", moved(5));
-			await sleep(boardTiming.push + 20);
-			expect(state().save).toBe("waiting");
+			await until("the save to fail", () => state().save === "waiting");
 			down = false;
 			window.dispatchEvent(new Event("online"));
-			await sleep(30);
+			await until("the save to land", () => state().save === "saved", boardTiming.retry / 2);
 			expect(server.lg?.items?.find((i) => i.i === "orbit")?.x).toBe(5);
 			expect(state().save).toBe("saved");
 		} finally {
-			Object.assign(boardTiming, { retry: 30 });
+			Object.assign(boardTiming, { retry: 30, retryMax: 120 });
 		}
 	});
 });
