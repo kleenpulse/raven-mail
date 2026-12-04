@@ -11,6 +11,13 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- In compose, the To, Cc and Bcc boxes no longer jump to a second line
+  after you add an address. You keep typing on the same line, next to
+  the address, and the box only moves down when a long address needs
+  the room.
+
 ## [0.21.0] - 2026-12-04
 
 ### Added

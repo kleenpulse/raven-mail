@@ -176,7 +176,8 @@ export function RecipientField({
 				autoFocus={autoFocus}
 				autoComplete="off"
 				spellCheck={false}
-				className="h-7 min-w-28 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground"
+				size={1}
+				className="h-7 min-w-12 flex-auto bg-transparent text-[14px] outline-none field-sizing-content placeholder:text-muted-foreground"
 			/>
 			{current && (
 				<ul
