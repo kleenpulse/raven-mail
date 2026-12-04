@@ -7,8 +7,8 @@ import { useInboxUnread } from "@/components/shell/nav-rail";
 import { useDeepTriageMap } from "@/hooks/use-deep-triage";
 import { useFolders } from "@/hooks/use-mail";
 import { useNewMail } from "@/hooks/use-new-mail";
+import { useSystemNotice } from "@/hooks/use-system-notice";
 import { ApiError } from "@/lib/api-error";
-import { newMailForDesktop, ravenDesktop } from "@/lib/desktop/bridge";
 import { announceArrivals, forgetUnread, noteUnread, settleLeaving, useOtherMail } from "@/lib/mail/other-mail";
 import { ofKinds } from "@/lib/mail/split-inbox";
 import { usePref } from "@/lib/prefs/store";
@@ -17,7 +17,7 @@ function OtherMailbox() {
 	const { key, email } = useAccount();
 	const router = useRouter();
 	const kinds = usePref("notify.kinds");
-	const systemNotify = usePref("notify.system");
+	const notifySystem = useSystemNotice();
 	const deep = useDeepTriageMap();
 	const unread = useInboxUnread();
 	const { error, isSuccess } = useFolders();
@@ -27,8 +27,7 @@ function OtherMailbox() {
 		const messages = ofKinds(all, kinds, deep);
 		if (!messages.length) return;
 		announceArrivals({ mailbox: { key, email }, messages });
-		const notice = newMailForDesktop(messages, { enabled: systemNotify, focused: document.hasFocus() });
-		if (notice) ravenDesktop()?.notifyNewMail(notice, { account: key, label: email });
+		notifySystem(messages);
 	});
 
 	React.useEffect(() => {

@@ -37,6 +37,12 @@ as you work — it ships inside the app.
   opens the message in that mailbox.
 - Your rules now run on new mail in every signed-in mailbox, not only
   the one on screen.
+- Raven in the browser can now show a notification from your computer
+  when new mail comes in and you are in another tab or app. Turn on
+  Desktop Notifications in Settings, under Notifications, and say yes
+  when the browser asks. Click a notification to open the message.
+  Raven has to stay open in a tab, and it keeps checking for mail
+  while the tab is in the background.
 
 ### Fixed
 

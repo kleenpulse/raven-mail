@@ -6,13 +6,14 @@ import { AnimatePresence, motion } from "motion/react";
 import { create } from "zustand";
 import { X } from "lucide-react";
 import { SenderAvatar } from "@/components/mail/mail-row";
-import { useAccount, useAccounts } from "@/components/providers/account-provider";
+import { useAccounts } from "@/components/providers/account-provider";
 import { useDeepTriageMap } from "@/hooks/use-deep-triage";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewMail } from "@/hooks/use-new-mail";
+import { useSystemNotice } from "@/hooks/use-system-notice";
 import { usePref } from "@/lib/prefs/store";
-import { newMailForDesktop, ravenDesktop } from "@/lib/desktop/bridge";
 import { onOtherArrivals, type MailboxTag } from "@/lib/mail/other-mail";
+import { answerFocusAsks } from "@/lib/notify/web";
 import { ofKinds } from "@/lib/mail/split-inbox";
 import { useComposeStore } from "@/lib/store/compose";
 import type { NotifyBannerPosition } from "@/lib/prefs/schema";
@@ -64,11 +65,10 @@ function hold(prev: Held[], arrivals: Held[]): Held[] {
 /** Pops up when unread mail lands in the Inbox, anywhere in the app. */
 export function NewMailBanner() {
 	const router = useRouter();
-	const account = useAccount();
-	const { accounts, switchTo } = useAccounts();
+	const { switchTo } = useAccounts();
 	const position = usePref("notify.bannerPosition");
-	const systemNotify = usePref("notify.system");
 	const kinds = usePref("notify.kinds");
+	const notifySystem = useSystemNotice();
 	const deep = useDeepTriageMap();
 	const desktop = useMediaQuery("(min-width: 48rem)");
 	const compose = useComposeStore((s) => (!s.open ? "closed" : s.minimized ? "pill" : s.maximized ? "max" : "window"));
@@ -79,10 +79,10 @@ export function NewMailBanner() {
 		const arrivals = ofKinds(all, kinds, deep);
 		if (!arrivals.length) return;
 		setHeld((prev) => hold(prev, arrivals));
-		// Desktop app, Raven in the background (or hidden in the tray): tell the system too.
-		const notice = newMailForDesktop(arrivals, { enabled: systemNotify, focused: document.hasFocus() });
-		if (notice) ravenDesktop()?.notifyNewMail(notice, accounts.length > 1 ? { account: account.key, label: account.email } : undefined);
+		notifySystem(arrivals);
 	});
+
+	React.useEffect(() => answerFocusAsks(), []);
 
 	React.useEffect(
 		() => onOtherArrivals(({ mailbox, messages }) => setHeld((prev) => hold(prev, messages.map((m) => ({ ...m, mailbox }))))),

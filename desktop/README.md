@@ -40,7 +40,7 @@ On Windows, dev and preview use their own app ID (`io.github.kleenpulse.raven.de
 - Windows and Linux get a tray icon (`tray.ts`). Click it to show the window. The first time the window hides, a notification says where Raven went. macOS has no tray icon. Raven stays in the Dock, and clicking it shows the window.
 - Some Linux desktops (GNOME without the AppIndicator extension) show no tray icon. Opening Raven again from the app menu shows the hidden window.
 - While "keep running" is on, the window isn't slowed down in the background (`backgroundThrottling` off). So a hidden window checks for mail as often as a visible one: every 20 seconds, 1 minute or 5 minutes, following the Sync setting. With it off, a minimised or covered window still checks, but Chromium can slow that down to about once a minute.
-- When new mail comes in and Raven isn't the focused window, the page asks main for a notification through the preload bridge. One message shows the sender and subject; several show a count. Clicking it shows the window and opens the message. Settings → Notifications has a switch for it, shown only in the desktop app.
+- When new mail comes in and Raven isn't the focused window, the page asks main for a notification through the preload bridge. One message shows the sender and subject; several show a count. Clicking it shows the window and opens the message. Settings → Notifications has a switch for it. With more than one mailbox signed in, the notification names the mailbox on its last line. The web app has the same switch and shows the notification from the open tab (`docs/adr/0030-system-notices-on-the-web-come-from-the-open-tab.md`).
 - On Windows, notifications need the app's ID and a Start Menu shortcut. The installer makes the shortcut, so `desktop:dev` and `desktop:preview` may not show them.
 
 ## Links
@@ -86,8 +86,8 @@ The port is picked at random on first launch and kept in `desktop.json`. It's pa
 
 - The window runs sandboxed and context-isolated, with no Node.js and no webviews. DevTools are off in installed builds.
 - The main window has one small preload (`preload.ts`). It gives the page `window.ravenDesktop` with these calls and nothing else:
-  - `notifyNewMail(items)` asks for a new-mail notification. Main takes it only from the main window's top frame on the app's origin. It takes at most 50 items, each a numeric IMAP uid with a sender and subject cut to 200 characters. Anything else is dropped (`bridge.ts`).
-  - `onOpen(callback)` gets a path in the app when you click a notification or a link. Main only sends `/overview`, or `/mail` with `folder`, `uid`, `mid` or `compose`.
+  - `notifyNewMail(items, mailbox?)` asks for a new-mail notification. Main takes it only from the main window's top frame on the app's origin. It takes at most 50 items, each a numeric IMAP uid with a sender and subject cut to 200 characters. `mailbox` is sent when more than one is signed in: its 22-character key and its address on one line. Anything else is dropped (`bridge.ts`).
+  - `onOpen(callback)` gets a path in the app when you click a notification or a link. Main only sends `/overview`, or `/mail` with `folder`, `uid`, `mid`, `compose` or `acct` (the mailbox to open it in).
   - `mailApp.status()` and `mailApp.claim()` say whether Raven opens email links, and ask for it. Main answers only the main window's top frame on the app's origin.
   - The preload has no Node.js. Child windows and email frames don't get it.
 - Links to other sites, `mailto:` and `tel:` open in the system's apps. Other schemes are dropped.

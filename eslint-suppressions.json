@@ -536,7 +536,7 @@
   },
   "components/mail/new-mail-banner.tsx": {
     "local/no-comments": {
-      "count": 7
+      "count": 6
     }
   },
   "components/mail/reader-more-menu.dom.test.tsx": {
@@ -1311,7 +1311,7 @@
   },
   "hooks/use-new-mail.ts": {
     "local/no-comments": {
-      "count": 4
+      "count": 3
     }
   },
   "hooks/use-now.ts": {
