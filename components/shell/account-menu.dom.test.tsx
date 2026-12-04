@@ -20,6 +20,7 @@ const { AccountMenu } = await import("./account-menu");
 const { unbindAccount } = await import("@/lib/account-bind");
 const { setPick } = await import("@/lib/account-pick");
 const { MAX_MAILBOXES } = await import("@/lib/account-request");
+const { forgetOtherMail, useOtherMail } = await import("@/lib/mail/other-mail");
 const { NuqsTestingAdapter } = await import("nuqs/adapters/testing");
 
 const jev: Account["jev"] = { source: null, hint: null, kage: false, live: false, subq: { source: null, hint: null, live: false }, savant: false };
@@ -38,10 +39,11 @@ afterEach(() => {
 	signedOutAll = 0;
 	setPick(null);
 	unbindAccount();
+	forgetOtherMail();
 	sessionStorage.clear();
 });
 
-async function openMenu(accounts: Account[]) {
+async function openMenu(accounts: Account[], label = "Account menu") {
 	render(
 		<NuqsTestingAdapter>
 			<AccountsProvider accounts={accounts} initial={accounts[0]!.key}>
@@ -51,7 +53,7 @@ async function openMenu(accounts: Account[]) {
 			</AccountsProvider>
 		</NuqsTestingAdapter>,
 	);
-	fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+	fireEvent.click(screen.getByRole("button", { name: label }));
 	await screen.findByRole("menu");
 }
 
@@ -87,6 +89,23 @@ describe("AccountMenu", () => {
 		fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of this mailbox" }));
 		expect(signedOut).toEqual(["k-1"]);
 		expect(signedOutAll).toBe(0);
+	});
+
+	test("another mailbox's unread count sits on its row, and new mail there marks the menu button", async () => {
+		useOtherMail.setState({ unread: { "k-1": 9, "k-2": 7, "k-3": 0 }, fresh: { "k-2": 1 } });
+		await openMenu([mailbox(1), mailbox(2), mailbox(3)], "Account menu, new mail in another mailbox");
+		const rows = screen.getAllByRole("menuitem").slice(0, 3);
+		expect(rows[0]!.querySelector("[aria-label$='unread']")).toBeNull();
+		expect(rows[1]!.querySelector("[aria-label='7 unread']")?.textContent).toBe("7");
+		expect(rows[2]!.querySelector("[aria-label$='unread']")).toBeNull();
+		expect(document.querySelector("[data-slot='mailbox-news']")).not.toBeNull();
+	});
+
+	test("unread mail that is not new leaves the menu button plain, and big counts are capped", async () => {
+		useOtherMail.setState({ unread: { "k-2": 340 }, fresh: { "k-1": 3 } });
+		await openMenu([mailbox(1), mailbox(2)]);
+		expect(screen.getAllByRole("menuitem")[1]!.querySelector("[aria-label='340 unread']")?.textContent).toBe("99+");
+		expect(document.querySelector("[data-slot='mailbox-news']")).toBeNull();
 	});
 
 	test("full: the offer to add is gone", async () => {

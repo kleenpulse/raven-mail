@@ -19,6 +19,7 @@ import { tourAttr, type TourTargetId } from "@/components/tour/anchors";
 import { requestTourResume, requestTourRestart } from "@/components/tour/store";
 import { useTourStateStore } from "@/lib/tour/state";
 import { MAX_MAILBOXES } from "@/lib/account-request";
+import { otherMailNews, useOtherMail } from "@/lib/mail/other-mail";
 import { initials } from "@/lib/format";
 import { altKeyLabel, cn } from "@/lib/utils";
 
@@ -41,19 +42,23 @@ export function AccountMenu({
 	const signOutMailbox = useSignOutMailbox();
 	const tourSkipped = useTourStateStore((s) => s.tour.skipped);
 	const several = accounts.length > 1;
+	const unread = useOtherMail((s) => s.unread);
+	const fresh = useOtherMail((s) => s.fresh);
+	const news = useOtherMail((s) => otherMailNews(s, account.key));
 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
-				aria-label="Account menu"
+				aria-label={news ? "Account menu, new mail in another mailbox" : "Account menu"}
 				{...(tour && tourAttr(tour))}
 				className={cn(
 					face,
-					"size-11 text-sm outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring",
+					"relative size-11 text-sm outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring",
 					className,
 				)}
 			>
 				{initials(account.displayName, account.email)}
+				{news && <span aria-hidden data-slot="mailbox-news" className="absolute top-0 right-0 size-2.5 rounded-full bg-signal ring-2 ring-background" />}
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				side={side}
@@ -79,6 +84,7 @@ export function AccountMenu({
 					{several &&
 						accounts.map((item, i) => {
 							const current = item.key === account.key;
+							const count = current ? 0 : (unread[item.key] ?? 0);
 							return (
 								<DropdownMenuItem
 									key={item.key}
@@ -93,6 +99,17 @@ export function AccountMenu({
 										<span className="block truncate text-[13px] font-medium">{item.displayName}</span>
 										<span className="block truncate text-xs text-muted-foreground">{item.email}</span>
 									</span>
+									{count > 0 && (
+										<span
+											aria-label={`${count} unread`}
+											className={cn(
+												"readout rounded-pill px-1.5 py-0.5 tabular-nums",
+												(fresh[item.key] ?? 0) > 0 ? "bg-signal-soft text-signal-ink dark:text-signal" : "text-muted-foreground",
+											)}
+										>
+											{count > 99 ? "99+" : count}
+										</span>
+									)}
 									{current ? (
 										<Check aria-label="Open now" className="size-4 text-signal-ink dark:text-signal" />
 									) : (

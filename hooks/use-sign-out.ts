@@ -12,9 +12,9 @@ import { sendWaitingNow } from "@/hooks/use-undo-send";
 import { forgetPersistedQueries } from "@/lib/query-persist";
 import { forgetPreviews } from "@/lib/mail/preview-cache";
 import { forgetAskTurns } from "@/components/jev/ask-store";
+import { forgetOtherMail, resumeWatching, stopWatching } from "@/lib/mail/other-mail";
 import { useAccounts, type Account } from "@/components/providers/account-provider";
 import { unbindAccount } from "@/lib/account-bind";
-import { setPick } from "@/lib/account-pick";
 import { qk } from "@/lib/query-keys";
 
 /** Nothing from any signed-in mailbox may survive into the next session on this device. */
@@ -32,12 +32,12 @@ export function useSignOut() {
 		await forgetPersistedQueries();
 		useComposeStore.getState().closeCompose();
 		forgetCompose();
+		forgetOtherMail();
 		try {
 			sessionStorage.clear();
 		} catch {
 			/* storage unavailable */
 		}
-		setPick(null);
 		unbindAccount();
 		await logoutAction();
 	};
@@ -54,12 +54,19 @@ export function useSignOutMailbox() {
 		stopPreloading();
 		commitMovesNow();
 		await sendWaitingNow();
+		stopWatching(leaving.key);
 		switchTo(next.key);
-		await signOutAccountAction(leaving.key);
+		try {
+			await signOutAccountAction(leaving.key);
+		} catch (err) {
+			resumeWatching(leaving.key);
+			throw err;
+		}
 		queryClient.removeQueries({ queryKey: qk.all(leaving.email) });
 		forgetPreviews();
 		forgetCompose(leaving.key);
 		forgetAskTurns(leaving.key);
+		forgetOtherMail(leaving.key);
 		toast(`Signed out of ${leaving.email}`);
 	};
 }

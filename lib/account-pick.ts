@@ -2,7 +2,9 @@ const TAB_KEY = "raven-account";
 
 let picked: string | null = null;
 const listeners = new Set<() => void>();
-let switcher: ((account: string) => void) | null = null;
+type Switcher = (account: string, then?: string) => void;
+
+let switcher: Switcher | null = null;
 
 export function subscribePick(listener: () => void): () => void {
 	listeners.add(listener);
@@ -38,10 +40,10 @@ export function setPick(account: string | null): void {
 	for (const listener of [...listeners]) listener();
 }
 
-export function setSwitcher(next: ((account: string) => void) | null): void {
+export function setSwitcher(next: Switcher | null): void {
 	switcher = next;
 }
 
-export function requestSwitch(account: string): void {
-	switcher?.(account);
+export function requestSwitch(account: string, then?: string): void {
+	switcher?.(account, then);
 }

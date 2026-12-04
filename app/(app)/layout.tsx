@@ -9,6 +9,7 @@ import { WhatsNew } from "@/components/whats-new/whats-new";
 import { releases } from "@/lib/changelog/data";
 import { sessionKey } from "@/lib/server/session-key";
 import { TourMount } from "@/components/tour/tour-mount";
+import { OtherMailboxes } from "@/components/mail/other-mailboxes";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [sessions, active] = await Promise.all([listSessions(), getSession()]);
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <WorkspaceFrame>{children}</WorkspaceFrame>
               <TourMount />
             </AccountScope>
+            <OtherMailboxes />
           </WhatsNew>
         </PersistedQueries>
       </AccountsProvider>

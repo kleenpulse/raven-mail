@@ -25,6 +25,18 @@ as you work — it ships inside the app.
 - You can sign out of one mailbox and stay signed in to the others.
 - A mailbox you add gets your own Jev and SubQ keys, so you don't
   paste them again.
+- Raven now checks every signed-in mailbox for new mail, not only the
+  one on screen. When mail lands in another mailbox, the pop-up names
+  that mailbox. Click it and Raven switches there and opens the
+  message.
+- The account menu shows how many unread messages each of your other
+  mailboxes has. A dot on the menu button means new mail came in to
+  one of them.
+- Desktop app: with more than one mailbox signed in, a new-mail
+  notification says which mailbox the mail is for. Click it and Raven
+  opens the message in that mailbox.
+- Your rules now run on new mail in every signed-in mailbox, not only
+  the one on screen.
 
 ### Fixed
 

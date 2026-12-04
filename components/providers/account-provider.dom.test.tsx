@@ -1,9 +1,9 @@
-import { jsonResponse } from "@/test/dom";
+import { jsonResponse, router } from "@/test/dom";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Account } from "./account-provider";
 
 const React = await import("react");
-const { render, screen, cleanup, act, fireEvent } = await import("@testing-library/react");
+const { render, screen, cleanup, act, fireEvent, waitFor } = await import("@testing-library/react");
 const { AccountsProvider, AccountScope, useAccount, useAccounts } = await import("./account-provider");
 const { bindAccount, boundAccount, unbindAccount } = await import("@/lib/account-bind");
 const { getPick, requestSwitch, setPick } = await import("@/lib/account-pick");
@@ -24,6 +24,7 @@ beforeEach(() => {
 	pointed = [];
 	mounts = 0;
 	opened = [];
+	router.push.mockClear();
 	globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
 		if (String(url) === "/api/account/active") pointed.push(new Headers(init.headers).get(ACCOUNT_HEADER) ?? "");
 		return jsonResponse({ ok: true });
@@ -45,6 +46,7 @@ function Probe() {
 	const [note, setNote] = React.useState("");
 	const [uid] = useQueryState("uid", { defaultValue: "" });
 	const [section] = useQueryState("s", { defaultValue: "" });
+	const [named] = useQueryState("acct", { defaultValue: "" });
 	opened.push(`${account.key}:${uid}`);
 	React.useEffect(() => {
 		mounts++;
@@ -55,6 +57,7 @@ function Probe() {
 			<p data-testid="all">{accounts.map((a) => a.key).join(",")}</p>
 			<p data-testid="uid">{uid}</p>
 			<p data-testid="section">{section}</p>
+			<p data-testid="named">{named}</p>
 			<input aria-label="note" value={note} onChange={(e) => setNote(e.target.value)} />
 			<button onClick={() => switchTo(work.key)}>to work</button>
 			<button onClick={() => switchTo("k-nobody")}>to nobody</button>
@@ -152,6 +155,55 @@ describe("AccountsProvider", () => {
 		render(<App />);
 		act(() => requestSwitch(work.key));
 		expect(who()).toBe(work.email);
+	});
+
+	test("a switch with a link opens the link in the new mailbox, after the old address is cleared", async () => {
+		render(<App url="?uid=5" />);
+		act(() => requestSwitch(work.key, "/mail?uid=9"));
+		expect(who()).toBe(work.email);
+		expect(screen.getByTestId("uid").textContent).toBe("");
+		await waitFor(() => expect(router.push.mock.calls).toEqual([["/mail?uid=9"]]));
+		expect([...new Set(opened.filter((o) => o.startsWith(work.key)))]).toEqual([`${work.key}:`]);
+	});
+
+	test("a link for the mailbox on screen just opens", () => {
+		render(<App url="?uid=5" />);
+		act(() => requestSwitch(home.key, "/mail?uid=9"));
+		expect(who()).toBe(home.email);
+		expect(router.push.mock.calls).toEqual([["/mail?uid=9"]]);
+		expect(pointed).toEqual([]);
+	});
+
+	test("a link for a mailbox that isn't signed in goes nowhere", () => {
+		render(<App />);
+		act(() => requestSwitch("k-nobody", "/mail?uid=9"));
+		expect(who()).toBe(home.email);
+		expect(router.push.mock.calls).toEqual([]);
+	});
+
+	test("a page loaded from a link that names a mailbox opens that mailbox and keeps the link's message", async () => {
+		window.history.replaceState(null, "", "/?uid=5&acct=k-work");
+		render(<App url="?uid=5&acct=k-work" />);
+		expect(who()).toBe(work.email);
+		expect(pointed).toEqual([work.key]);
+		expect(screen.getByTestId("uid").textContent).toBe("5");
+		await waitFor(() => expect(screen.getByTestId("named").textContent).toBe(""));
+	});
+
+	test("a link that names a mailbox beats the one this tab remembered", () => {
+		sessionStorage.setItem("raven-account", home.key);
+		window.history.replaceState(null, "", "/?acct=k-work");
+		render(<App url="?acct=k-work" />);
+		expect(who()).toBe(work.email);
+	});
+
+	test("a link that names a mailbox that is gone opens none of it", async () => {
+		window.history.replaceState(null, "", "/?uid=5&acct=k-gone");
+		render(<App url="?uid=5&acct=k-gone" />);
+		expect(who()).toBe(home.email);
+		await waitFor(() => expect(screen.getByTestId("uid").textContent).toBe(""));
+		expect(screen.getByTestId("named").textContent).toBe("");
+		expect(pointed).toEqual([]);
 	});
 
 	test("screens made for another mailbox wait until the stores are theirs", () => {

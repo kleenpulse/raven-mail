@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { parseAsString, useQueryStates } from "nuqs";
 import type { JevStatus } from "@/lib/jev/client";
 import type { DecisionEngine } from "@/lib/jev/engines";
 import { bindAccount, boundAccount, subscribeBound } from "@/lib/account-bind";
 import { getPick, rememberedPick, setPick, setSwitcher, subscribePick } from "@/lib/account-pick";
-import { withAccount } from "@/lib/account-request";
+import { ACCOUNT_PARAM, withAccount } from "@/lib/account-request";
 
 export type Account = {
 	key: string;
@@ -20,7 +21,7 @@ export type Account = {
 
 type Accounts = {
 	accounts: readonly Account[];
-	switchTo: (account: string) => void;
+	switchTo: (account: string, then?: string) => void;
 };
 
 const AccountContext = React.createContext<Account | null>(null);
@@ -58,6 +59,7 @@ const MAILBOX_URL = {
 	tab: parseAsString,
 	compose: parseAsString,
 	i: parseAsString,
+	[ACCOUNT_PARAM]: parseAsString,
 };
 
 function land(account: string, { point = true }: { point?: boolean } = {}) {
@@ -80,6 +82,7 @@ export function AccountsProvider({
 	const active = accounts.find((a) => a.key === pick) ?? accounts.find((a) => a.key === initial) ?? accounts[0];
 	if (!active) throw new Error("AccountsProvider needs at least one mailbox");
 	const [, setMailboxUrl] = useQueryStates(MAILBOX_URL);
+	const router = useRouter();
 	const latest = React.useRef({ accounts, active: active.key });
 	const expected = React.useRef(active.key);
 	React.useEffect(() => {
@@ -87,14 +90,19 @@ export function AccountsProvider({
 	});
 
 	const switchTo = React.useCallback(
-		(account: string) => {
+		(account: string, then?: string) => {
 			const now = latest.current;
-			if (account === now.active || !now.accounts.some((a) => a.key === account)) return;
+			if (!now.accounts.some((a) => a.key === account)) return;
+			if (account === now.active) {
+				if (then) router.push(then);
+				return;
+			}
 			expected.current = account;
-			void setMailboxUrl(null);
+			const cleared = setMailboxUrl(null);
 			land(account);
+			if (then) void cleared.then(() => router.push(then));
 		},
-		[setMailboxUrl],
+		[setMailboxUrl, router],
 	);
 
 	React.useEffect(() => {
@@ -105,12 +113,15 @@ export function AccountsProvider({
 
 	React.useEffect(() => {
 		const now = latest.current;
-		const saved = rememberedPick();
-		if (saved && saved !== now.active && now.accounts.some((a) => a.key === saved)) {
-			expected.current = saved;
-			land(saved, { point: false });
+		const known = (key: string | null): key is string => key !== null && now.accounts.some((a) => a.key === key);
+		const named = new URLSearchParams(window.location.search).get(ACCOUNT_PARAM);
+		if (named !== null) void setMailboxUrl(known(named) ? { [ACCOUNT_PARAM]: null } : null);
+		const wanted = known(named) ? named : rememberedPick();
+		if (known(wanted) && wanted !== now.active) {
+			expected.current = wanted;
+			land(wanted, { point: known(named) });
 		} else setPick(now.active);
-	}, []);
+	}, [setMailboxUrl]);
 
 	React.useEffect(() => {
 		setSwitcher(switchTo);
