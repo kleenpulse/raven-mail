@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { readApiError, toApiError } from "@/lib/api-error";
 import type { StepEvent, StepFailure, StepStatus } from "@/lib/integrations/types";
 import { readNdjson } from "@/lib/ndjson-client";
@@ -54,6 +56,7 @@ function apply<R>(state: StreamState<R>, event: StepEvent<R>): StreamState<R> {
 export function useStepStream<R>(url: string) {
 	const [state, setState] = React.useState<StreamState<R>>(IDLE);
 	const controller = React.useRef<AbortController | null>(null);
+	const { key: account } = useAccount();
 
 	React.useEffect(() => () => controller.current?.abort(), []);
 
@@ -72,7 +75,7 @@ export function useStepStream<R>(url: string) {
 			try {
 				const res = await fetch(url, {
 					method: "POST",
-					headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+					headers: withAccount(account, { "content-type": "application/json", accept: "application/x-ndjson" }),
 					body: JSON.stringify(body),
 					signal: ctrl.signal,
 				});
@@ -110,7 +113,7 @@ export function useStepStream<R>(url: string) {
 			}
 			return current;
 		},
-		[url],
+		[url, account],
 	);
 
 	const reset = React.useCallback(() => {

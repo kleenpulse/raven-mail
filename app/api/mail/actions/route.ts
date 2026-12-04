@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, readJson, requireApiSession, route, HttpError } from "@/lib/server/guard";
 import { deleteMessagesAction, moveMessagesAction } from "@/lib/actions/mail";
+import { sessionKey } from "@/lib/server/session-key";
 
 const bodySchema = z.object({
   kind: z.enum(["archive", "trash", "inbox", "deleteForever"]),
@@ -16,12 +17,12 @@ const bodySchema = z.object({
  * Same-origin is enforced by `route`; the actions re-validate every field.
  */
 export const POST = route(async (request) => {
-  await requireApiSession();
+  const account = sessionKey(await requireApiSession());
   const { kind, folder, uids, destination, threadIds } = await readJson(request, bodySchema);
   const res =
     kind === "archive" || kind === "inbox"
-      ? await moveMessagesAction({ folder, uids, destination: destination ?? "", threadIds })
-      : await deleteMessagesAction({ folder, uids, threadIds });
+      ? await moveMessagesAction(account, { folder, uids, destination: destination ?? "", threadIds })
+      : await deleteMessagesAction(account, { folder, uids, threadIds });
   if (!res.ok) throw new HttpError(400, res.error, "bad_request");
   return json({ ok: true, data: null });
 });

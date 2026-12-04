@@ -121,7 +121,7 @@ describe("attachmentHeaders", () => {
 
 describe("links", () => {
   test("href encodes folder names", () => {
-    expect(attachmentHref("Work/Q3 & Q4", "12", "2.1")).toBe("/api/mail/attachment?folder=Work%2FQ3+%26+Q4&uid=12&part=2.1");
+    expect(attachmentHref("k", "Work/Q3 & Q4", "12", "2.1")).toBe("/api/mail/attachment?folder=Work%2FQ3+%26+Q4&uid=12&part=2.1&acct=k");
   });
 
   test("section pattern", () => {

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { readApiError } from "@/lib/api-error";
 import { splitSavantError } from "@/lib/subq/writing";
 
@@ -30,6 +32,7 @@ export function useSavant(url: string, cacheKey?: string) {
     return hit ? { status: "done", text: hit } : IDLE;
   });
   const abortRef = React.useRef<AbortController | null>(null);
+  const { key: account } = useAccount();
 
   React.useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -43,7 +46,7 @@ export function useSavant(url: string, cacheKey?: string) {
       try {
         const res = await fetch(url, {
           method: "POST",
-          headers: { "content-type": "application/json", accept: "text/plain" },
+          headers: withAccount(account, { "content-type": "application/json", accept: "text/plain" }),
           body: JSON.stringify(body),
           signal: controller.signal,
         });
@@ -71,7 +74,7 @@ export function useSavant(url: string, cacheKey?: string) {
         setState({ status: "error", text: written, error: written ? "SubQ stopped before it finished. Try again." : message });
       }
     },
-    [url, cacheKey],
+    [url, cacheKey, account],
   );
 
   const stop = React.useCallback(() => {

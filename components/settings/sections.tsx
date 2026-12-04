@@ -711,7 +711,7 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 	function save(event: React.FormEvent) {
 		event.preventDefault();
 		startTransition(async () => {
-			const result = await row.save(key);
+			const result = await row.save(account.key, key);
 			if (result.ok) applied(result.data, row.saved);
 			else setError(result.error);
 		});
@@ -719,7 +719,7 @@ function EngineKeyRow({ provider }: { provider: keyof typeof KEY_ROWS }) {
 
 	function remove() {
 		startTransition(async () => {
-			const result = await row.remove();
+			const result = await row.remove(account.key);
 			if (result.ok) applied(result.data, "Key removed from this device.");
 			else setError(result.error);
 		});

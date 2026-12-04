@@ -32,6 +32,8 @@ export type OutgoingSend = {
 	reminder?: SendReminder;
 };
 
+type QueuedSend = OutgoingSend & { account: string };
+
 // Files stay out: base64 would blow the localStorage quota.
 type StoredSend = SendRecord & { mode: ComposeMode; draft: ComposeDraft; draftUid?: string; files: number };
 
@@ -148,10 +150,10 @@ function reopen(send: OutgoingSend) {
 	}
 }
 
-const queue = createSendQueue<OutgoingSend>({
+const queue = createSendQueue<QueuedSend>({
 	delayMs: () => getPref("mail.undoSend"),
 	send: async (send) => {
-		const res = await sendMessageAction(toOutgoing(send)).catch((err: unknown) => {
+		const res = await sendMessageAction(send.account, toOutgoing(send)).catch((err: unknown) => {
 			throw plainSizeError(err);
 		});
 		if (!res.ok) throw new Error(res.error);
@@ -298,7 +300,7 @@ function listenOnce() {
 export function useUndoSend({ draftsFolder }: { draftsFolder: string | null }) {
 	const invalidate = useInvalidateMail();
 	const queryClient = useQueryClient();
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 
 	React.useEffect(() => {
 		shared.invalidate = invalidate;
@@ -314,9 +316,9 @@ export function useUndoSend({ draftsFolder }: { draftsFolder: string | null }) {
 		(send: OutgoingSend) => {
 			shared.invalidate = invalidate;
 			shared.draftsFolder = draftsFolder;
-			const { id, until } = queue.defer(send);
+			const { id, until } = queue.defer({ ...send, account });
 			showCountdown(id, until);
 		},
-		[invalidate, draftsFolder],
+		[invalidate, draftsFolder, account],
 	);
 }

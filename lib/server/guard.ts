@@ -1,6 +1,10 @@
 import "server-only";
 import type { z } from "zod";
-import { getSession, renewSession, type MailSession } from "@/lib/session";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { ACCOUNT_HEADER, ACCOUNT_PARAM } from "@/lib/account-request";
+import { getSession, isAccountKey, listSessions, renewSession, type MailSession } from "@/lib/session";
+import { sessionKey } from "@/lib/server/session-key";
 
 export class HttpError extends Error {
 	constructor(
@@ -20,9 +24,31 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
 	return Response.json(data, { ...init, headers });
 }
 
-export async function requireApiSession(): Promise<MailSession> {
-	const session = await getSession();
+async function namedAccount(request?: Request): Promise<string | null> {
+	const named = (await headers()).get(ACCOUNT_HEADER) ?? (request ? new URL(request.url).searchParams.get(ACCOUNT_PARAM) : null);
+	if (named !== null && !isAccountKey(named)) throw new HttpError(400, "That isn't a mailbox Raven knows.", "bad_account");
+	return named;
+}
+
+export async function resolveSession(named: string | null): Promise<MailSession> {
+	const sessions = await listSessions();
+	if (!sessions.length) throw new HttpError(401, "Not signed in.", "unauthorized");
+	if (named === null && sessions.length > 1) {
+		throw new HttpError(400, "This request doesn't say which mailbox it is for.", "account_required");
+	}
+	const session = named === null ? sessions[0] : sessions.find((s) => sessionKey(s) === named);
 	if (!session) throw new HttpError(401, "Not signed in.", "unauthorized");
+	return session;
+}
+
+export async function requireSession(account: unknown): Promise<MailSession> {
+	const session = isAccountKey(account) ? await getSession(account) : null;
+	if (!session) redirect("/login");
+	return session;
+}
+
+export async function requireApiSession(request?: Request): Promise<MailSession> {
+	const session = await resolveSession(await namedAccount(request));
 	await renewSession(session);
 	return session;
 }

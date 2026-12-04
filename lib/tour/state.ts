@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { toast } from "sonner";
+import { withAccount } from "@/lib/account-request";
 import { parseBlob, reconcile, serializeBlob, stamp, TOUR_STORAGE_KEY } from "./sync";
 import { DEFAULT_TOUR_STATE, type TourResponse, type TourState, type TourVoice } from "./types";
 
@@ -41,7 +42,7 @@ function apply(state: TourState) {
 }
 
 async function readRemote(): Promise<TourResponse> {
-	const res = await fetch("/api/tour", { cache: "no-store" });
+	const res = await fetch("/api/tour", { cache: "no-store", headers: owner ? withAccount(owner) : undefined });
 	if (!res.ok) throw new Error(`tour ${res.status}`);
 	return (await res.json()) as TourResponse;
 }
@@ -52,7 +53,7 @@ async function push() {
 	try {
 		const res = await fetch("/api/tour", {
 			method: "PUT",
-			headers: { "content-type": "application/json" },
+			headers: withAccount(owner, { "content-type": "application/json" }),
 			body: JSON.stringify(snapshot),
 		});
 		if (!res.ok) throw new Error(`tour ${res.status}`);

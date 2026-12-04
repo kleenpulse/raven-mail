@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!session) redirect("/login");
 
   const account = {
+    key: sessionKey(session),
     email: session.email,
     displayName: session.displayName,
     provider: session.dev ? "dev · local mailbox" : session.provider,
@@ -30,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <PersistedQueries>
           <WhatsNew releases={releases}>
             <WorkspaceFrame>{children}</WorkspaceFrame>
-            <TourMount owner={sessionKey(session)} />
+            <TourMount owner={account.key} />
           </WhatsNew>
         </PersistedQueries>
       </AccountProvider>

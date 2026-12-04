@@ -1,6 +1,8 @@
 import { readNdjson } from "@/lib/ndjson-client";
+import { ACCOUNT_HEADER } from "@/lib/account-request";
+import { sessionKey } from "@/lib/server/session-key";
 import type { MailSession } from "@/lib/session";
-import { cookieState } from "../state";
+import { cookieState, headerState } from "../state";
 import { makeSession, sessionCookie } from "./session";
 
 export const ORIGIN = "http://localhost:3000";
@@ -12,6 +14,7 @@ type ReqOptions = {
 	headers?: Record<string, string>;
 	/** Default: a fresh dev session. `null` sends no cookie. */
 	session?: MailSession | null;
+	account?: string | null;
 	/** Default: same-origin on non-GET. `null` omits the header. */
 	origin?: string | null;
 };
@@ -21,6 +24,8 @@ export function req(pathname: string, opts: ReqOptions = {}): Request {
 	const headers = new Headers({ host: "localhost:3000", ...opts.headers });
 	const session = opts.session === undefined ? makeSession() : opts.session;
 	if (session) headers.set("cookie", sessionCookie(session));
+	const account = opts.account === undefined ? (session ? sessionKey(session) : null) : opts.account;
+	if (account !== null && !headers.has(ACCOUNT_HEADER)) headers.set(ACCOUNT_HEADER, account);
 	const origin = opts.origin === undefined ? (method === "GET" ? null : ORIGIN) : opts.origin;
 	if (origin) headers.set("origin", origin);
 	let body = opts.body;
@@ -31,9 +36,10 @@ export function req(pathname: string, opts: ReqOptions = {}): Request {
 	return new Request(`${ORIGIN}${pathname}`, { method, headers, body });
 }
 
-/** Invoke a route handler the way Next does: cookies become ambient via `next/headers`. */
+/** Invoke a route handler the way Next does: cookies and headers become ambient via `next/headers`. */
 export async function call(handler: (request: Request) => Promise<Response>, request: Request): Promise<Response> {
 	cookieState.clear();
+	headerState.current = request.headers;
 	for (const part of (request.headers.get("cookie") ?? "").split(";")) {
 		const eq = part.indexOf("=");
 		if (eq > 0) cookieState.set(part.slice(0, eq).trim(), part.slice(eq + 1).trim());

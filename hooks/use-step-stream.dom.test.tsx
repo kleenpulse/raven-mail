@@ -4,6 +4,10 @@ import type { StepEvent } from "@/lib/integrations/types";
 
 const { act, renderHook } = await import("@testing-library/react");
 const { useStepStream } = await import("./use-step-stream");
+const React = await import("react");
+const { AccountProvider } = await import("@/components/providers/account-provider");
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const wrapper = ({ children }: { children: React.ReactNode }) => <AccountProvider account={account}>{children}</AccountProvider>;
 
 type Result = { summary: string };
 
@@ -32,7 +36,7 @@ const PLAN: StepEvent<Result> = {
 };
 
 async function runHook(body: unknown = { id: "c1" }) {
-	const hook = renderHook(() => useStepStream<Result>("/api/integrations/test"));
+	const hook = renderHook(() => useStepStream<Result>("/api/integrations/test"), { wrapper });
 	let returned: Awaited<ReturnType<typeof hook.result.current.run>> | undefined;
 	await act(async () => {
 		returned = await hook.result.current.run(body);
@@ -42,7 +46,7 @@ async function runHook(body: unknown = { id: "c1" }) {
 
 describe("useStepStream", () => {
 	test("starts idle", () => {
-		const { result } = renderHook(() => useStepStream<Result>("/x"));
+		const { result } = renderHook(() => useStepStream<Result>("/x"), { wrapper });
 		expect(result.current.status).toBe("idle");
 		expect(result.current.steps).toEqual([]);
 	});
@@ -56,6 +60,7 @@ describe("useStepStream", () => {
 		expect(init?.method).toBe("POST");
 		expect(init?.body).toBe(JSON.stringify({ id: "c1" }));
 		expect((init?.headers as Record<string, string>).accept).toBe("application/x-ndjson");
+		expect((init?.headers as Record<string, string>)["x-raven-account"]).toBe("k");
 		expect(init?.signal).toBeInstanceOf(AbortSignal);
 	});
 
@@ -104,7 +109,7 @@ describe("useStepStream", () => {
 					}),
 				),
 		);
-		const { result } = renderHook(() => useStepStream<Result>("/x"));
+		const { result } = renderHook(() => useStepStream<Result>("/x"), { wrapper });
 		let pending!: Promise<unknown>;
 		act(() => {
 			pending = result.current.run({});

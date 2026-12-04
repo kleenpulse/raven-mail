@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ActivityList } from "@/components/integrations/activity-list";
 import { useFolders } from "@/hooks/use-mail";
+import { useAccount } from "@/components/providers/account-provider";
 import { formatBytes, formatEta, percent } from "@/lib/integrations/export/progress";
 import type { ExportRange } from "@/lib/integrations/types";
 import { canStreamToDisk, exportRun, useExportRun } from "@/lib/store/export-run";
@@ -113,6 +114,7 @@ function RunView() {
 
 function StartForm() {
 	const folders = useFolders();
+	const { key: account } = useAccount();
 	const [folder, setFolder] = React.useState("INBOX");
 	const [range, setRange] = React.useState<ExportRange>("all");
 	const toDisk = React.useSyncExternalStore(subscribeNoop, canStreamToDisk, () => true);
@@ -168,7 +170,7 @@ function StartForm() {
 				{selected && range === "all" && ` ${selected.total.toLocaleString("en-US")} messages in ${selected.name}.`}
 			</p>
 
-			<Button size="pill" onClick={() => void exportRun.start(folder, range)} disabled={!folders.data}>
+			<Button size="pill" onClick={() => void exportRun.start(account, folder, range)} disabled={!folders.data}>
 				<HardDriveDownload />
 				Export .mbox
 			</Button>

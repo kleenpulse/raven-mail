@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { saveDraftAction } from "@/lib/actions/mail";
 import { useComposeStore } from "@/lib/store/compose";
 import { useFolders, useInvalidateMail } from "@/hooks/use-mail";
+import { useAccount } from "@/components/providers/account-provider";
 import { plainSizeError, toOutgoing } from "@/hooks/use-undo-send";
 import { sendProblem } from "@/lib/mail/inline-images";
 import { resolveSpecialFolder } from "@/lib/mail/folders";
@@ -13,6 +14,7 @@ import { resolveSpecialFolder } from "@/lib/mail/folders";
 export function useSaveDraft() {
 	const { data: folders } = useFolders();
 	const { invalidateMessages, invalidateFolders } = useInvalidateMail();
+	const { key: account } = useAccount();
 	const draftsFolder = resolveSpecialFolder(folders ?? [], "\\Drafts");
 
 	return React.useCallback(async (): Promise<boolean> => {
@@ -22,7 +24,7 @@ export function useSaveDraft() {
 			const outgoing = toOutgoing({ draft, draftUid, attachments });
 			const problem = sendProblem(outgoing.draft);
 			if (problem) throw new Error(problem);
-			const res = await saveDraftAction(outgoing).catch((err: unknown) => {
+			const res = await saveDraftAction(account, outgoing).catch((err: unknown) => {
 				throw plainSizeError(err);
 			});
 			if (!res.ok) throw new Error(res.error);
@@ -41,5 +43,5 @@ export function useSaveDraft() {
 			toast.error(err instanceof Error ? err.message : "Could not save draft");
 			return false;
 		}
-	}, [draftsFolder, invalidateMessages, invalidateFolders]);
+	}, [draftsFolder, invalidateMessages, invalidateFolders, account]);
 }

@@ -42,6 +42,7 @@ import { paneOf } from "@/lib/query-pane";
 import { useTheme } from "next-themes";
 import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
 import { useMessage, useFolders, useSetFlags } from "@/hooks/use-mail";
+import { useAccount } from "@/components/providers/account-provider";
 import type { DeferredKind } from "@/lib/mail/deferred-actions";
 import { messageKeyAction, type MessageKeyAction } from "@/lib/keyboard";
 import { registerMessageCommands } from "@/components/shell/palette-store";
@@ -86,6 +87,7 @@ function AttachmentPill({
 	uid: string;
 	onPreview: (source: PreviewSource, trigger: HTMLElement) => void;
 }) {
+	const { key: account } = useAccount();
 	const body = (
 		<>
 			<span
@@ -110,7 +112,7 @@ function AttachmentPill({
 		);
 	}
 	if (canPreview(file, { remote: true })) {
-		const source = { ...file, folder, uid, part: file.part };
+		const source = { ...file, account, folder, uid, part: file.part };
 		return (
 			<Tip
 				label={`Preview ${file.filename}`}
@@ -134,7 +136,7 @@ function AttachmentPill({
 			label={`Download ${file.filename}`}
 			render={
 				<a
-					href={attachmentHref(folder, uid, file.part)}
+					href={attachmentHref(account, folder, uid, file.part)}
 					download={file.filename}
 					className={cn(pill, "group pr-3.5 transition-colors hover:bg-foreground/5")}
 				/>
@@ -288,6 +290,7 @@ function MailReaderInner({
 	const thread = useConversation(folder, uid);
 	const summary = useThreadSummary(folder, uid);
 	const preview = useAttachmentPreview();
+	const { key: account } = useAccount();
 	const [showDetails, setShowDetails] = React.useState(false);
 	const [loadRemote, setLoadRemote] = React.useState(false);
 	const remotePref = useRemoteImagesPref();
@@ -433,7 +436,7 @@ function MailReaderInner({
 	const attachmentCount = message.attachments.length;
 	// Every chip that opens a preview, so the media viewer can step between them.
 	const previewSources: PreviewSource[] = message.attachments.flatMap((a) =>
-		a.part && canPreview(a, { remote: true }) ? [{ ...a, folder: message.folder, uid: message.uid, part: a.part }] : [],
+		a.part && canPreview(a, { remote: true }) ? [{ ...a, account, folder: message.folder, uid: message.uid, part: a.part }] : [],
 	);
 	const openPreview = (source: PreviewSource, trigger: HTMLElement) =>
 		preview.open(source, trigger, {

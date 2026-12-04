@@ -4,6 +4,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { qk } from "@/lib/query-keys";
 import type { TriageResult } from "@/lib/mail/types";
 import { engineName } from "@/lib/jev/engines";
@@ -32,7 +33,7 @@ export function useDeepTriageMap(): Map<string, TriageResult> {
 
 /** Results live only in the query cache: paid once per session, reused by Brief + Mail badges. */
 export function useDeepTriage() {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const client = useQueryClient();
 	const key = keyFor(email);
 	const byRef = useDeepTriageMap();
@@ -42,7 +43,7 @@ export function useDeepTriage() {
 		mutationFn: async () => {
 			const res = await fetch("/api/jev/triage", {
 				method: "POST",
-				headers: { "content-type": "application/json" },
+				headers: withAccount(account, { "content-type": "application/json" }),
 				body: "{}",
 			});
 			const body = (await res.json().catch(() => null)) as { ok: boolean; data?: DeepTriage; error?: string } | null;

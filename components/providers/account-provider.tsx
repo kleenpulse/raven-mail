@@ -4,6 +4,7 @@ import * as React from "react";
 import type { JevStatus } from "@/lib/jev/client";
 
 export type Account = {
+	key: string;
 	email: string;
 	displayName: string;
 	provider: string;

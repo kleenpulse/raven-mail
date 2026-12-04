@@ -8,7 +8,7 @@ let saveResult: { ok: true; data: { uid?: string } } | { ok: false; error: strin
 const realActions = { ...(await import("@/lib/actions/mail")) };
 mock.module("@/lib/actions/mail", () => ({
 	...realActions,
-	saveDraftAction: async (input: { draft: { subject: string }; draftUid?: string }) => {
+	saveDraftAction: async (_account: string, input: { draft: { subject: string }; draftUid?: string }) => {
 		saves.push({ subject: input.draft.subject, draftUid: input.draftUid });
 		return saveResult;
 	},
@@ -25,7 +25,7 @@ const { AccountProvider } = await import("@/components/providers/account-provide
 const { useComposeStore } = await import("@/lib/store/compose");
 const { ReplaceComposeDialog } = await import("./replace-compose-dialog");
 
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
 const compose = () => useComposeStore.getState();
 

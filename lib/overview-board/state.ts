@@ -3,6 +3,7 @@
 import * as React from "react";
 import { create } from "zustand";
 import { toast } from "sonner";
+import { withAccount } from "@/lib/account-request";
 import { resolveBoard, type Board, type BoardItem } from "./layout";
 import {
 	afterSave,
@@ -198,7 +199,7 @@ async function push(): Promise<void> {
 	try {
 		res = await fetch(ENDPOINT, {
 			method: "PUT",
-			headers: { "content-type": "application/json" },
+			headers: withAccount(owner, { "content-type": "application/json" }),
 			body: JSON.stringify(sent),
 			// Outlives the page: an edit made just before the tab closes still lands.
 			keepalive: true,
@@ -260,7 +261,7 @@ export async function syncBoard(): Promise<void> {
 	const at = epoch;
 	let remote: BoardResponse;
 	try {
-		const res = await fetch(ENDPOINT, { cache: "no-store" });
+		const res = await fetch(ENDPOINT, { cache: "no-store", headers: withAccount(owner) });
 		if (!res.ok) throw new Error(`board ${String(res.status)}`);
 		remote = (await res.json()) as BoardResponse;
 	} catch {

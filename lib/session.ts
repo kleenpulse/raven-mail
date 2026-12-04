@@ -2,8 +2,13 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import type { ProviderId, ServerEndpoint } from "@/lib/providers";
+import { sessionKey } from "@/lib/server/session-key";
 
 export const SESSION_COOKIE = "em_session";
+export const ACCOUNT_COOKIE_PREFIX = "em_acct_";
+export const ACTIVE_COOKIE = "em_active";
+
+const ACCOUNT_KEY = /^[A-Za-z0-9_-]{22}$/;
 
 export type MailSession = {
   email: string;
@@ -62,25 +67,69 @@ export function decryptSession(token: string): MailSession | null {
   }
 }
 
-export async function getSession(): Promise<MailSession | null> {
-  const store = await cookies();
+export function isAccountKey(value: unknown): value is string {
+  return typeof value === "string" && ACCOUNT_KEY.test(value);
+}
+
+const accountCookie = (key: string) => `${ACCOUNT_COOKIE_PREFIX}${key}`;
+
+type CookieStore = Awaited<ReturnType<typeof cookies>>;
+
+function legacySession(store: CookieStore): MailSession | null {
   const token = store.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  return decryptSession(token);
+  return token ? decryptSession(token) : null;
+}
+
+function readJar(store: CookieStore): Map<string, MailSession> {
+  const found: [string, MailSession][] = [];
+  for (const { name, value } of store.getAll()) {
+    if (!name.startsWith(ACCOUNT_COOKIE_PREFIX)) continue;
+    const session = decryptSession(value);
+    if (session && accountCookie(sessionKey(session)) === name) found.push([sessionKey(session), session]);
+  }
+  const legacy = legacySession(store);
+  if (legacy && !found.some(([key]) => key === sessionKey(legacy))) found.push([sessionKey(legacy), legacy]);
+  found.sort(([aKey, a], [bKey, b]) => a.createdAt - b.createdAt || aKey.localeCompare(bKey));
+  return new Map(found);
+}
+
+export async function listSessions(): Promise<MailSession[]> {
+  return [...readJar(await cookies()).values()];
+}
+
+export async function getSession(account?: string): Promise<MailSession | null> {
+  const store = await cookies();
+  const jar = readJar(store);
+  if (account !== undefined) return jar.get(account) ?? null;
+  const active = store.get(ACTIVE_COOKIE)?.value;
+  return (active ? jar.get(active) : undefined) ?? jar.values().next().value ?? null;
 }
 
 export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 14;
 export const RENEW_AFTER_MS = 1000 * 60 * 60 * 24;
 
-export async function setSession(session: MailSession): Promise<void> {
-  const store = await cookies();
-  store.set(SESSION_COOKIE, encryptSession({ ...session, issuedAt: Date.now() }), {
+const cookieOptions = () =>
+  ({
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: SESSION_MAX_AGE_S,
-  });
+  }) as const;
+
+export async function setSession(session: MailSession): Promise<void> {
+  const store = await cookies();
+  const key = sessionKey(session);
+  const legacy = legacySession(store);
+  store.set(accountCookie(key), encryptSession({ ...session, issuedAt: Date.now() }), cookieOptions());
+  if (store.has(SESSION_COOKIE) && (!legacy || sessionKey(legacy) === key)) store.delete(SESSION_COOKIE);
+  const active = store.get(ACTIVE_COOKIE)?.value;
+  if (!active || active === key || !readJar(store).has(active)) store.set(ACTIVE_COOKIE, key, cookieOptions());
+}
+
+export async function activateSession(session: MailSession): Promise<void> {
+  const store = await cookies();
+  store.set(ACTIVE_COOKIE, sessionKey(session), cookieOptions());
 }
 
 export function needsRenewal(session: MailSession, now = Date.now()): boolean {
@@ -88,10 +137,14 @@ export function needsRenewal(session: MailSession, now = Date.now()): boolean {
 }
 
 export async function renewSession(session: MailSession): Promise<void> {
-  if (needsRenewal(session)) await setSession(session);
+  if (needsRenewal(session) || !(await cookies()).has(accountCookie(sessionKey(session)))) await setSession(session);
 }
 
 export async function clearSession(): Promise<void> {
   const store = await cookies();
+  for (const { name } of store.getAll()) {
+    if (name.startsWith(ACCOUNT_COOKIE_PREFIX)) store.delete(name);
+  }
   store.delete(SESSION_COOKIE);
+  store.delete(ACTIVE_COOKIE);
 }

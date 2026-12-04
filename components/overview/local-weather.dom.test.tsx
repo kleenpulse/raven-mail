@@ -30,7 +30,7 @@ afterEach(() => {
 	reply = { located: true, place: "Lagos", weather: { code: 61, temperatureC: 24, isDay: true } };
 });
 
-const account = { email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
+const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 
 function wrap() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

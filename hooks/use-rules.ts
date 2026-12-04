@@ -17,10 +17,10 @@ const noRetryOnFixable = (count: number, err: unknown) => count < 2 && !(err ins
 
 /** The mailbox's rules in run order, and the engine that judges them. Errors (no database) never retry. */
 export function useRules({ enabled = true }: { enabled?: boolean } = {}) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	return useQuery({
 		queryKey: qk.rules(email),
-		queryFn: ({ signal }) => getJson<RulesData>("/api/rules", signal),
+		queryFn: ({ signal }) => getJson<RulesData>(account, "/api/rules", signal),
 		enabled,
 		staleTime: 5 * 60_000,
 		retry: noRetryOnFixable,
@@ -29,10 +29,10 @@ export function useRules({ enabled = true }: { enabled?: boolean } = {}) {
 
 /** Recent activity: the newest 50 judgments. */
 export function useRuleEvents({ enabled = true }: { enabled?: boolean } = {}) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	return useQuery({
 		queryKey: qk.ruleEvents(email),
-		queryFn: ({ signal }) => getJson<RuleEventDTO[]>("/api/rules/events", signal),
+		queryFn: ({ signal }) => getJson<RuleEventDTO[]>(account, "/api/rules/events", signal),
 		enabled,
 		staleTime: 30_000,
 		retry: noRetryOnFixable,
@@ -53,7 +53,7 @@ export function runMessage(s: RunSummary): string {
 
 export function useRuleActions() {
 	const queryClient = useQueryClient();
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const invalidate = useInvalidateMail();
 
 	const setRules = React.useCallback(
@@ -81,7 +81,7 @@ export function useRuleActions() {
 	const create = React.useCallback(
 		async (input: RuleInput): Promise<RuleDTO | null> => {
 			try {
-				const saved = await sendJson<RuleDTO>("POST", "/api/rules", input);
+				const saved = await sendJson<RuleDTO>(account, "POST", "/api/rules", input);
 				refresh();
 				toast.success("Rule saved", { description: "It runs on new mail while Raven is open." });
 				return saved;
@@ -90,7 +90,7 @@ export function useRuleActions() {
 				return null;
 			}
 		},
-		[refresh],
+		[refresh, account],
 	);
 
 	const update = React.useCallback(
@@ -98,7 +98,7 @@ export function useRuleActions() {
 			const next = { ...rule, ...patch };
 			const undo = await setRules((rules) => rules.map((r) => (r.id === rule.id ? next : r)));
 			try {
-				await sendJson("PATCH", "/api/rules", {
+				await sendJson(account, "PATCH", "/api/rules", {
 					id: rule.id,
 					criteria: next.criteria,
 					action: next.action,
@@ -112,7 +112,7 @@ export function useRuleActions() {
 				return false;
 			}
 		},
-		[setRules],
+		[setRules, account],
 	);
 
 	const move = React.useCallback(
@@ -126,20 +126,20 @@ export function useRuleActions() {
 				return next;
 			});
 			try {
-				await sendJson("PATCH", "/api/rules", { id: rule.id, move: direction });
+				await sendJson(account, "PATCH", "/api/rules", { id: rule.id, move: direction });
 			} catch (err) {
 				undo();
 				report(err);
 			}
 		},
-		[setRules],
+		[setRules, account],
 	);
 
 	const remove = React.useCallback(
 		async (rule: RuleDTO) => {
 			const undo = await setRules((rules) => rules.filter((r) => r.id !== rule.id));
 			try {
-				await sendJson("DELETE", `/api/rules?${new URLSearchParams({ id: rule.id })}`);
+				await sendJson(account, "DELETE", `/api/rules?${new URLSearchParams({ id: rule.id })}`);
 				void queryClient.invalidateQueries({ queryKey: qk.ruleEvents(email) });
 			} catch (err) {
 				if (toApiError(err).code === "not_found") return;
@@ -147,22 +147,22 @@ export function useRuleActions() {
 				report(err);
 			}
 		},
-		[setRules, queryClient, email],
+		[setRules, queryClient, email, account],
 	);
 
 	const preview = React.useCallback(async (input: RuleInput): Promise<PreviewItem[] | null> => {
 		try {
-			return await sendJson<PreviewItem[]>("POST", "/api/rules/preview", input);
+			return await sendJson<PreviewItem[]>(account, "POST", "/api/rules/preview", input);
 		} catch (err) {
 			report(err);
 			return null;
 		}
-	}, []);
+	}, [account]);
 
 	/** "Run rules now": the newest 50 Inbox messages. */
 	const runNow = React.useCallback(async (): Promise<RunSummary | null> => {
 		try {
-			const summary = await sendJson<RunSummary>("POST", "/api/rules/run", {});
+			const summary = await sendJson<RunSummary>(account, "POST", "/api/rules/run", {});
 			afterRun(summary);
 			toast.success(runMessage(summary));
 			return summary;
@@ -170,12 +170,12 @@ export function useRuleActions() {
 			report(err);
 			return null;
 		}
-	}, [afterRun]);
+	}, [afterRun, account]);
 
 	const undo = React.useCallback(
 		async (event: RuleEventDTO): Promise<boolean> => {
 			try {
-				await sendJson("POST", "/api/rules/events", { id: event.id });
+				await sendJson(account, "POST", "/api/rules/events", { id: event.id });
 				void queryClient.invalidateQueries({ queryKey: qk.ruleEvents(email) });
 				void invalidate.invalidateMessages();
 				void invalidate.invalidateFolders();
@@ -186,7 +186,7 @@ export function useRuleActions() {
 				return false;
 			}
 		},
-		[queryClient, email, invalidate],
+		[queryClient, email, invalidate, account],
 	);
 
 	return { create, update, move, remove, preview, runNow, undo, afterRun };
@@ -200,14 +200,15 @@ export function useRuleActions() {
 export function useRulesOnArrival(): (uids: string[]) => void {
 	const { data } = useRules();
 	const { afterRun } = useRuleActions();
+	const { key: account } = useAccount();
 	const ready = Boolean(data?.engine && data.rules.some((r) => r.enabled));
 	return React.useCallback(
 		(uids: string[]) => {
 			if (!ready || uids.length === 0) return;
-			sendJson<RunSummary>("POST", "/api/rules/run", { uids: uids.slice(0, RUN_UID_LIMIT) })
+			sendJson<RunSummary>(account, "POST", "/api/rules/run", { uids: uids.slice(0, RUN_UID_LIMIT) })
 				.then(afterRun)
 				.catch((err) => console.warn("[rules] new-mail run failed", err));
 		},
-		[ready, afterRun],
+		[ready, afterRun, account],
 	);
 }

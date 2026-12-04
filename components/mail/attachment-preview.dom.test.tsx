@@ -107,7 +107,7 @@ describe("attachment preview", () => {
 	test("a server file takes its type from the metadata, not the response", async () => {
 		globalThis.fetch = (async () =>
 			new Response("<a/>", { headers: { "Content-Type": "application/octet-stream" } })) as unknown as typeof fetch;
-		const remote: PreviewSource = { filename: "x.xml", contentType: "text/xml", size: 4, folder: "INBOX", uid: "1", part: "2" };
+		const remote: PreviewSource = { filename: "x.xml", contentType: "text/xml", size: 4, account: "k", folder: "INBOX", uid: "1", part: "2" };
 		render(<Harness files={[remote]} />);
 		await openFile("x.xml");
 		await waitFor(() => expect(document.querySelector("pre")?.textContent).toBe("<a/>"));
@@ -164,6 +164,7 @@ const remote = (filename: string, part: string, contentType = "image/png"): Prev
 	filename,
 	contentType,
 	size: 10,
+	account: "k",
 	folder: "INBOX",
 	uid: "7",
 	part,

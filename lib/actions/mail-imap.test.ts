@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import path from "node:path";
-import { encryptSession, SESSION_COOKIE } from "@/lib/session";
+import { sessionKey } from "@/lib/server/session-key";
 import type { ComposeDraft } from "@/lib/mail/types";
-import { makeSession } from "@/test/helpers/session";
-import { cookieState } from "@/test/state";
+import { makeSession, signIn } from "@/test/helpers/session";
 
 // The real-server path of saveDraftAction / sendMessageAction, with the IMAP layer recorded.
 
@@ -54,6 +53,7 @@ mock.module(smtp, () => ({
 const { moveMessagesAction, saveDraftAction, sendMessageAction } = await import("@/lib/actions/mail");
 
 const draft: ComposeDraft = { to: "a@x.com", bcc: "secret@x.com", subject: "Plan", text: "hello" };
+let account = "";
 
 beforeEach(() => {
 	calls.length = 0;
@@ -61,39 +61,39 @@ beforeEach(() => {
 	searchUid = null;
 	appendFails = false;
 	rawSaved = "";
-	cookieState.set(SESSION_COOKIE, encryptSession(makeSession({ dev: false })));
+	account = sessionKey(signIn(makeSession({ dev: false })));
 });
 
 describe("saveDraftAction over IMAP", () => {
 	test("appends first, then deletes the copy it replaces, in Drafts, for good", async () => {
 		appendUid = "42";
-		const res = await saveDraftAction({ draft, draftUid: "41" });
+		const res = await saveDraftAction(account, { draft, draftUid: "41" });
 		expect(res).toEqual({ ok: true, data: { uid: "42" } });
 		expect(calls).toEqual(["append Drafts", "delete Drafts 41 trash=null"]);
 	});
 
 	test("keeps Bcc in the saved copy, so a reopened draft still has it", async () => {
 		appendUid = "42";
-		await saveDraftAction({ draft });
+		await saveDraftAction(account, { draft });
 		expect(rawSaved).toMatch(/^Bcc: secret@x\.com/m);
 	});
 
 	test("without UIDPLUS, finds the new copy by its Message-ID", async () => {
 		searchUid = "77";
-		const res = await saveDraftAction({ draft, draftUid: "41" });
+		const res = await saveDraftAction(account, { draft, draftUid: "41" });
 		expect(res).toEqual({ ok: true, data: { uid: "77" } });
 		expect(calls).toEqual(["append Drafts", "search Drafts <mid>", "delete Drafts 41 trash=null"]);
 	});
 
 	test("if the new copy can't be found, the old one still goes and no uid comes back", async () => {
-		const res = await saveDraftAction({ draft, draftUid: "41" });
+		const res = await saveDraftAction(account, { draft, draftUid: "41" });
 		expect(res).toEqual({ ok: true, data: { uid: undefined } });
 		expect(calls.at(-1)).toBe("delete Drafts 41 trash=null");
 	});
 
 	test("a failed append never deletes the old copy", async () => {
 		appendFails = true;
-		const res = await saveDraftAction({ draft, draftUid: "41" });
+		const res = await saveDraftAction(account, { draft, draftUid: "41" });
 		expect(res.ok).toBe(false);
 		expect(calls).toEqual(["append Drafts"]);
 	});
@@ -107,7 +107,7 @@ describe("sendMessageAction over IMAP", () => {
 	});
 
 	test("removes the draft copy only after the message is sent", async () => {
-		const res = await sendMessageAction({ draft, draftUid: "41" });
+		const res = await sendMessageAction(account, { draft, draftUid: "41" });
 		expect(res.ok).toBe(true);
 		expect(calls).toEqual(["smtp send", "delete Drafts 41 trash=null"]);
 	});
@@ -115,31 +115,31 @@ describe("sendMessageAction over IMAP", () => {
 
 describe("sendMessageAction over IMAP: \\Answered", () => {
 	test("with a source, flags it directly", async () => {
-		await sendMessageAction({ draft: { ...draft, source: { folder: "Work", uid: "9" } } });
+		await sendMessageAction(account, { draft: { ...draft, source: { folder: "Work", uid: "9" } } });
 		expect(calls).toContain("flag Work 9 \\Answered");
 	});
 
 	test("without one, finds the original in INBOX by In-Reply-To", async () => {
 		searchUid = "55";
-		await sendMessageAction({ draft: { ...draft, inReplyTo: "<orig@x>" } });
+		await sendMessageAction(account, { draft: { ...draft, inReplyTo: "<orig@x>" } });
 		expect(calls).toEqual(["smtp send", "search INBOX <mid>", "flag INBOX 55 \\Answered"]);
 	});
 
 	test("nothing found, nothing flagged", async () => {
-		await sendMessageAction({ draft: { ...draft, inReplyTo: "<orig@x>" } });
+		await sendMessageAction(account, { draft: { ...draft, inReplyTo: "<orig@x>" } });
 		expect(calls.some((c) => c.startsWith("flag"))).toBe(false);
 	});
 });
 
 describe("moveMessagesAction over IMAP: not spam", () => {
 	test("Junk to Inbox tells the server it isn't spam", async () => {
-		await moveMessagesAction({ folder: "Junk", uids: ["3"], destination: "INBOX" });
+		await moveMessagesAction(account, { folder: "Junk", uids: ["3"], destination: "INBOX" });
 		expect(calls).toEqual(["move Junk 3 -> INBOX notJunk"]);
 	});
 
 	test("other moves out of Junk, and into the Inbox from elsewhere, stay plain", async () => {
-		await moveMessagesAction({ folder: "Junk", uids: ["3"], destination: "Archive" });
-		await moveMessagesAction({ folder: "Trash", uids: ["4"], destination: "INBOX" });
+		await moveMessagesAction(account, { folder: "Junk", uids: ["3"], destination: "Archive" });
+		await moveMessagesAction(account, { folder: "Trash", uids: ["4"], destination: "INBOX" });
 		expect(calls).toEqual(["move Junk 3 -> Archive", "move Trash 4 -> INBOX"]);
 	});
 });

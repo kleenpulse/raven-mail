@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAccount } from "@/components/providers/account-provider";
 import { getJson } from "@/hooks/use-mail";
+import { withAccount } from "@/lib/account-request";
 import {
 	disconnectIntegrationAction,
 	renameIntegrationAction,
@@ -27,14 +28,14 @@ import type {
 import { qk } from "@/lib/query-keys";
 import { stale } from "@/lib/prefs/query";
 
-const fetchOverview = (signal?: AbortSignal) => getJson<IntegrationsOverview>("/api/integrations", signal);
+const fetchOverview = (account: string, signal?: AbortSignal) => getJson<IntegrationsOverview>(account, "/api/integrations", signal);
 
 /** `enabled: false` until needed (e.g. a Share menu opening) keeps Mail off the DB. */
 export function useIntegrations({ enabled = true }: { enabled?: boolean } = {}) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	return useQuery({
 		queryKey: qk.integrations(email),
-		queryFn: ({ signal }) => fetchOverview(signal),
+		queryFn: ({ signal }) => fetchOverview(account, signal),
 		staleTime: stale(60_000),
 		enabled,
 	});
@@ -42,8 +43,8 @@ export function useIntegrations({ enabled = true }: { enabled?: boolean } = {}) 
 
 /** Cache only — rail badges must not wake the database on every page. */
 export function useCachedIntegrations(): IntegrationsOverview | undefined {
-	const { email } = useAccount();
-	return useQuery({ queryKey: qk.integrations(email), queryFn: ({ signal }) => fetchOverview(signal), enabled: false }).data;
+	const { email, key: account } = useAccount();
+	return useQuery({ queryKey: qk.integrations(email), queryFn: ({ signal }) => fetchOverview(account, signal), enabled: false }).data;
 }
 
 /** Connections worth a look: flagged, or last delivery failed after the last success. */
@@ -52,7 +53,7 @@ export function needsAttention(c: ConnectionDTO): boolean {
 }
 
 export function useIntegrationEvents(filter: { integrationId?: string; target?: EventTarget } = {}, enabled = true) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	return useInfiniteQuery({
 		queryKey: qk.integrationEvents(email, filter),
 		queryFn: ({ pageParam, signal }) => {
@@ -60,7 +61,7 @@ export function useIntegrationEvents(filter: { integrationId?: string; target?: 
 			if (filter.integrationId) params.set("integrationId", filter.integrationId);
 			if (filter.target) params.set("target", filter.target);
 			if (pageParam) params.set("cursor", String(pageParam));
-			return getJson<EventsPage>(`/api/integrations/events?${params}`, signal);
+			return getJson<EventsPage>(account, `/api/integrations/events?${params}`, signal);
 		},
 		initialPageParam: null as number | null,
 		getNextPageParam: (last) => last.nextCursor,
@@ -76,10 +77,10 @@ export function useRefreshIntegrations() {
 	return React.useCallback(() => queryClient.invalidateQueries({ queryKey: qk.integrations(email) }), [queryClient, email]);
 }
 
-export async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export async function postJson<T>(account: string, url: string, body: unknown, signal?: AbortSignal): Promise<T> {
 	const res = await fetch(url, {
 		method: "POST",
-		headers: { "content-type": "application/json", accept: "application/json" },
+		headers: withAccount(account, { "content-type": "application/json", accept: "application/json" }),
 		body: JSON.stringify(body),
 		signal,
 	});
@@ -105,13 +106,14 @@ function waitHint(err: ApiError): string | undefined {
 export function useDeliver() {
 	const router = useRouter();
 	const refresh = useRefreshIntegrations();
+	const { key: account } = useAccount();
 
 	const deliver = React.useCallback(
 		async function run(conn: ConnectionDTO, url: string, body: unknown, verb: { doing: string; done: string }): Promise<boolean> {
 			const id = `deliver:${conn.id}:${url}`;
 			toast.loading(`${verb.doing} ${conn.label}…`, { id, description: undefined, action: undefined });
 			try {
-				const report = await postJson<DeliveryReport>(url, body);
+				const report = await postJson<DeliveryReport>(account, url, body);
 				toast.success(`${verb.done} ${conn.label}`, {
 					id,
 					description: `Delivered in ${report.latencyMs} ms${report.attempts > 1 ? ` after ${report.attempts} tries` : ""}.`,
@@ -135,7 +137,7 @@ export function useDeliver() {
 				return false;
 			}
 		},
-		[router, refresh],
+		[router, refresh, account],
 	);
 
 	return React.useMemo(
@@ -152,6 +154,7 @@ export function useDeliver() {
 /** Rename / pause / disconnect / rotate: server actions, toasts on failure, fresh data after. */
 export function useConnectionActions() {
 	const refresh = useRefreshIntegrations();
+	const { key: account } = useAccount();
 
 	return React.useMemo(() => {
 		async function settle<T>(promise: Promise<IntegrationActionResult<T>>, success?: string): Promise<T | null> {
@@ -175,10 +178,10 @@ export function useConnectionActions() {
 			}
 		}
 		return {
-			rename: (id: string, label: string) => settle(renameIntegrationAction({ id, label })),
-			setPaused: (id: string, paused: boolean) => settle(setIntegrationPausedAction({ id, paused }), paused ? "Paused" : "Resumed"),
-			disconnect: (id: string, label: string) => settle(disconnectIntegrationAction(id), `Disconnected ${label}`),
-			rotate: (id: string) => settle(rotateSigningSecretAction(id)),
+			rename: (id: string, label: string) => settle(renameIntegrationAction(account, { id, label })),
+			setPaused: (id: string, paused: boolean) => settle(setIntegrationPausedAction(account, { id, paused }), paused ? "Paused" : "Resumed"),
+			disconnect: (id: string, label: string) => settle(disconnectIntegrationAction(account, id), `Disconnected ${label}`),
+			rotate: (id: string) => settle(rotateSigningSecretAction(account, id)),
 		};
-	}, [refresh]);
+	}, [refresh, account]);
 }

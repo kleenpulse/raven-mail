@@ -15,6 +15,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { postJson } from "@/hooks/use-integrations";
+import { useAccount } from "@/components/providers/account-provider";
 import { useComposeStore } from "@/lib/store/compose";
 import { parseMailto, unsubscribeOptions, type UnsubscribeOptions } from "@/lib/mail/headers";
 import type { MailMessage } from "@/lib/mail/types";
@@ -42,6 +43,7 @@ export function UnsubscribeButton({ message }: { message: MailMessage }) {
 	const options = React.useMemo(() => unsubscribeOptions(message.headers), [message.headers]);
 	const openCompose = useComposeStore((s) => s.openCompose);
 	const [state, setState] = React.useState<"idle" | "busy" | "done">("idle");
+	const { key: account } = useAccount();
 	if (!options) return null;
 
 	const method = methodOf(options);
@@ -62,7 +64,7 @@ export function UnsubscribeButton({ message }: { message: MailMessage }) {
 		if (method === "email") return writeEmail();
 		setState("busy");
 		try {
-			await postJson("/api/mail/unsubscribe", { folder: message.folder, uid: message.uid });
+			await postJson(account, "/api/mail/unsubscribe", { folder: message.folder, uid: message.uid });
 			setState("done");
 			toast.success(`Unsubscribed from ${sender}`, { description: "Their emails can take a few days to stop." });
 		} catch (err) {

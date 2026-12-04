@@ -13,7 +13,7 @@ import type { WeatherPlace } from "@/lib/weather/places";
 
 /** "Choose your city": a typed search for where local weather comes from. */
 export function WeatherCityPicker({ onPick, className }: { onPick: (place: WeatherPlace) => void; className?: string }) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const [open, setOpen] = React.useState(false);
 	const [text, setText] = React.useState("");
 	const query = useDebouncedValue(text.trim(), 300);
@@ -21,7 +21,7 @@ export function WeatherCityPicker({ onPick, className }: { onPick: (place: Weath
 
 	const search = useQuery({
 		queryKey: qk.weatherPlaces(email, query.toLowerCase()),
-		queryFn: ({ signal }) => getJson<{ places: WeatherPlace[] }>(`/api/weather/places?q=${encodeURIComponent(query)}`, signal),
+		queryFn: ({ signal }) => getJson<{ places: WeatherPlace[] }>(account, `/api/weather/places?q=${encodeURIComponent(query)}`, signal),
 		enabled: open && ready,
 		staleTime: 24 * 60 * 60_000,
 		retry: false,

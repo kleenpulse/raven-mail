@@ -24,7 +24,7 @@ const DESKTOP = Boolean(process.env.RAVEN_DESKTOP_BUILD);
  * return reports whatever landed meanwhile.
  */
 export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
-	const { email } = useAccount();
+	const { email, key: account } = useAccount();
 	const freshness = usePref("sync.freshness");
 	const invalidate = useInvalidateMail();
 	const watermark = React.useRef<number | null>(null);
@@ -35,7 +35,7 @@ export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 	const { data } = useQuery({
 		queryKey: qk.inboxWatch(email),
 		queryFn: ({ signal }) =>
-			getJson<MessagesPage>(`/api/mail/messages?folder=INBOX&limit=${WATCH_LIMIT}`, signal),
+			getJson<MessagesPage>(account, `/api/mail/messages?folder=INBOX&limit=${WATCH_LIMIT}`, signal),
 		refetchInterval: POLL_MS[freshness],
 		refetchIntervalInBackground: DESKTOP,
 		staleTime: 0,

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { useAccount } from "@/components/providers/account-provider";
+import { withAccount } from "@/lib/account-request";
 import { readApiError, toApiError } from "@/lib/api-error";
 import type { TestRunEvent } from "@/lib/dev/test-report";
 import { applyRunEvent, IDLE_RUN, RUNNING, type RunState } from "@/lib/dev/test-run-state";
@@ -12,6 +14,7 @@ export function useTestRun(url = "/api/dev/tests/run") {
 	const router = useRouter();
 	const [state, setState] = React.useState<RunState>(IDLE_RUN);
 	const controller = React.useRef<AbortController | null>(null);
+	const { key: account } = useAccount();
 
 	React.useEffect(() => () => controller.current?.abort(), []);
 
@@ -30,7 +33,7 @@ export function useTestRun(url = "/api/dev/tests/run") {
 			try {
 				const res = await fetch(url, {
 					method: "POST",
-					headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+					headers: withAccount(account, { "content-type": "application/json", accept: "application/x-ndjson" }),
 					// Coverage adds ~0.1s on this suite, so the page always collects it.
 					body: JSON.stringify({ coverage: true }),
 					signal: ctrl.signal,
@@ -52,7 +55,7 @@ export function useTestRun(url = "/api/dev/tests/run") {
 				if (controller.current === ctrl) controller.current = null;
 			}
 		},
-		[url, router],
+		[url, router, account],
 	);
 
 	return { state, run, running: state.status === "running" };

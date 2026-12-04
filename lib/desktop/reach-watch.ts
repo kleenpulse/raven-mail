@@ -1,3 +1,5 @@
+import { withAccount } from "@/lib/account-request";
+
 /*
  * The desktop app's offline state. Next's offline check asks the page's own
  * server, which on desktop runs on this computer and always answers, so
@@ -87,9 +89,9 @@ export function createReachWatch(probe: Probe, timers: Timers = realTimers): Rea
 }
 
 /** Asks the local server whether the mail server can be reached. */
-export async function probeMailServer(): Promise<boolean | null> {
+export async function probeMailServer(account: string): Promise<boolean | null> {
 	try {
-		const res = await fetch("/api/mail/reach", { cache: "no-store", headers: { accept: "application/json" } });
+		const res = await fetch("/api/mail/reach", { cache: "no-store", headers: withAccount(account, { accept: "application/json" }) });
 		if (!res.ok) return null;
 		const body = (await res.json()) as { ok?: boolean; data?: { reachable?: unknown } } | null;
 		return body?.ok && typeof body.data?.reachable === "boolean" ? body.data.reachable : null;
