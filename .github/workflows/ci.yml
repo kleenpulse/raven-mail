@@ -21,6 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         task: [lint, typecheck, test, build]
+        include:
+          - task: test
+            args: --parallel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +40,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: bun run ${{ matrix.task }}
         if: matrix.task != 'build'
-        run: bun run ${{ matrix.task }}
+        run: bun run ${{ matrix.task }} ${{ matrix.args }}
       - name: Build
         if: matrix.task == 'build'
         run: bun run build
