@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 	const full = signedIn >= MAX_MAILBOXES;
 
 	return (
-		<main className="relative flex min-h-(--app-h) shrink-0 flex-col lg:flex-row">
+		<main className="relative flex min-h-(--app-h) shrink-0 flex-col lg:h-(--app-h) lg:flex-row">
 			{!adding && <ForgetCachedMail />}
 			<section
 				aria-labelledby="login-headline"
@@ -100,28 +100,30 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 				aria-label="Sign in"
 				className="relative flex flex-1 flex-col items-center justify-center rounded-t-frame bg-sheet px-4 pt-6 pb-10 sm:px-8 lg:m-3 lg:ml-0 lg:rounded-frame lg:py-8 dark:border dark:border-glass-border"
 			>
-				<div className="bento w-full max-w-108 p-6 sm:px-8 sm:py-7">
-					{adding && (
-						<Link
-							href="/overview"
-							className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-foreground"
-						>
-							<ArrowLeft aria-hidden className="size-3.5" />
-							Back to your mail
-						</Link>
-					)}
-					<h2 className="font-display text-[26px] leading-tight tracking-[-0.02em]">
-						{adding ? "Add a mailbox" : "Connect a mailbox"}
-					</h2>
-					<p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-						{full
-							? `You have ${MAX_MAILBOXES} mailboxes signed in, which is the most Raven keeps at once. Sign out of one to add another.`
-							: adding
-								? "It joins the ones you are signed in to. Switch between them from the account menu."
-								: "IMAP to read, SMTP to send."}
-					</p>
-					{!full && <LoginForm />}
-					{!full && process.env.NODE_ENV !== "production" && <DevLoginButton />}
+				<div className="bento w-full max-w-108 lg:flex lg:min-h-0 lg:flex-col lg:py-2 lg:pr-1.5">
+					<div className="p-6 sm:px-8 sm:py-7 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:py-5 lg:pr-4 lg:[scrollbar-gutter:stable] auto-scroll">
+						{adding && (
+							<Link
+								href="/overview"
+								className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-foreground"
+							>
+								<ArrowLeft aria-hidden className="size-3.5" />
+								Back to your mail
+							</Link>
+						)}
+						<h2 className="font-display text-[26px] leading-tight tracking-[-0.02em]">
+							{adding ? "Add a mailbox" : "Connect a mailbox"}
+						</h2>
+						<p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+							{full
+								? `You have ${MAX_MAILBOXES} mailboxes signed in, which is the most Raven keeps at once. Sign out of one to add another.`
+								: adding
+									? "It joins the ones you are signed in to. Switch between them from the account menu."
+									: "IMAP to read, SMTP to send."}
+						</p>
+						{!full && <LoginForm />}
+						{!full && process.env.NODE_ENV !== "production" && <DevLoginButton />}
+					</div>
 				</div>
 			</section>
 		</main>
