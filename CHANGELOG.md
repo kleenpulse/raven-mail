@@ -17,6 +17,8 @@ as you work — it ships inside the app.
   after you add an address. You keep typing on the same line, next to
   the address, and the box only moves down when a long address needs
   the room.
+- On the sign-in page on a computer, a long form (like Custom IMAP /
+  SMTP) now scrolls inside its card. The rest of the page stays still.
 
 ## [0.21.0] - 2026-12-04
 
