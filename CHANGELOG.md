@@ -11,6 +11,11 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Changed
+
+- With Inbox tabs on, the Inbox now opens on All, so you see every
+  thread first. Important and the other tabs are one click away.
+
 ### Fixed
 
 - In compose, the To, Cc and Bcc boxes no longer jump to a second line
