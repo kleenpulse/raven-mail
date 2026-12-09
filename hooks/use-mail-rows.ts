@@ -10,7 +10,7 @@ import { groupThreads, singleRows, type ThreadRow } from "@/lib/mail/thread";
 import { SPLIT_TABS, categoryOf as categoryOfMessage, splitRows, tabOf, type SplitResult, type SplitTab } from "@/lib/mail/split-inbox";
 import type { MailSummary, TriageCategory } from "@/lib/mail/types";
 
-const tabParser = parseAsStringLiteral(SPLIT_TABS).withDefault("important").withOptions({ clearOnDefault: true });
+const tabParser = parseAsStringLiteral(SPLIT_TABS).withDefault("all").withOptions({ clearOnDefault: true });
 
 /**
  * The rows the list shows and j/k walks: conversations when threading is on,
@@ -29,9 +29,9 @@ export function useMailRows(
 	const shown = usePref("mail.splitTabs");
 	const deep = useDeepTriageMap();
 	const [rawTab, setTab] = useQueryState("tab", tabParser);
-	// A tab turned off in Settings while it was open falls back to Important.
+	// A tab turned off in Settings while it was open falls back to All.
 	const tab: SplitTab =
-		rawTab === "all" || rawTab === "important" || (shown as readonly string[]).includes(rawTab) ? rawTab : "important";
+		rawTab === "all" || rawTab === "important" || (shown as readonly string[]).includes(rawTab) ? rawTab : "all";
 
 	const categoryOf = React.useCallback(
 		(row: ThreadRow): TriageCategory => categoryOfMessage(row.latest, deep),
