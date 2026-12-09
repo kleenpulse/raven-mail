@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-09
+
 ### Changed
 
 - With Inbox tabs on, the Inbox now opens on All, so you see every
