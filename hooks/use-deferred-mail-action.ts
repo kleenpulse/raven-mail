@@ -109,11 +109,14 @@ export function useDeferredMailAction() {
 	}, [qc]);
 
 	const defer = React.useCallback(
-		(move: DeferredMove, { onUndo }: { onUndo?: () => void } = {}): string | null => {
+		(
+			move: DeferredMove,
+			{ onUndo, owner }: { onUndo?: () => void; owner?: { account: string; email: string } } = {},
+		): string | null => {
 			// The effect above may not have run yet on a first-render click.
 			shared.qc = qc;
 			const toastId = `undo-${++toasts}`;
-			const id = queue.defer({ ...move, account, email }, {
+			const id = queue.defer({ ...move, account: owner?.account ?? account, email: owner?.email ?? email }, {
 				onSettled: () => toast.dismiss(toastId),
 				onUndo: () => {
 					onUndo?.();

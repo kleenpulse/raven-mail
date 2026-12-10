@@ -4,10 +4,15 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { create } from "zustand";
-import { X } from "lucide-react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { MailOpen, Trash2, X } from "lucide-react";
 import { SenderAvatar } from "@/components/mail/mail-row";
 import { useAccounts } from "@/components/providers/account-provider";
+import { setFlagsAction } from "@/lib/actions/mail";
 import { useDeepTriageMap } from "@/hooks/use-deep-triage";
+import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
+import { mailInvalidator, useSetFlags } from "@/hooks/use-mail";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewMail } from "@/hooks/use-new-mail";
 import { useSystemNotice } from "@/hooks/use-system-notice";
@@ -61,6 +66,20 @@ function hold(prev: Held[], arrivals: Held[]): Held[] {
 	const seen = new Set(arrivals.map(heldKey));
 	return [...arrivals, ...prev.filter((m) => !seen.has(heldKey(m)))].slice(0, MAX_HELD);
 }
+
+async function markReadIn(client: QueryClient, mailbox: MailboxTag, m: MailSummary) {
+	const res = await setFlagsAction(mailbox.key, { folder: m.folder, uids: [m.uid], seen: true }).catch(() => null);
+	if (!res || !res.ok) {
+		toast.error(res && !res.ok ? res.error : "Could not mark it as read");
+		return;
+	}
+	const mail = mailInvalidator(client, mailbox.email);
+	void mail.invalidateMessages(m.folder);
+	void mail.invalidateFolders();
+}
+
+const ACTION =
+	"inline-flex items-center gap-1.5 rounded-pill px-2 py-1 font-medium text-foreground outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:text-ink-2";
 
 /** Pops up when unread mail lands in the Inbox, anywhere in the app. */
 export function NewMailBanner() {
@@ -116,6 +135,30 @@ export function NewMailBanner() {
 		dismiss();
 		if (mailbox) switchTo(mailbox.key, href);
 		else router.push(href);
+	};
+
+	const client = useQueryClient();
+	const setFlags = useSetFlags();
+	const { defer } = useDeferredMailAction();
+
+	const settle = (m: Held) => {
+		const rest = held.filter((h) => heldKey(h) !== heldKey(m));
+		setHeld(rest);
+		if (!rest.length) setPaused(false);
+	};
+
+	const markRead = (m: Held) => {
+		settle(m);
+		if (m.mailbox) void markReadIn(client, m.mailbox, m);
+		else setFlags.mutate({ folder: m.folder, uids: [m.uid], seen: true });
+	};
+
+	const trash = (m: Held) => {
+		settle(m);
+		defer(
+			{ kind: "trash", folder: m.folder, uids: [m.uid] },
+			{ owner: m.mailbox ? { account: m.mailbox.key, email: m.mailbox.email } : undefined },
+		);
 	};
 
 	const top = position.startsWith("top");
@@ -180,18 +223,24 @@ export function NewMailBanner() {
 						>
 							<X />
 						</button>
-						{more > 0 && (
-							<div className="relative flex items-center justify-between border-t border-border px-3.5 py-2 text-xs text-ink-2 dark:border-glass-border">
-								<span>+{more} more</span>
-								<button
-									type="button"
-									onClick={() => go("/mail", latest.mailbox)}
-									className="rounded-pill px-2 py-1 font-medium text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
-								>
-									View inbox
-								</button>
-							</div>
-						)}
+						<div className="relative flex items-center gap-0.5 border-t border-border px-1.5 py-1.5 text-xs text-ink-2 dark:border-glass-border">
+							<button type="button" onClick={() => markRead(latest)} className={ACTION}>
+								<MailOpen aria-hidden />
+								Mark as read
+							</button>
+							<button type="button" onClick={() => trash(latest)} className={ACTION}>
+								<Trash2 aria-hidden />
+								Trash
+							</button>
+							{more > 0 && (
+								<>
+									<span className="ml-auto px-1 tabular">+{more} more</span>
+									<button type="button" onClick={() => go("/mail", latest.mailbox)} className={ACTION}>
+										View inbox
+									</button>
+								</>
+							)}
+						</div>
 					</motion.section>
 				)}
 			</AnimatePresence>

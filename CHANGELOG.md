@@ -11,6 +11,13 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- The new mail pop-up now has Mark as read and Trash buttons, so you
+  can deal with a message without opening it. If more mail is waiting,
+  the next one shows up. Trash has Undo, the same as in the list. It
+  works for mail from your other mailboxes too.
+
 ## [0.21.1] - 2026-12-09
 
 ### Changed
