@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_ITEMS, MAX_TEXT, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseTitleBarColors, pathForNewMail, trustedSender } from "./bridge";
+import { MAX_ITEMS, MAX_TEXT, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseReadMail, parseTitleBarColors, pathForNewMail, trustedSender } from "./bridge";
 
 const item = (uid: string, from = "Ada", subject = "Hi") => ({ uid, from, subject });
 
@@ -153,6 +153,21 @@ describe("parseMailbox", () => {
 	test("refuses anything else, so a bad mailbox drops the whole notice", () => {
 		for (const bad of ["x", 7, [], {}, { account }, { label: "me@work.example" }, { account: "short", label: "x" }, { account: `${account}!`, label: "x" }, { account: 7, label: "x" }, { account, label: "   " }, { account, label: 7 }]) {
 			expect(parseMailbox(bad)).toBeNull();
+		}
+	});
+});
+
+describe("parseReadMail", () => {
+	const account = "a914AqywLh1lHeV4gfVZQ0";
+
+	test("takes uids and the mailbox they belong to", () => {
+		expect(parseReadMail(["9", "4294967295"], account)).toEqual({ account, uids: ["9", "4294967295"] });
+	});
+
+	test("refuses anything else", () => {
+		const many = Array.from({ length: MAX_ITEMS + 1 }, (_, i) => String(i + 1));
+		for (const [uids, to] of [[[], account], [many, account], [["0"], account], [["4294967296"], account], [[9], account], ["9", account], [["9"], undefined], [["9"], "short"], [["9"], { account }]] as const) {
+			expect(parseReadMail(uids, to)).toBeNull();
 		}
 	});
 });

@@ -8,6 +8,7 @@ import { useBlockedSender } from "@/hooks/use-blocks";
 import { useRulesOnArrival } from "@/hooks/use-rules";
 import { useChecksInBackground } from "@/hooks/use-system-notice";
 import { detectArrivals } from "@/lib/mail/arrivals";
+import { noticesRead } from "@/lib/notify/read";
 import { usePref } from "@/lib/prefs/store";
 import { qk } from "@/lib/query-keys";
 import type { MailSummary } from "@/lib/mail/types";
@@ -42,6 +43,7 @@ export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 
 	React.useEffect(() => {
 		if (!data) return;
+		noticesRead(account, "INBOX", data.messages.filter((m) => m.flags.seen).map((m) => m.uid));
 		const next = detectArrivals(watermark.current, data.messages);
 		watermark.current = next.watermark;
 		if (!next.arrivals.length) return;
@@ -52,5 +54,5 @@ export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 		// The list, unread badges and Overview should agree with the banner.
 		void invalidate.invalidateMessages("INBOX");
 		void invalidate.invalidateFolders();
-	}, [data, invalidate, blocked, runRules]);
+	}, [data, account, invalidate, blocked, runRules]);
 }

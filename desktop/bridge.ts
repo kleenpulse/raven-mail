@@ -8,6 +8,7 @@
 
 export const CHANNELS = {
 	notifyNewMail: "raven:notify-new-mail",
+	newMailRead: "raven:new-mail-read",
 	open: "raven:open",
 	mailAppStatus: "raven:mail-app-status",
 	mailAppClaim: "raven:mail-app-claim",
@@ -117,7 +118,20 @@ export function parseMailbox(payload: unknown): NewMailbox | null | undefined {
 	return { account, label: name };
 }
 
-export type SenderFrame = { origin: string; isTop: boolean };
+export type ReadMail = { account: string; uids: string[] };
+
+export function parseReadMail(payload: unknown, to: unknown): ReadMail | null {
+	if (!Array.isArray(payload) || payload.length === 0 || payload.length > MAX_ITEMS) return null;
+	if (typeof to !== "string" || !ACCOUNT.test(to)) return null;
+	const uids: string[] = [];
+	for (const uid of payload as unknown[]) {
+		if (typeof uid !== "string" || !UID.test(uid) || Number(uid) > 0xffff_ffff) return null;
+		uids.push(uid);
+	}
+	return { account: to, uids };
+}
+
+export type SenderFrame ={ origin: string; isTop: boolean };
 
 /** Only the app's own top frame may use the bridge: not an email's frame, not another site. */
 export function trustedSender(frame: SenderFrame | null | undefined, appOrigin: string | null): boolean {

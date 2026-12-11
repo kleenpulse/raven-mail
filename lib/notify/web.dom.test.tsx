@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:
 
 const { setSwitcher } = await import("@/lib/account-pick");
 const { newMailNotice } = await import("@/desktop/bridge");
-const { answerFocusAsks, askWebNotify, noticePath, noticeText, resetWebNotify, seenElsewhere, showWebNotice, subscribeWebNotify, webNotifyState } = await import("./web");
+const { answerFocusAsks, askWebNotify, closeWebNotices, noticePath, noticeText, resetWebNotify, seenElsewhere, showWebNotice, subscribeWebNotify, webNotifyState } = await import("./web");
 
 type Shown = { title: string; options: NotificationOptions; notice: FakeNotification };
 
@@ -146,6 +146,16 @@ describe("showing new mail", () => {
 		expect(focus).toHaveBeenCalledTimes(1);
 		expect(shown[0]!.notice.close).toHaveBeenCalledTimes(1);
 		expect(switcher).toHaveBeenCalledWith(work.account, "/mail?uid=9");
+	});
+
+	test("reading the messages closes the notification", async () => {
+		await showWebNotice([item("9"), item("8")], work, true);
+		closeWebNotices(work.account, ["9"]);
+		expect(shown[0]!.notice.close).not.toHaveBeenCalled();
+		closeWebNotices("b914AqywLh1lHeV4gfVZQ0", ["8"]);
+		expect(shown[0]!.notice.close).not.toHaveBeenCalled();
+		closeWebNotices(work.account, ["8"]);
+		expect(shown[0]!.notice.close).toHaveBeenCalledTimes(1);
 	});
 
 	test("a browser that throws is marked unsupported", async () => {

@@ -19,6 +19,7 @@ import { useSystemNotice } from "@/hooks/use-system-notice";
 import { usePref } from "@/lib/prefs/store";
 import { onOtherArrivals, type MailboxTag } from "@/lib/mail/other-mail";
 import { answerFocusAsks } from "@/lib/notify/web";
+import { noticesRead } from "@/lib/notify/read";
 import { ofKinds } from "@/lib/mail/split-inbox";
 import { useComposeStore } from "@/lib/store/compose";
 import type { NotifyBannerPosition } from "@/lib/prefs/schema";
@@ -68,6 +69,7 @@ function hold(prev: Held[], arrivals: Held[]): Held[] {
 }
 
 async function markReadIn(client: QueryClient, mailbox: MailboxTag, m: MailSummary) {
+	noticesRead(mailbox.key, m.folder, [m.uid]);
 	const res = await setFlagsAction(mailbox.key, { folder: m.folder, uids: [m.uid], seen: true }).catch(() => null);
 	if (!res || !res.ok) {
 		toast.error(res && !res.ok ? res.error : "Could not mark it as read");
