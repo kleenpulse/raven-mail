@@ -12,6 +12,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { setFlagsAction } from "@/lib/actions/mail";
+import { noticesRead } from "@/lib/notify/read";
 import { useAccount } from "@/components/providers/account-provider";
 import { boundAccount } from "@/lib/account-bind";
 import { withAccount } from "@/lib/account-request";
@@ -248,6 +249,7 @@ export function useSetFlags() {
       if (!res.ok) throw new Error(res.error);
     },
     onMutate: async ({ folder, uids, ...patch }) => {
+      if (patch.seen === true) noticesRead(account, folder, uids);
       const listRoot = [...qk.messagesRoot(email), folder];
       const detailRoot = [...qk.messageRoot(email), folder];
       const interrupted = client.isFetching({ queryKey: listRoot }) > 0;

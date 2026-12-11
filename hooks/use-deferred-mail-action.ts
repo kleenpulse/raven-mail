@@ -9,6 +9,7 @@ import { useAccount } from "@/components/providers/account-provider";
 import { withAccount } from "@/lib/account-request";
 import { onAccountBind } from "@/lib/account-bind";
 import { getPref } from "@/lib/prefs/store";
+import { noticesRead } from "@/lib/notify/read";
 import { qk } from "@/lib/query-keys";
 import { isTyping } from "@/lib/keyboard";
 import { createDeferredQueue, type DeferredKind, type DeferredMove } from "@/lib/mail/deferred-actions";
@@ -124,6 +125,7 @@ export function useDeferredMailAction() {
 				},
 			});
 			if (!id) return null;
+			noticesRead(owner?.account ?? account, move.folder, move.uids);
 			const [one, many] = DONE[move.kind];
 			toast(move.uids.length > 1 ? many(move.uids.length) : one, {
 				id: toastId,

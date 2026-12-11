@@ -5,12 +5,13 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { latestBackup } from "./backups";
-import { CHANNELS, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
+import { CHANNELS, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseReadMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
 import { contentSecurityPolicy, withCsp } from "./csp";
 import { serverEnv } from "./env";
 import { hasTray, onAllWindowsClosed, onQuerySessionEnd, onSessionEnd, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
 import { linkArg, linkPath, RAVEN_SCHEME, userChoiceProgId, WINDOWS_MAILTO_CHOICE, windowsMailCommandKey, windowsMailIds, windowsMailListed, windowsMailRegistration, type WindowsMailApp } from "./links";
 import { createLog } from "./log";
+import { createNoticeBook, type NoticeAbout } from "./notices";
 import { classifyUrl } from "./policy";
 import { electronSealer } from "./sealer";
 import { fileStore, loadSecrets, resetSecrets, type Secrets } from "./secrets";
@@ -115,8 +116,8 @@ function boot(): void {
 
 	const lifecycle = (): Lifecycle => ({ keepRunning: settings.keepRunning, quitting: quitting !== "no" || sessionEnding, platform: process.platform });
 
-	// Notifications are kept until clicked or closed: one that's garbage collected loses its click.
-	const notices = new Set<Notification>();
+	// Notifications are kept until clicked, closed by the user or read: one that's garbage collected loses its click, and on Windows a timed-out one waits in the Action Center.
+	const notices = createNoticeBook<Notification>();
 
 	ipcMain.on(CHANNELS.notifyNewMail, (event, payload: unknown, to: unknown) => {
 		if (!fromMainWindow(event)) return;
@@ -124,10 +125,22 @@ function boot(): void {
 		const mailbox = parseMailbox(to);
 		if (!items || mailbox === null) return log.info("dropped a malformed new-mail message from the page");
 		const { title, body } = newMailNotice(items, mailbox);
-		notify(title, body, () => {
-			showWindow();
-			openInApp(pathForNewMail(items, mailbox));
-		});
+		notify(
+			title,
+			body,
+			() => {
+				showWindow();
+				openInApp(pathForNewMail(items, mailbox));
+			},
+			{ account: mailbox?.account, uids: items.map((item) => item.uid) },
+		);
+	});
+
+	ipcMain.on(CHANNELS.newMailRead, (event, payload: unknown, to: unknown) => {
+		if (!fromMainWindow(event)) return;
+		const read = parseReadMail(payload, to);
+		if (!read) return log.info("dropped a malformed read-mail message from the page");
+		notices.read(read.account, read.uids);
 	});
 
 	ipcMain.handle(CHANNELS.updateStateGet, (event) => {
@@ -619,15 +632,17 @@ function boot(): void {
 		});
 	}
 
-	function notify(title: string, body: string, onClick: () => void): void {
+	function notify(title: string, body: string, onClick: () => void, about?: NoticeAbout): void {
 		if (!Notification.isSupported()) return;
 		const notice = new Notification({ title, body, icon: join(app.getAppPath(), "icon.png") });
-		notices.add(notice);
+		notices.add(notice, about);
 		notice.on("click", () => {
-			notices.delete(notice);
+			notices.forget(notice);
 			onClick();
 		});
-		notice.on("close", () => notices.delete(notice));
+		notice.on("close", (details) => {
+			if (details.reason !== "timedOut") notices.forget(notice);
+		});
 		notice.show();
 	}
 

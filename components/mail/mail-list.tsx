@@ -21,6 +21,7 @@ import { useMailRows } from "@/hooks/use-mail-rows";
 import { useAccount } from "@/components/providers/account-provider";
 import { useWheelScrollX } from "@/hooks/use-wheel-scroll-x";
 import { setFlagsAction } from "@/lib/actions/mail";
+import { noticesRead } from "@/lib/notify/read";
 import { folderSpecialUse, resolveSpecialFolder } from "@/lib/mail/folders";
 import { rowOf, type ThreadRow } from "@/lib/mail/thread";
 import { TAB_FILL, TAB_LABEL, type SplitTab } from "@/lib/mail/split-inbox";
@@ -315,6 +316,7 @@ function MailListInner({
 				threadIds,
 			});
 			if (!res.ok) throw new Error(res.error);
+			if (kind === "read") noticesRead(account, folder, uids);
 			toast.success(kind === "read" ? "Marked read" : "Marked unread");
 			setChecked(new Set());
 			if (selectedUid && uids.includes(selectedUid)) onSelectUid(null);

@@ -18,6 +18,14 @@ as you work — it ships inside the app.
   the next one shows up. Trash has Undo, the same as in the list. It
   works for mail from your other mailboxes too.
 
+### Fixed
+
+- New mail notifications now go away once you read the message. Before,
+  they stayed in the Windows notification panel even after you opened
+  the mail. Reading it in Raven, marking it as read, trashing it, or
+  reading it on another device all clear it now. From another device it
+  goes at Raven's next mail check.
+
 ## [0.21.1] - 2026-12-09
 
 ### Changed

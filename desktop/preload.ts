@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld("ravenDesktop", {
 		if (mailbox) ipcRenderer.send(CHANNELS.notifyNewMail, items, mailbox);
 		else ipcRenderer.send(CHANNELS.notifyNewMail, items);
 	},
+	newMailRead(uids: string[], account: string): void {
+		ipcRenderer.send(CHANNELS.newMailRead, uids, account);
+	},
 	onOpen(callback: (path: string) => void): () => void {
 		const listener = (_event: IpcRendererEvent, path: unknown) => {
 			if (typeof path === "string") callback(path);

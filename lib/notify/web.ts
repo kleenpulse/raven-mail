@@ -62,14 +62,35 @@ export function noticePath(items: readonly DesktopNewMail[]): string {
 	return items.length === 1 ? `/mail?uid=${encodeURIComponent(items[0]!.uid)}` : "/mail";
 }
 
-function show(title: string, options: NotificationOptions, onClick?: () => void): boolean {
+const MAX_KEPT = 50;
+const kept = new Map<Notification, { account: string; uids: Set<string> }>();
+
+export function closeWebNotices(account: string, uids: readonly string[]): void {
+	for (const [notice, about] of [...kept]) {
+		if (about.account !== account) continue;
+		for (const uid of uids) about.uids.delete(uid);
+		if (about.uids.size > 0) continue;
+		kept.delete(notice);
+		notice.close();
+	}
+}
+
+function show(title: string, options: NotificationOptions, onClick?: () => void, about?: { account: string; uids: readonly string[] }): boolean {
 	try {
 		const notice = new Notification(title, { icon: ICON, ...options });
 		notice.onclick = () => {
+			kept.delete(notice);
 			window.focus();
 			notice.close();
 			onClick?.();
 		};
+		if (about) {
+			kept.set(notice, { account: about.account, uids: new Set(about.uids) });
+			for (const oldest of kept.keys()) {
+				if (kept.size <= MAX_KEPT) break;
+				kept.delete(oldest);
+			}
+		}
 		return true;
 	} catch {
 		broken = true;
@@ -124,5 +145,10 @@ export async function showWebNotice(items: readonly DesktopNewMail[], mailbox: D
 	if (items.length === 0 || webNotifyState() !== "granted") return false;
 	if (await seenElsewhere()) return false;
 	const { title, body } = noticeText(items, named ? mailbox.label : undefined);
-	return show(title, { body, tag: `raven:${mailbox.account}:${items[0]!.uid}` }, () => requestSwitch(mailbox.account, noticePath(items)));
+	return show(
+		title,
+		{ body, tag: `raven:${mailbox.account}:${items[0]!.uid}` },
+		() => requestSwitch(mailbox.account, noticePath(items)),
+		{ account: mailbox.account, uids: items.map((item) => item.uid) },
+	);
 }
