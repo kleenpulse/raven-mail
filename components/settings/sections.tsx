@@ -988,6 +988,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	"force-dark": () => <PrefSwitchRow id="force-dark" pref="mail.forceDark" />,
 	preload: () => <PrefSwitchRow id="preload" pref="mail.preload" />,
 	threading: () => <PrefSwitchRow id="threading" pref="mail.threading" />,
+	"links-panel": () => <PrefSwitchRow id="links-panel" pref="mail.linksPanel" />,
 	"split-inbox": () => <PrefSwitchRow id="split-inbox" pref="mail.splitInbox" />,
 	"split-tabs": SplitTabsRow,
 	undo: UndoRow,

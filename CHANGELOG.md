@@ -13,6 +13,12 @@ as you work — it ships inside the app.
 
 ### Added
 
+- Messages with web links now have a Links button under the date and
+  time that opens a right-side panel of every link in the message, so
+  you can inspect destinations and copy any link in one click for
+  another browser. You can turn it off in Settings, under Mail.
+- Click your email address at the bottom of the Mail sidebar to copy it
+  to your clipboard.
 - The new mail pop-up now has Mark as read and Trash buttons, so you
   can deal with a message without opening it. If more mail is waiting,
   the next one shows up. Trash has Undo, the same as in the list. It
@@ -20,6 +26,8 @@ as you work — it ships inside the app.
 
 ### Fixed
 
+- Hover hints on the desktop window's menu button and in the Links panel
+  now use Raven's own tooltip instead of the browser's default one.
 - New mail notifications now go away once you read the message. Before,
   they stayed in the Windows notification panel even after you opened
   the mail. Reading it in Raven, marking it as read, trashing it, or

@@ -29,6 +29,7 @@ export const PREF_SCHEMAS = {
 	"mail.preload": z.boolean(),
 	/** Group the list into conversations and show the rest of each one in the reader. */
 	"mail.threading": z.boolean(),
+	"mail.linksPanel": z.boolean(),
 	/** Inbox tabs by kind of mail (lib/mail/split-inbox). */
 	"mail.splitInbox": z.boolean(),
 	/** Which tabs show next to Important, in no particular order; a hidden kind folds into Important. */
@@ -68,6 +69,7 @@ export const DEFAULTS: Prefs = {
 	"mail.signature": "",
 	"mail.preload": true,
 	"mail.threading": true,
+	"mail.linksPanel": true,
 	"mail.splitInbox": true,
 	"mail.splitTabs": [...OPTIONAL_TABS],
 	"sync.focusRefetch": true,

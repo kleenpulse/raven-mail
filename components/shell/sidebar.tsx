@@ -13,7 +13,9 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { Tip } from "@/components/ui/tooltip";
+import { toast } from "sonner";
+import { Tip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import { TAB_SPRING } from "@/lib/motion";
 import { useFolders } from "@/hooks/use-mail";
@@ -97,6 +99,73 @@ function ActivePill({ layoutId }: { layoutId: string }) {
 			transition={TAB_SPRING}
 			className="absolute inset-0 -z-10 rounded-pill bg-sidebar-primary dark:shadow-glow"
 		/>
+	);
+}
+
+const COPIED_RESET_MS = 1800;
+
+function AccountFooter({
+	email,
+	provider,
+	status,
+}: {
+	email: string;
+	provider: string;
+	status: { dot: string; label: string };
+}) {
+	const [copiedEmail, setCopiedEmail] = React.useState<string | null>(null);
+	const [tipOpen, setTipOpen] = React.useState(false);
+	const timerRef = React.useRef<number | null>(null);
+	const copied = copiedEmail === email;
+
+	React.useEffect(() => {
+		return () => {
+			if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		};
+	}, []);
+
+	async function handleCopy() {
+		const ok = await copyToClipboard(email);
+		if (!ok) {
+			toast.error("Couldn't copy email address");
+			return;
+		}
+		if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		setCopiedEmail(email);
+		timerRef.current = window.setTimeout(() => {
+			setCopiedEmail(null);
+			timerRef.current = null;
+		}, COPIED_RESET_MS);
+		toast.success("Email address copied", { description: email });
+	}
+
+	return (
+		<div className="mx-4 mb-4 flex items-center gap-3 border-t border-border px-3 pt-4 dark:border-glass-border">
+			<Tip label={status.label} render={<span className={cn("size-2 shrink-0 rounded-full", status.dot)} />} />
+			<span className="sr-only">{status.label}.</span>
+			<Tooltip
+				open={tipOpen}
+				onOpenChange={(next, details) => {
+					if (details.reason === "trigger-press") return;
+					setTipOpen(next);
+				}}
+			>
+				<TooltipTrigger
+					render={
+						<button
+							type="button"
+							onClick={() => void handleCopy()}
+							aria-label={copied ? `Copied ${email}` : `Copy ${email}`}
+							className="min-w-0 flex-1 cursor-pointer rounded-md text-left leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						/>
+					}
+				>
+					<span className="block truncate text-[12.5px] text-foreground">{email}</span>
+					<span className="readout mt-1 block truncate">{provider}</span>
+				</TooltipTrigger>
+				<TooltipContent side="top">{copied ? "Copied" : "Click to copy"}</TooltipContent>
+			</Tooltip>
+		</div>
 	);
 }
 
@@ -242,14 +311,7 @@ export function Sidebar({
 				</nav>
 			</AutoScroll>
 
-			<div className="mx-4 mb-4 flex items-center gap-3 border-t border-border px-3 pt-4 dark:border-glass-border">
-				<Tip label={status.label} render={<span className={cn("size-2 shrink-0 rounded-full", status.dot)} />} />
-				<span className="sr-only">{status.label}.</span>
-				<div className="min-w-0 leading-tight">
-					<p className="truncate text-[12.5px] text-foreground">{account.email}</p>
-					<p className="readout mt-1 truncate">{account.provider}</p>
-				</div>
-			</div>
+			<AccountFooter email={account.email} provider={account.provider} status={status} />
 		</aside>
 	);
 }
