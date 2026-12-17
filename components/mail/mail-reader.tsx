@@ -305,6 +305,7 @@ function MailReaderInner({
 	const linksEnabled = usePref("mail.linksPanel");
 	const [linksOpen, setLinksOpen] = React.useState(false);
 	const linksPanelId = React.useId();
+	const linksTriggerRef = React.useRef<HTMLButtonElement>(null);
 	const messageHtml = message?.html ?? "";
 	const messageText = message?.text ?? "";
 	const links = React.useMemo(
@@ -676,6 +677,7 @@ function MailReaderInner({
 								</p>
 								{linksEnabled && links.length > 0 && (
 									<LinksTrigger
+										ref={linksTriggerRef}
 										count={links.length}
 										open={linksOpen}
 										controlsId={linksPanelId}
@@ -788,6 +790,7 @@ function MailReaderInner({
 				links={links}
 				open={linksEnabled && linksOpen && links.length > 0}
 				onClose={() => setLinksOpen(false)}
+				returnFocusRef={linksTriggerRef}
 			/>
 			</div>
 		</ReaderPane>

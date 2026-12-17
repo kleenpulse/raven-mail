@@ -108,11 +108,13 @@ export function LinksTrigger({
 	open,
 	controlsId,
 	onToggle,
+	ref,
 }: {
 	count: number;
 	open: boolean;
 	controlsId: string;
 	onToggle: () => void;
+	ref?: React.Ref<HTMLButtonElement>;
 }) {
 	if (count <= 0) return null;
 	return (
@@ -121,6 +123,7 @@ export function LinksTrigger({
 			side="left"
 			render={
 				<button
+					ref={ref}
 					type="button"
 					onClick={onToggle}
 					aria-expanded={open}
@@ -151,15 +154,18 @@ export function LinksSidebar({
 	links,
 	open,
 	onClose,
+	returnFocusRef,
 }: {
 	id: string;
 	links: readonly ExtractedLink[];
 	open: boolean;
 	onClose: () => void;
+	returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
 	const [query, setQuery] = React.useState("");
 	const [copiedUrl, setCopiedUrl] = React.useState<string | null>(null);
 	const timerRef = React.useRef<number | null>(null);
+	const panelRef = React.useRef<HTMLElement>(null);
 
 	const shown = React.useMemo(() => filterMailLinks(links, query), [links, query]);
 
@@ -169,11 +175,18 @@ export function LinksSidebar({
 		};
 	}, []);
 
+	function closeAndReturnFocus() {
+		const active = document.activeElement;
+		const focusWouldBeLost = !active || active === document.body || panelRef.current?.contains(active);
+		if (focusWouldBeLost) returnFocusRef?.current?.focus({ preventScroll: true });
+		onClose();
+	}
+
 	const closeOnEscape = React.useEffectEvent((e: KeyboardEvent) => {
 		if (e.key !== "Escape" || isTyping(e.target)) return;
 		e.preventDefault();
 		e.stopImmediatePropagation();
-		onClose();
+		closeAndReturnFocus();
 	});
 
 	React.useEffect(() => {
@@ -207,13 +220,14 @@ export function LinksSidebar({
 		<>
 			<div
 				aria-hidden="true"
-				onClick={onClose}
-				className="absolute inset-0 z-10 bg-background/40 backdrop-blur-[1px] @md/reader:hidden print:hidden"
+				onClick={closeAndReturnFocus}
+				className="absolute inset-0 z-10 bg-background/40 backdrop-blur-[1px] @3xl/reader:hidden print:hidden"
 			/>
 			<aside
+				ref={panelRef}
 				id={id}
 				aria-label="Links in this message"
-				className="glass absolute inset-y-0 right-0 z-20 flex w-[min(320px,calc(100%-1rem))] flex-col rounded-tl-[24px] border-y-0 border-r-0 border-l border-border shadow-lift animate-in fade-in-0 slide-in-from-right-4 duration-200 motion-reduce:animate-none @4xl/reader:static @4xl/reader:z-auto @4xl/reader:w-80 @4xl/reader:shrink-0 @4xl/reader:rounded-none @4xl/reader:bg-card/45 @4xl/reader:shadow-none @4xl/reader:backdrop-blur-none dark:border-glass-border dark:@4xl/reader:bg-card/30 print:hidden"
+				className="glass absolute inset-y-0 right-0 z-20 flex w-[min(320px,calc(100%-1rem))] flex-col rounded-tl-[24px] border-y-0 border-r-0 border-l border-border shadow-lift animate-in fade-in-0 slide-in-from-right-4 duration-200 motion-reduce:animate-none @3xl/reader:static @3xl/reader:z-auto @3xl/reader:w-80 @3xl/reader:shrink-0 @3xl/reader:rounded-none @3xl/reader:bg-card/45 @3xl/reader:shadow-none @3xl/reader:backdrop-blur-none dark:border-glass-border dark:@3xl/reader:bg-card/30 print:hidden"
 			>
 				<div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3 dark:border-glass-border">
 					<Link2 aria-hidden className="size-3.5 shrink-0 text-signal-ink dark:text-signal" />
@@ -227,7 +241,7 @@ export function LinksSidebar({
 						render={
 							<button
 								type="button"
-								onClick={onClose}
+								onClick={closeAndReturnFocus}
 								aria-label="Close links panel"
 								className="ml-auto grid size-7 place-items-center rounded-full text-ink-2 outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 							/>
