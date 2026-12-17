@@ -16,7 +16,9 @@ as you work — it ships inside the app.
 - Messages with web links now have a Links button under the date and
   time that opens a right-side panel of every link in the message, so
   you can inspect destinations and copy any link in one click for
-  another browser. You can turn it off in Settings, under Mail.
+  another browser. When the window is wide enough the panel sits beside
+  the message instead of over it, and closing it puts keyboard focus
+  back on the Links button. You can turn it off in Settings, under Mail.
 - Click your email address at the bottom of the Mail sidebar to copy it
   to your clipboard.
 - The new mail pop-up now has Mark as read and Trash buttons, so you

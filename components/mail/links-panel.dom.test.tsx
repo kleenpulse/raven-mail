@@ -10,7 +10,7 @@ mock.module("sonner", () => ({
 }));
 
 const React = await import("react");
-const { render, screen, within, fireEvent, cleanup, waitFor } = await import("@testing-library/react");
+const { render, screen, within, fireEvent, cleanup, waitFor, act } = await import("@testing-library/react");
 const { LinksSidebar, LinksTrigger } = await import("./links-panel");
 const { TooltipProvider } = await import("@/components/ui/tooltip");
 const { extractMailLinks } = await import("@/lib/mail/links");
@@ -46,16 +46,37 @@ const CLAUDE_HTML = `
 function Harness({ html, text = "", defaultOpen = false }: { html: string; text?: string; defaultOpen?: boolean }) {
 	const [open, setOpen] = React.useState(defaultOpen);
 	const links = React.useMemo(() => extractMailLinks({ html, text }), [html, text]);
+	const triggerRef = React.useRef<HTMLButtonElement>(null);
 	return (
 		<TooltipProvider delay={0}>
-			<LinksTrigger count={links.length} open={open} controlsId="links-sidebar" onToggle={() => setOpen((v) => !v)} />
-			<LinksSidebar id="links-sidebar" links={links} open={open} onClose={() => setOpen(false)} />
+			<LinksTrigger
+				ref={triggerRef}
+				count={links.length}
+				open={open}
+				controlsId="links-sidebar"
+				onToggle={() => setOpen((v) => !v)}
+			/>
+			<LinksSidebar
+				id="links-sidebar"
+				links={links}
+				open={open}
+				onClose={() => setOpen(false)}
+				returnFocusRef={triggerRef}
+			/>
 		</TooltipProvider>
 	);
 }
 
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const letTooltipSettle = () => act(tick);
+const focusAndLetTooltipSettle = (el: HTMLElement) =>
+	act(async () => {
+		el.focus();
+		await tick();
+	});
+
 describe("LinksTrigger & LinksSidebar", () => {
-	test("starts closed, toggles open from trigger, and closes via button or Escape", () => {
+	test("starts closed, toggles open from trigger, and closes via button or Escape", async () => {
 		render(<Harness html={CLAUDE_HTML} />);
 		const trigger = screen.getByRole("button", { name: /Links\s*2/i });
 		expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -74,11 +95,54 @@ describe("LinksTrigger & LinksSidebar", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Close links panel" }));
 		expect(screen.queryByRole("complementary", { name: "Links in this message" })).toBeNull();
+		await letTooltipSettle();
 
 		fireEvent.click(trigger);
 		expect(screen.getByRole("complementary", { name: "Links in this message" })).toBeTruthy();
 		fireEvent.keyDown(window, { key: "Escape" });
 		expect(screen.queryByRole("complementary", { name: "Links in this message" })).toBeNull();
+	});
+
+	test("returns focus to the trigger when the panel closes from inside it", async () => {
+		render(<Harness html={CLAUDE_HTML} defaultOpen />);
+		const trigger = screen.getByRole("button", { name: /Links\s*2/i });
+
+		const close = screen.getByRole("button", { name: "Close links panel" });
+		await focusAndLetTooltipSettle(close);
+		fireEvent.click(close);
+		expect(screen.queryByRole("complementary", { name: "Links in this message" })).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+		await letTooltipSettle();
+
+		fireEvent.click(trigger);
+		await focusAndLetTooltipSettle(screen.getByRole("button", { name: "Copy link for Sign in" }));
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(screen.queryByRole("complementary", { name: "Links in this message" })).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+		await letTooltipSettle();
+	});
+
+	test("returns focus to the trigger when nothing else holds it", async () => {
+		render(<Harness html={CLAUDE_HTML} defaultOpen />);
+		const trigger = screen.getByRole("button", { name: /Links\s*2/i });
+		expect(document.activeElement).toBe(document.body);
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(document.activeElement).toBe(trigger);
+		await letTooltipSettle();
+	});
+
+	test("leaves focus alone when it sits outside the panel", () => {
+		const outside = document.createElement("button");
+		document.body.append(outside);
+		try {
+			render(<Harness html={CLAUDE_HTML} defaultOpen />);
+			outside.focus();
+			fireEvent.keyDown(window, { key: "Escape" });
+			expect(screen.queryByRole("complementary", { name: "Links in this message" })).toBeNull();
+			expect(document.activeElement).toBe(outside);
+		} finally {
+			outside.remove();
+		}
 	});
 
 	test("copies the decoded link url on click and shows copied feedback", async () => {
