@@ -14,7 +14,8 @@ as you work — it ships inside the app.
 ### Added
 
 - Messages with web links now have a Links button under the date and
-  time that opens a right-side panel of every link in the message, so
+  time that opens a right-side panel of every link in the message, in
+  the order they appear, so
   you can inspect destinations and copy any link in one click for
   another browser. When the window is wide enough the panel sits beside
   the message instead of over it, and closing it puts keyboard focus
