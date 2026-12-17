@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Menu } from "lucide-react";
 import { RAVEN_GLYPH } from "@/components/shell/raven-mark";
+import { Tip } from "@/components/ui/tooltip";
 import { ravenDesktop } from "@/lib/desktop/bridge";
 
 /** Window Controls Overlay (Chromium; not in TypeScript's DOM types yet). */
@@ -71,15 +72,20 @@ export function TitleBar() {
 		>
 			{overlay ? (
 				<div className="flex h-full w-[env(titlebar-area-width,100%)] items-center gap-2 pl-[env(titlebar-area-x,0px)]">
-					<button
-						type="button"
-						aria-label="Menu"
-						title="Menu"
-						onClick={openMenu}
-						className="inline-flex h-full w-11 shrink-0 items-center justify-center transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none [app-region:no-drag]"
+					<Tip
+						label="Menu"
+						side="bottom"
+						render={
+							<button
+								type="button"
+								aria-label="Menu"
+								onClick={openMenu}
+								className="inline-flex h-full w-11 shrink-0 items-center justify-center transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none [app-region:no-drag]"
+							/>
+						}
 					>
 						<Menu className="size-4" aria-hidden />
-					</button>
+					</Tip>
 					<svg viewBox="0 0 24 24" className="size-4 shrink-0 text-foreground" fill="none" aria-hidden>
 						<path d={RAVEN_GLYPH} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
 						<circle cx="15.4" cy="9.1" r="1.4" className="fill-signal" />

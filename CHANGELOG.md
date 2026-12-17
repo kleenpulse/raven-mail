@@ -26,6 +26,8 @@ as you work — it ships inside the app.
 
 ### Fixed
 
+- Hover hints on the desktop window's menu button and in the Links panel
+  now use Raven's own tooltip instead of the browser's default one.
 - New mail notifications now go away once you read the message. Before,
   they stayed in the Windows notification panel even after you opened
   the mail. Reading it in Raven, marking it as read, trashing it, or

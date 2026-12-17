@@ -53,14 +53,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 					enableSystem
 					disableTransitionOnChange
 				>
-					<TitleBar />
-					<NuqsAdapter>
-						<QueryProvider>
-							<MotionProvider>
-								<TooltipProvider delay={300}>{children}</TooltipProvider>
-							</MotionProvider>
-						</QueryProvider>
-					</NuqsAdapter>
+					<TooltipProvider delay={300}>
+						<TitleBar />
+						<NuqsAdapter>
+							<QueryProvider>
+								<MotionProvider>{children}</MotionProvider>
+							</QueryProvider>
+						</NuqsAdapter>
+					</TooltipProvider>
 					<Toaster position="top-center" richColors closeButton />
 				</ThemeProvider>
 			</body>
