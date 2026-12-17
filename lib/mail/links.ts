@@ -170,10 +170,23 @@ export function extractMailLinks(source: { html?: string; text?: string }): Extr
 		out.push({ ...parsed, label });
 	}
 
+	function pushBareUrls(text: string) {
+		for (const match of text.matchAll(BARE_URL_RE)) {
+			push(trimBareUrl(match[0]), null);
+		}
+	}
+
+	function pushBareUrlsInHtml(fragment: string) {
+		pushBareUrls(decodeHtmlEntities(fragment.replace(BLOCK_TAG_RE, " ").replace(ANY_TAG_RE, " ")));
+	}
+
 	const html = source.html?.trim() ?? "";
 	if (html) {
 		const cleaned = html.replace(HTML_NOISE_RE, " ");
+		let afterPreviousAnchor = 0;
 		for (const match of cleaned.matchAll(ANCHOR_RE)) {
+			pushBareUrlsInHtml(cleaned.slice(afterPreviousAnchor, match.index));
+			afterPreviousAnchor = match.index + match[0].length;
 			const attrs = match[1] ?? "";
 			const inner = match[2] ?? "";
 			const href = readAttr(attrs, "href");
@@ -181,19 +194,11 @@ export function extractMailLinks(source: { html?: string; text?: string }): Extr
 			const label = innerText(inner) || readAttr(attrs, "aria-label") || readAttr(attrs, "title") || innerImageAlt(inner);
 			push(href, label);
 		}
-		const outsideAnchors = decodeHtmlEntities(
-			cleaned.replace(ANCHOR_RE, " ").replace(BLOCK_TAG_RE, " ").replace(ANY_TAG_RE, " "),
-		);
-		for (const match of outsideAnchors.matchAll(BARE_URL_RE)) {
-			push(trimBareUrl(match[0]), null);
-		}
+		pushBareUrlsInHtml(cleaned.slice(afterPreviousAnchor));
 		return out;
 	}
 
-	const text = source.text ?? "";
-	for (const match of text.matchAll(BARE_URL_RE)) {
-		push(trimBareUrl(match[0]), null);
-	}
+	pushBareUrls(source.text ?? "");
 	return out;
 }
 

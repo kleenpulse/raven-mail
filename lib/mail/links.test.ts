@@ -134,6 +134,35 @@ describe("extractMailLinks", () => {
 		]);
 	});
 
+	test("lists anchors and bare urls in the order they appear in the message", () => {
+		const html = `
+			<p>Docs first: https://docs.example.com/start</p>
+			<a href="https://example.com/a">First button</a>
+			<p>Then https://shop.example.com/sale, and</p>
+			<a href="https://example.com/b">Second button</a>
+			<p>Last one: https://example.com/tail.</p>
+		`;
+		expect(extractMailLinks({ html }).map((l) => l.url)).toEqual([
+			"https://docs.example.com/start",
+			"https://example.com/a",
+			"https://shop.example.com/sale",
+			"https://example.com/b",
+			"https://example.com/tail",
+		]);
+	});
+
+	test("keeps a bare url's earlier position when a later anchor names it", () => {
+		const html = `
+			<p>Paste https://claude.ai/magic?t=1 into your browser, or</p>
+			<a href="https://support.anthropic.com">Support</a>
+			<a href="https://claude.ai/magic?t=1">Sign in</a>
+		`;
+		expect(extractMailLinks({ html }).map((l) => ({ label: l.label, url: l.url }))).toEqual([
+			{ label: "Sign in", url: "https://claude.ai/magic?t=1" },
+			{ label: "Support", url: "https://support.anthropic.com/" },
+		]);
+	});
+
 	test("strips zero-width characters and truncates overly long labels", () => {
 		const longText = "Click here ".repeat(20);
 		const html = `<a href="https://example.com/long">\u200B${longText}\uFEFF</a>`;
