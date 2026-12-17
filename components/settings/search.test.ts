@@ -81,4 +81,9 @@ describe("registry", () => {
 	test("row ids are unique", () => {
 		expect(new Set(SETTINGS.map((s) => s.id)).size).toBe(SETTINGS.length);
 	});
+
+	test("links panel setting lives in Mail and is searchable", () => {
+		expect(sectionEntries("mail").map((s) => s.id)).toContain("links-panel");
+		expect(searchSettings("copy links").map((s) => s.id)).toContain("links-panel");
+	});
 });

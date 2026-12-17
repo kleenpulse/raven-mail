@@ -13,6 +13,10 @@ as you work — it ships inside the app.
 
 ### Added
 
+- Messages with web links now have a Links button under the date and
+  time that opens a right-side panel of every link in the message, so
+  you can inspect destinations and copy any link in one click for
+  another browser. You can turn it off in Settings, under Mail.
 - The new mail pop-up now has Mark as read and Trash buttons, so you
   can deal with a message without opening it. If more mail is waiting,
   the next one shows up. Trash has Undo, the same as in the list. It

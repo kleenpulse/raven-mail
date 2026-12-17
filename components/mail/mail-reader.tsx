@@ -48,7 +48,9 @@ import { messageKeyAction, type MessageKeyAction } from "@/lib/keyboard";
 import { registerMessageCommands } from "@/components/shell/palette-store";
 import { Conversation, useConversation } from "@/components/mail/conversation";
 import { UnsubscribeButton } from "@/components/mail/unsubscribe-button";
+import { LinksSidebar, LinksTrigger } from "@/components/mail/links-panel";
 import { ReaderMoreMenu } from "@/components/mail/reader-more-menu";
+import { extractMailLinks } from "@/lib/mail/links";
 import { conversationTargets } from "@/lib/mail/thread";
 import { folderSpecialUse, resolveSpecialFolder } from "@/lib/mail/folders";
 import { formatBytes, formatFullDate, formatRelative } from "@/lib/format";
@@ -300,6 +302,15 @@ function MailReaderInner({
 	const designed = message?.html ? isDesignedEmail(message.html) : false;
 	const dark = resolvedTheme === "dark";
 	const forceDark = usePref("mail.forceDark");
+	const linksEnabled = usePref("mail.linksPanel");
+	const [linksOpen, setLinksOpen] = React.useState(false);
+	const linksPanelId = React.useId();
+	const messageHtml = message?.html ?? "";
+	const messageText = message?.text ?? "";
+	const links = React.useMemo(
+		() => (linksEnabled && (messageHtml || messageText) ? extractMailLinks({ html: messageHtml, text: messageText }) : []),
+		[linksEnabled, messageHtml, messageText],
+	);
 	const look = { designed, dark, forceDark };
 	const darkened = message?.html ? frameMode(message.html, look) : "themed";
 	// Free heuristic unless Deep triage (explicit, paid) already scored this message.
@@ -585,8 +596,9 @@ function MailReaderInner({
 				{wrapped && <div className="flex shrink-0 items-center px-3 pb-3 @md/reader:px-5">{replyActions}</div>}
 			</TooltipGroup>
 
-			<AutoScroll className="min-h-0 flex-1 overflow-y-auto mask-[linear-gradient(to_bottom,transparent,black_12px)]">
-				<article className="mx-auto w-full max-w-6xl px-4 pt-3 pb-24 @md/reader:px-6 @2xl/reader:px-8">
+			<div className="relative flex min-h-0 flex-1 overflow-hidden">
+				<AutoScroll className="min-h-0 min-w-0 flex-1 overflow-y-auto mask-[linear-gradient(to_bottom,transparent,black_12px)]">
+					<article className="mx-auto w-full max-w-6xl px-4 pt-3 pb-24 @md/reader:px-6 @2xl/reader:px-8">
 					<header>
 						<h1 className="font-display text-[22px] leading-[1.15] tracking-[-0.02em] text-balance text-foreground @xl/reader:text-[28px]">
 							{message.subject || "(no subject)"}
@@ -653,14 +665,24 @@ function MailReaderInner({
 									/>
 								</button>
 							</div>
-							<p className="flex basis-full flex-wrap items-baseline gap-x-2 pl-13 leading-snug whitespace-nowrap @md/reader:block @md/reader:basis-auto @md/reader:pl-0 @md/reader:text-right">
-								<span className="block text-[13px] text-foreground">
-									{formatRelative(message.date)}
-								</span>
-								<span className="block font-mono text-[11px] text-ink-2 tabular">
-									{formatFullDate(message.date)}
-								</span>
-							</p>
+							<div className="flex basis-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pl-13 @md/reader:flex-col @md/reader:basis-auto @md/reader:items-end @md/reader:pl-0">
+								<p className="flex flex-wrap items-baseline gap-x-2 leading-snug whitespace-nowrap @md/reader:block @md/reader:text-right">
+									<span className="block text-[13px] text-foreground">
+										{formatRelative(message.date)}
+									</span>
+									<span className="block font-mono text-[11px] text-ink-2 tabular">
+										{formatFullDate(message.date)}
+									</span>
+								</p>
+								{linksEnabled && links.length > 0 && (
+									<LinksTrigger
+										count={links.length}
+										open={linksOpen}
+										controlsId={linksPanelId}
+										onToggle={() => setLinksOpen((v) => !v)}
+									/>
+								)}
+							</div>
 						</div>
 
 						{showDetails && (
@@ -761,6 +783,13 @@ function MailReaderInner({
 					<Conversation thread={thread} folder={folder} uid={uid} part="after" onOpenReply={onOpenReply} />
 				</article>
 			</AutoScroll>
+			<LinksSidebar
+				id={linksPanelId}
+				links={links}
+				open={linksEnabled && linksOpen && links.length > 0}
+				onClose={() => setLinksOpen(false)}
+			/>
+			</div>
 		</ReaderPane>
 	);
 }

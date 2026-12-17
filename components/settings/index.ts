@@ -146,6 +146,15 @@ export const SETTINGS: SettingEntry[] = [
 		prefs: ["mail.threading"],
 	},
 	{
+		id: "links-panel",
+		section: "mail",
+		card: "Reading",
+		label: "Links Panel",
+		description: "Show a Links toggle under each message's date that opens a side panel where you can inspect or copy web links for another browser.",
+		keywords: "links url copy browser extract panel side sidebar magic",
+		prefs: ["mail.linksPanel"],
+	},
+	{
 		id: "split-inbox",
 		section: "mail",
 		card: "Inbox tabs",
