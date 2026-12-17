@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-17
+
 ### Added
 
 - Messages with web links now have a Links button under the date and
