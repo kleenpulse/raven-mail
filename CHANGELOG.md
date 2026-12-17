@@ -17,6 +17,8 @@ as you work — it ships inside the app.
   time that opens a right-side panel of every link in the message, so
   you can inspect destinations and copy any link in one click for
   another browser. You can turn it off in Settings, under Mail.
+- Click your email address at the bottom of the Mail sidebar to copy it
+  to your clipboard.
 - The new mail pop-up now has Mark as read and Trash buttons, so you
   can deal with a message without opening it. If more mail is waiting,
   the next one shows up. Trash has Undo, the same as in the list. It
