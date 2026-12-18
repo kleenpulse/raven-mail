@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { useStore } from "zustand";
-import { Blocks, FlaskConical, Gauge, Inbox, LayoutGrid, Plus, Settings, Sparkles, type LucideIcon } from "lucide-react";
+import { Blocks, FlaskConical, Gauge, Inbox, LayoutGrid, Plus, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { Tip, TooltipGroup } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { RavenMark } from "@/components/shell/raven-mark";
@@ -25,6 +25,7 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; tour?: To
 export const NAV_ITEMS: NavItem[] = [
 	{ href: "/overview", label: "Overview", icon: LayoutGrid },
 	{ href: "/mail", label: "Mail", icon: Inbox, tour: TOUR_TARGET.navMail },
+	{ href: "/people", label: "People", icon: Users },
 	{ href: "/integrations", label: "Integrations", icon: Blocks, tour: TOUR_TARGET.navIntegrations },
 	// NODE_ENV is inlined into server and client bundles alike, so this can't mismatch on hydration.
 	...(process.env.NODE_ENV === "production"

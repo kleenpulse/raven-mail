@@ -31,7 +31,8 @@ describe("buildCommands", () => {
 
   test("folders: special ones first in sidebar order, Inbox links to /mail, others carry the path", () => {
     const go = buildCommands(ctx()).find((g) => g.heading === "Go to")!.items;
-    expect(go.map((c) => c.label)).toEqual(["Overview", "Inbox", "Sent", "Trash", "Projects", "Integrations"]);
+    expect(go.map((c) => c.label)).toEqual(["Overview", "Inbox", "Sent", "Trash", "Projects", "People", "Integrations"]);
+    expect(go[5]!.action).toEqual({ kind: "go", href: "/people" });
     expect(go[1]!.action).toEqual({ kind: "go", href: "/mail" });
     expect(go[2]!.action).toEqual({ kind: "go", href: "/mail?folder=%5BGmail%5D%2FSent%20Mail" });
   });
