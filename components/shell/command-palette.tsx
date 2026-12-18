@@ -13,6 +13,7 @@ import {
 	Inbox,
 	LayoutGrid,
 	ListFilter,
+	Zap,
 	Mail,
 	Moon,
 	PenSquare,
@@ -51,6 +52,7 @@ import { useComposeStore } from "@/lib/store/compose";
 import { buildCommands, type PaletteAction, type PaletteIcon } from "@/lib/palette/commands";
 import { altKeyLabel, modKeyLabel } from "@/lib/utils";
 import { useAccount, useAccounts } from "@/components/providers/account-provider";
+import { useRunStore } from "@/components/triage/run-store";
 import { MAX_MAILBOXES } from "@/lib/account-request";
 
 const ICONS: Record<PaletteIcon, LucideIcon> = {
@@ -58,6 +60,7 @@ const ICONS: Record<PaletteIcon, LucideIcon> = {
 	search: Search,
 	compose: PenSquare,
 	rules: ListFilter,
+	triage: Zap,
 	"theme-light": Sun,
 	"theme-dark": Moon,
 	settings: Settings,
@@ -137,6 +140,9 @@ export function CommandPalette() {
 				return;
 			case "runRules":
 				void runRulesNow();
+				return;
+			case "triageRun":
+				useRunStore.getState().start(account.key);
 				return;
 			case "theme":
 				revealTheme(action.to, setTheme);

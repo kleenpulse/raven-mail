@@ -16,6 +16,7 @@ export type PaletteAction =
   | { kind: "search"; query: string }
   | { kind: "compose" }
   | { kind: "runRules" }
+  | { kind: "triageRun" }
   | { kind: "theme"; to: "light" | "dark" }
   | { kind: "go"; href: string }
   | { kind: "switchAccount"; account: string }
@@ -26,6 +27,7 @@ export type PaletteIcon =
   | "search"
   | "compose"
   | "rules"
+  | "triage"
   | "theme-light"
   | "theme-dark"
   | "settings"
@@ -181,6 +183,7 @@ export function buildCommands(ctx: PaletteContext): PaletteGroup[] {
           : { id: "theme", label: "Switch to Nebula", keywords: "theme dark mode appearance", icon: "theme-dark", action: { kind: "theme", to: "dark" } },
         { id: "settings", label: "Open settings", keys: ["mod", ","], keywords: "preferences options", icon: "settings", action: { kind: "go", href: "/settings" } },
         { id: "rules:run", label: "Run rules now", keywords: "rules filters sort inbox", icon: "rules", action: { kind: "runRules" } },
+        { id: "triage:run", label: "Start a triage run", keys: ["T"], keywords: "triage clear inbox zero one at a time sort", icon: "triage", action: { kind: "triageRun" } },
       ],
     },
     { heading: "This message", items: ctx.message ? messageCommands(ctx.message) : [] },

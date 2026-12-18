@@ -80,6 +80,7 @@ export const SHORTCUTS: Shortcut[] = [
 	{ keys: ["mod", "K"], label: "Search, jump or ask Jev", scope: "Anywhere", single: false },
 	{ keys: ["mod", ","], label: "Open settings", scope: "Anywhere", single: false },
 	{ keys: ["C"], label: "Compose", scope: "Anywhere", single: true },
+	{ keys: ["T"], label: "Start a triage run", scope: "Anywhere", single: true },
 	{ keys: ["/"], label: "Search", scope: "Search", single: true },
 	{ keys: ["J"], label: "Next message", scope: "Mail", single: true },
 	{ keys: ["K"], label: "Previous message", scope: "Mail", single: true },

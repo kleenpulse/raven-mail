@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Archive, Inbox, LoaderCircle, Mail, MailOpen, RotateCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Archive, Inbox, LoaderCircle, Mail, MailOpen, RotateCw, ShieldCheck, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +19,7 @@ import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
 import { usePreloadInView } from "@/hooks/use-preload-in-view";
 import { useMailRows } from "@/hooks/use-mail-rows";
 import { useAccount } from "@/components/providers/account-provider";
+import { useRunStore } from "@/components/triage/run-store";
 import { useWheelScrollX } from "@/hooks/use-wheel-scroll-x";
 import { setFlagsAction } from "@/lib/actions/mail";
 import { noticesRead } from "@/lib/notify/read";
@@ -223,6 +224,7 @@ function MailListInner({
 	const { defer } = useDeferredMailAction();
 	const { mutate: mutateFlags } = useSetFlags();
 	const { key: account } = useAccount();
+	const startRun = useRunStore((s) => s.start);
 	// Row keys (a conversation's newest uid); bulk actions expand them to every member.
 	const [checked, setChecked] = React.useState<Set<string>>(new Set());
 	const [busy, setBusy] = React.useState(false);
@@ -445,6 +447,15 @@ function MailListInner({
 						>
 							<RotateCw className={cn(isFetching && "animate-spin")} />
 						</ToolButton>
+						{role === "\\Inbox" && !search && messages.length > 0 && (
+							<ToolButton
+								label="Start a triage run (T)"
+								onClick={() => startRun(account)}
+								className="size-10 shrink-0 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border"
+							>
+								<Zap />
+							</ToolButton>
+						)}
 					</div>
 
 					<div
