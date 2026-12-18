@@ -27,7 +27,8 @@ import type { MailAddress, TriageCategory } from "@/lib/mail/types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const OBLIGATION_WINDOW = 14 * DAY;
+export const OBLIGATION_DAYS = 14;
+const OBLIGATION_WINDOW = OBLIGATION_DAYS * DAY;
 
 // Machine senders by mailbox name; they can't be waiting on you.
 const NOREPLY = /^(no-?reply|do-?not-?reply|donotreply|notifications?|notify|mailer(-daemon)?|bounces?|postmaster|alerts?)([._+-].*)?@/i;
@@ -216,7 +217,18 @@ export function enrichSnapshot(snapshot: Snapshot, { now, tz }: { now: number; t
   return { rows, local, today: local(now) };
 }
 
-export function computeOverview(snapshot: Snapshot, { now, tz, self }: ComputeOptions): Overview {
+export type Insights = {
+  overview: Overview;
+  rows: EnrichedRow[];
+  senders: SenderStat[];
+  replies: (address: string) => { yours: ReplyTimeStat; theirs: ReplyTimeStat };
+};
+
+export function computeOverview(snapshot: Snapshot, options: ComputeOptions): Overview {
+  return computeInsights(snapshot, options).overview;
+}
+
+export function computeInsights(snapshot: Snapshot, { now, tz, self }: ComputeOptions): Insights {
   const { rows, today } = enrichSnapshot(snapshot, { now, tz });
   const selfSet = new Set(self.map(lc));
   const dayKeys = windowDateKeys(today.dateKey, snapshot.days);
@@ -576,7 +588,7 @@ export function computeOverview(snapshot: Snapshot, { now, tz, self }: ComputeOp
     .slice(0, 5)
     .map(ref);
 
-  return {
+  const overview: Overview = {
     v: 1,
     generatedAt: new Date(now).toISOString(),
     syncedAt: new Date(snapshot.fetchedAt).toISOString(),
@@ -625,6 +637,15 @@ export function computeOverview(snapshot: Snapshot, { now, tz, self }: ComputeOp
     brief,
     invites,
     today: { needsReplyZero: needs.length === 0, unreadZero: snapshot.inbox.unseen === 0 },
+  };
+  return {
+    overview,
+    rows,
+    senders: allSenders,
+    replies: (address) => ({
+      yours: replyStat(yoursByContact.get(lc(address)) ?? []),
+      theirs: replyStat(theirsByContact.get(lc(address)) ?? []),
+    }),
   };
 }
 

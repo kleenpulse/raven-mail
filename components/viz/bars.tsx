@@ -8,6 +8,7 @@ export function Bars({
 	className,
 	height = 72,
 	fill = false,
+	max: scale,
 }: {
 	values: number[];
 	label: string;
@@ -16,8 +17,9 @@ export function Bars({
 	height?: number;
 	/** Grow to the parent's free height (give it a min-height); `height` then only sets the drawing scale. */
 	fill?: boolean;
+	max?: number;
 }) {
-	const max = Math.max(1, ...values);
+	const max = Math.max(1, scale ?? 0, ...values);
 	const w = 100 / Math.max(1, values.length);
 	return (
 		<svg

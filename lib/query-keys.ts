@@ -24,6 +24,7 @@ export const qk = {
 	/** Memory only, like blocks: rule wording and activity stay out of IndexedDB. */
 	rules: (account: string) => ["acct", account, "rules"] as const,
 	ruleEvents: (account: string) => ["acct", account, "rules", "events"] as const,
+	person: (account: string, address: string, tz: string) => ["acct", account, "person", address, tz] as const,
 	overview: (account: string, days: number, tz: string) =>
 		["acct", account, "overview", days, tz] as const,
 	/** Memory only, like blocks: where the user is stays out of IndexedDB. `place` is "ip" or rounded "lat,lon". */

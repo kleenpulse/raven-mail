@@ -13,6 +13,18 @@ as you work — it ships inside the app.
 
 ### Added
 
+- People: one page for everything between you and one person. Click
+  a sender's name in an open email, or open People in the side bar.
+  The page shows how much mail went each way, how fast each of you
+  replies, what is still waiting on either of you, your reminders
+  for them, your conversations and the mail they sent with files.
+  It also shows their likely local time, taken from the time zone
+  on their last email. Every number says what it covers: the last
+  30 days of Inbox and Sent, and the last 14 days for open items. A
+  reply time shows how many replies it comes from, and with fewer
+  than 2 it shows no time. Newsletters and other automated senders
+  get a shorter page. Older mail is not counted, so use "Search all
+  mail" on the page to find it.
 - Triage run: clear your Inbox one email at a time. Press T, or the
   bolt button above the Inbox. Raven shows one email on a full screen
   with a move already picked: Archive, Keep or Reply later. Press

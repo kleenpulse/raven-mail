@@ -32,6 +32,7 @@ import { Tip, Tooltip, TooltipContent, TooltipGroup, TooltipTrigger } from "@/co
 import { AutoScroll } from "@/components/ui/auto-scroll";
 import { PaneState, ReaderSkeleton } from "@/components/mail/skeletons";
 import { SenderAvatar } from "@/components/mail/mail-row";
+import { SenderName } from "@/components/people/sender-name";
 import { TriageBadge, useMessageTriage } from "@/components/mail/triage";
 import { EmailFrame, frameMode, isDesignedEmail } from "@/components/mail/email-frame";
 import { setPref, usePref } from "@/lib/prefs/store";
@@ -639,9 +640,7 @@ function MailReaderInner({
 							/>
 							<div className="min-w-0 flex-1">
 								<p className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-snug">
-									<span className="truncate text-[15px] font-medium text-foreground">
-										{message.from.name || message.from.address}
-									</span>
+									<SenderName name={message.from.name} address={message.from.address} />
 									{message.from.name && (
 										<span className="truncate text-[13px] text-ink-2">
 											{message.from.address}

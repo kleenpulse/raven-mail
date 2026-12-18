@@ -33,6 +33,7 @@ export type PaletteIcon =
   | "settings"
   | "page-overview"
   | "page-integrations"
+  | "page-people"
   | "mailbox"
   | "mailbox-add"
   | "folder"
@@ -193,6 +194,7 @@ export function buildCommands(ctx: PaletteContext): PaletteGroup[] {
       items: [
         { id: "page:overview", label: "Overview", keywords: "home dashboard page", icon: "page-overview", action: { kind: "go", href: "/overview" } },
         ...folderCommands(ctx.folders),
+        { id: "page:people", label: "People", keywords: "person contact sender page", icon: "page-people", action: { kind: "go", href: "/people" } },
         { id: "page:integrations", label: "Integrations", keywords: "slack discord webhook export page", icon: "page-integrations", action: { kind: "go", href: "/integrations" } },
       ],
     },
