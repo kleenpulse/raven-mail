@@ -37,6 +37,7 @@ import {
 	SettingsCard,
 } from "@/components/settings/setting-row";
 import { stopPreloading } from "@/hooks/use-preload-in-view";
+import { showAllLifeCards } from "@/lib/life/hidden";
 import { requestChangelogOpen } from "@/components/whats-new/store";
 import { EntryList, useReleases } from "@/components/whats-new/whats-new";
 import { forgetWeatherPlace, useTemperatureUnit, type TemperatureUnit } from "@/hooks/use-local-weather";
@@ -414,6 +415,18 @@ function LocalWeatherRow() {
 					description: "Raven won't look up where you are. A location you shared was removed from this device.",
 					action: { label: "Undo", onClick: () => setPref("overview.localWeather", true) },
 				});
+			}}
+		/>
+	);
+}
+
+function LifeCardsRow() {
+	return (
+		<PrefSwitchRow
+			id="life-cards"
+			pref="overview.lifeCards"
+			onChange={(on) => {
+				if (on) showAllLifeCards();
 			}}
 		/>
 	);
@@ -984,6 +997,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	"ask-pill": () => <PrefSwitchRow id="ask-pill" pref="appearance.askPill" />,
 	"local-weather": LocalWeatherRow,
 	"temperature-unit": TemperatureUnitRow,
+	"life-cards": LifeCardsRow,
 	"remote-images": () => <PrefSwitchRow id="remote-images" pref="mail.remoteImages" />,
 	"force-dark": () => <PrefSwitchRow id="force-dark" pref="mail.forceDark" />,
 	preload: () => <PrefSwitchRow id="preload" pref="mail.preload" />,

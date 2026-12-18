@@ -17,6 +17,7 @@ export const PREF_SCHEMAS = {
 	"overview.localWeather": z.boolean(),
 	/** Absent = never answered: the weather asks once and guesses from the language until then. */
 	"overview.temperatureUnit": z.enum(["celsius", "fahrenheit"]),
+	"overview.lifeCards": z.boolean(),
 	/** Absent = never answered (the reader asks once); false = "just this once". */
 	"mail.remoteImages": z.boolean(),
 	/** In the dark theme, darken author-styled mail instead of showing it on light paper. */
@@ -62,6 +63,7 @@ export const DEFAULTS: Prefs = {
 	"overview.localWeather": true,
 	// Unused while unanswered (see useTemperatureUnit).
 	"overview.temperatureUnit": "celsius",
+	"overview.lifeCards": true,
 	"mail.remoteImages": false,
 	"mail.forceDark": true,
 	"mail.undoMs": 5000,

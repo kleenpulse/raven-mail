@@ -14,6 +14,7 @@ import { ThreadsRadar } from "@/components/overview/threads-radar";
 import { DailyBrief } from "@/components/overview/daily-brief";
 import { ReplyDebtCard } from "@/components/overview/reply-debt-card";
 import { FollowUpsCard } from "@/components/overview/follow-ups-card";
+import { LifeCards } from "@/components/overview/life-cards";
 import { OrbitCard } from "@/components/overview/orbit-card";
 import { BoardGrid } from "@/components/overview/board-grid";
 import { OverviewSearch } from "@/components/overview/overview-search";
@@ -186,6 +187,7 @@ export function OverviewBoard() {
 								<p className="-mb-1 font-mono text-[11px] text-ink-2">Based on the latest 1,500 messages per folder.</p>
 							)}
 							{/* Pinned above the board: it shows nothing when no reminder is set, so it cannot hold a place on the grid. */}
+							<LifeCards i={1} />
 							<FollowUpsCard i={1} />
 							<BoardGrid tiles={tiles} />
 						</>
