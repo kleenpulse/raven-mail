@@ -1,7 +1,7 @@
 import { DEFAULT_TIMEFRAME } from "@/lib/jev/ask/catalog";
 import { explicitTimeframe } from "@/lib/jev/ask/timeframe";
 import type { PersonRef } from "@/lib/insights/types";
-import type { AskPlan, Intent, Scope } from "@/lib/jev/ask/types";
+import type { AskPlan, Intent, Scope, Timeframe } from "@/lib/jev/ask/types";
 
 /** Ordered: the first matching rule wins ("who owes me a reply" must not read as needs_reply). */
 const RULES: [RegExp, Intent][] = [
@@ -82,7 +82,7 @@ function scopeFor(question: string, intent: Intent): Scope {
 }
 
 /** Free fallback when Jev isn't configured (or fails): regex intent table + fuzzy sender. */
-export function heuristicPlan(question: string, senders: PersonRef[]): AskPlan {
+export function heuristicPlan(question: string, senders: PersonRef[], fallbackTimeframe?: Timeframe): AskPlan {
   const matched = RULES.find(([re]) => re.test(question));
   const sender = matchSender(question, senders);
   const senderDrop = sender ? sender.sender.name.split(/\s+/).concat(sender.sender.address.split(/[@.]/)) : [];
@@ -104,7 +104,7 @@ export function heuristicPlan(question: string, senders: PersonRef[]): AskPlan {
     confidence = 0.3;
   }
 
-  const timeframe = explicitTimeframe(question) ?? DEFAULT_TIMEFRAME[intent];
+  const timeframe = explicitTimeframe(question) ?? fallbackTimeframe ?? DEFAULT_TIMEFRAME[intent];
   return {
     intent,
     intentConfidence: confidence,
@@ -120,14 +120,14 @@ export function heuristicPlan(question: string, senders: PersonRef[]): AskPlan {
 }
 
 /** A suggestion chip already knows its intent; only time range, contact and keywords come from the text. */
-export function forcePlan(question: string, intent: Intent, senders: PersonRef[]): AskPlan {
-  const heuristic = heuristicPlan(question, senders);
+export function forcePlan(question: string, intent: Intent, senders: PersonRef[], fallbackTimeframe?: Timeframe): AskPlan {
+  const heuristic = heuristicPlan(question, senders, fallbackTimeframe);
   return {
     ...heuristic,
     intent,
     intentConfidence: 1,
     alternatives: [],
-    timeframe: explicitTimeframe(question) ?? DEFAULT_TIMEFRAME[intent],
+    timeframe: explicitTimeframe(question) ?? fallbackTimeframe ?? DEFAULT_TIMEFRAME[intent],
     scope: intent === "awaiting_others" ? "sent" : heuristic.scope,
     source: "forced",
   };

@@ -1,3 +1,4 @@
+import { parseCommand } from "@/lib/jev/ask/command";
 import { heuristicPlan } from "@/lib/jev/ask/heuristic-plan";
 
 const LEADS = /^(who|whom|whose|what|which|when|where|why|how|is|are|was|were|do|does|did|can|could|should|would|will|any|anything|show|find|list|tell|give)\b/i;
@@ -13,6 +14,7 @@ export function looksLikeQuestion(text: string): boolean {
   const words = t.split(/\s+/).length;
   // "show" or "find" alone is still someone looking for a command.
   if (words >= 2 && LEADS.test(t)) return true;
+  if (parseCommand(t)) return true;
   if (words < 3) return false;
   const { intent } = heuristicPlan(t, []);
   return intent !== "find_topic" && intent !== "other";

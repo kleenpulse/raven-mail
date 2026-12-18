@@ -14,7 +14,7 @@ import { useFolders } from "@/hooks/use-mail";
 import { useRuleActions, useRuleEvents, useRules } from "@/hooks/use-rules";
 import { toApiError } from "@/lib/api-error";
 import { formatRelative } from "@/lib/format";
-import { RULE_ACTIONS, RULE_CRITERIA_MAX, RUN_RECENT, type PreviewItem, type RuleAction, type RuleDTO } from "@/lib/rules/types";
+import { RULE_ACTIONS, RULE_CRITERIA_MAX, RUN_RECENT, ruleActionFrom, type PreviewItem, type RuleAction, type RuleDTO } from "@/lib/rules/types";
 import { cn } from "@/lib/utils";
 import { engineName } from "@/lib/jev/engines";
 
@@ -190,7 +190,7 @@ export function NewRuleRow() {
 	const { create, preview } = useRuleActions();
 	const id = React.useId();
 	const [criteria, setCriteria] = React.useState(() => params.get("rule")?.slice(0, RULE_CRITERIA_MAX) ?? "");
-	const [action, setAction] = React.useState<RuleAction>("archive");
+	const [action, setAction] = React.useState<RuleAction>(() => ruleActionFrom(params.get("action")));
 	const [folder, setFolder] = React.useState("");
 	const [busy, setBusy] = React.useState<"preview" | "save" | null>(null);
 	const [result, setResult] = React.useState<{ key: string; items: PreviewItem[] } | null>(null);

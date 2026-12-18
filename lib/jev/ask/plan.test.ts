@@ -208,6 +208,25 @@ describe("planAsk timeframe", () => {
 		useJev({ intent: { choice: "unread_summary" }, timeframe: {} });
 		expect((await planAsk(ask("catch-up please"), senders, testJev())).timeframe).toBe("today");
 	});
+
+	test("a fallback range replaces only the intent's default", async () => {
+		const any = { fallbackTimeframe: "any" as const };
+		useJev({ intent: { choice: "unread_summary" }, timeframe: { choice: "any" } });
+		expect((await planAsk(ask("catch-up please"), senders, testJev(), undefined, any)).timeframe).toBe("any");
+		expect((await planAsk(ask("catch-up please"), senders, testJev())).timeframe).toBe("today");
+
+		useJev({ intent: { choice: "unread_summary" }, timeframe: { choice: "this_month" } });
+		expect((await planAsk(ask("catch-up please"), senders, testJev(), undefined, any)).timeframe).toBe("this_month");
+		expect((await planAsk(ask("what came in yesterday"), senders, testJev(), undefined, any)).timeframe).toBe("yesterday");
+	});
+
+	test("the fallback range reaches the keyword planner and forced intents", async () => {
+		expect((await planAsk(ask("unread"), senders, null, undefined, { fallbackTimeframe: "any" })).timeframe).toBe("any");
+		expect((await planAsk(ask("unread"), senders, null)).timeframe).toBe("today");
+		expect((await planAsk({ question: "", forcedIntent: "unread_summary" }, senders, null, undefined, { fallbackTimeframe: "any" })).timeframe).toBe("any");
+		expect(heuristicPlan("unread today", senders, "any").timeframe).toBe("today");
+		expect(forcePlan("this week", "receipts", senders, "any").timeframe).toBe("this_week");
+	});
 });
 
 describe("planAsk sender", () => {

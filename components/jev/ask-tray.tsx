@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUp, Clock3, Inbox, Loader2, MailQuestion, Paperclip, Sparkles, Timer, Trash2, X } from "lucide-react";
+import { confirmOnEnter } from "@/components/jev/ask-confirm";
 import { useAskStore } from "@/components/jev/ask-store";
 import { AnswerCard, StageTrail } from "@/components/jev/ask-answer";
 import { useAsk, type AskOptions } from "@/components/jev/use-ask";
@@ -245,6 +246,7 @@ export function AskTray() {
 						ref={inputRef}
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
+						onKeyDown={confirmOnEnter}
 						placeholder="Ask about your inbox…"
 						aria-label={`Ask ${name}`}
 						autoComplete="off"

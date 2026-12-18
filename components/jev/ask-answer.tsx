@@ -3,6 +3,7 @@
 import type * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, CornerDownRight, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AskActionPanel } from "@/components/jev/ask-action";
 import { useAskStore, type AskTurn } from "@/components/jev/ask-store";
 import type { AskOptions } from "@/components/jev/use-ask";
 import { INTENT_META } from "@/lib/jev/ask/catalog";
@@ -215,6 +216,8 @@ export function AnswerCard({
 					{answer.sentence}
 				</p>
 			)}
+
+			{answer.action && <AskActionPanel turn={turn} action={answer.action} onAsk={onAsk} onNavigate={onNavigate} />}
 
 			{answer.viz && <Bars viz={answer.viz} />}
 

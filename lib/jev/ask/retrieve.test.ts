@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { computeOverview, enrichSnapshot } from "@/lib/insights/metrics";
-import { execute, type AskContext } from "@/lib/jev/ask/retrieve";
+import { execute, honorsAge, type AskContext } from "@/lib/jev/ask/retrieve";
 import { forcePlan, heuristicPlan } from "@/lib/jev/ask/heuristic-plan";
 import { smartChips } from "@/lib/jev/ask/chips";
 import type { EnvelopeRow, Snapshot } from "@/lib/insights/types";
@@ -134,6 +134,141 @@ describe("execute", () => {
     const { composed } = answer("anything about kangaroos");
     expect(composed.empty).toBe(true);
     expect(composed.headline).toBe("Nothing matches “kangaroos”");
+  });
+});
+
+describe("olderThanDays", () => {
+  const DAY = 24 * HOUR;
+  const stripe = { name: "Stripe", address: "receipts@stripe.example" };
+  const aged = () => [
+    row({ folder: "inbox", from: stripe, date: NOW - 14 * DAY - 1, subject: "Your receipt, just past two weeks" }),
+    row({ folder: "inbox", from: stripe, date: NOW - 14 * DAY, subject: "Your receipt, two weeks to the millisecond" }),
+    row({ folder: "inbox", from: stripe, date: NOW - 20 * DAY, subject: "Your receipt, twenty days" }),
+  ];
+
+  test("keeps only mail older than the cut, and mail exactly that old stays out", () => {
+    const { ctx, senders } = context("receipts", aged);
+    const plan = { ...heuristicPlan("receipts", senders, "any"), olderThanDays: 14 };
+    const exec = execute(plan, ctx);
+    expect(exec.candidates.map((r) => r.subject)).toEqual(["Your receipt, just past two weeks", "Your receipt, twenty days"]);
+  });
+
+  test("without it, every receipt in the window counts", () => {
+    const { ctx, senders } = context("receipts", aged);
+    expect(execute(heuristicPlan("receipts", senders, "any"), ctx).candidates).toHaveLength(4);
+  });
+
+  test("the cut is a length of time, so the zone does not move it", () => {
+    uid = 1;
+    const snapshot: Snapshot = {
+      v: 1,
+      account: ME.address,
+      fetchedAt: NOW,
+      days: 30,
+      inbox: { path: "INBOX", unseen: 0, total: 3 },
+      sent: { path: "Sent" },
+      truncated: false,
+      rows: aged(),
+    };
+    for (const tz of ["UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+      const { rows, local, today } = enrichSnapshot(snapshot, { now: NOW, tz });
+      const overview = computeOverview(snapshot, { now: NOW, tz, self: [ME.address] });
+      const plan = { ...heuristicPlan("receipts", [], "any"), olderThanDays: 14 };
+      const exec = execute(plan, { now: NOW, today, local, rows, overview, extraRows: [], question: "receipts" });
+      expect(exec.candidates).toHaveLength(2);
+    }
+  });
+
+  test("threads that need a reply honor it too", () => {
+    const { ctx, senders } = context("who's waiting on my reply");
+    const plan = heuristicPlan("who's waiting on my reply", senders);
+    expect(execute(plan, ctx).compose([]).empty).toBe(false);
+    expect(execute({ ...plan, olderThanDays: 1 }, ctx).compose([]).empty).toBe(true);
+  });
+
+  test("mailbox-wide topic hits are cut by age as well", () => {
+    const { ctx, senders } = context("roadmap");
+    const fresh = ctx.rows.find((r) => r.subject === "Q3 roadmap sign-off?")!;
+    const old = { ...fresh, uid: 900, id: "inbox:900", messageId: "<old@nw>", date: NOW - 90 * DAY };
+    const plan = { ...heuristicPlan("roadmap", senders, "any"), olderThanDays: 14 };
+    const exec = execute(plan, { ...ctx, extraRows: [fresh, old] });
+    expect(exec.candidates.map((r) => r.uid)).toEqual([900]);
+  });
+
+  test("intents with no date frame do not take an age", () => {
+    for (const intent of ["volume_stats", "response_time", "top_contacts", "help"] as const) {
+      expect(honorsAge(intent, false)).toBe(false);
+      expect(honorsAge(intent, true)).toBe(false);
+    }
+    expect(honorsAge("newsletters", false)).toBe(false);
+    expect(honorsAge("newsletters", true)).toBe(true);
+    expect(honorsAge("receipts", false)).toBe(true);
+  });
+});
+
+describe("targets", () => {
+  const DAY = 24 * HOUR;
+  const list = (name: string, address: string, extra: Partial<EnvelopeRow> = {}) =>
+    row({ folder: "inbox", from: { name, address }, date: NOW - 10 * HOUR, listUnsubscribe: "<mailto:u@x>", autoSubmitted: true, ...extra });
+
+  test("a list intent hands over every matched row, not the eight it shows", () => {
+    const stripe = { name: "Stripe", address: "receipts@stripe.example" };
+    const many = () => Array.from({ length: 12 }, (_, i) => row({ folder: "inbox", from: stripe, date: NOW - (i + 2) * DAY, subject: `Your receipt #${i}` }));
+    const { ctx, senders } = context("receipts", many);
+    const exec = execute(heuristicPlan("receipts", senders, "any"), ctx);
+    const composed = exec.compose(exec.candidates.map((r) => ({ row: r })));
+    expect(composed.evidence).toHaveLength(8);
+    expect(composed.targets?.()).toHaveLength(13);
+  });
+
+  test("rows ranked low are left out", () => {
+    const { ctx, senders } = context("roadmap");
+    const exec = execute(heuristicPlan("roadmap", senders, "any"), ctx);
+    const composed = exec.compose(exec.candidates.map((r) => ({ row: r, low: true })));
+    expect(composed.targets?.()).toEqual([]);
+  });
+
+  test("newsletters hand over the mail itself, inside the plan's bounds", () => {
+    const lists = () => [
+      list("OPay", "news@opay.example", { subject: "OPay weekly" }),
+      list("Figma", "hello@figma.example", { subject: "Figma digest", date: NOW - 20 * DAY }),
+    ];
+    const { ctx, senders } = context("newsletters", lists);
+    const plan = forcePlan("newsletters", "newsletters", senders, "any");
+    const all = execute(plan, ctx).compose([]).targets?.() ?? [];
+    expect(all.map((r) => r.subject).sort()).toEqual(["Figma digest", "OPay weekly"]);
+    expect(all.every((r) => r.folder === "inbox" && r.bucket === "newsletters")).toBe(true);
+    const old = execute({ ...plan, olderThanDays: 14 }, ctx).compose([]).targets?.() ?? [];
+    expect(old.map((r) => r.subject)).toEqual(["Figma digest"]);
+  });
+
+  test("answers that are not a list of mail have no targets", () => {
+    for (const question of ["How fast do I reply?", "Who emails me most?", "How much mail did I get this week?", "What can you do?", "Who's waiting on my reply?"]) {
+      const { composed } = answer(question);
+      expect(composed.targets).toBeUndefined();
+    }
+  });
+
+  test("a command keeps mailbox-wide topic hits inside its time range", () => {
+    const { ctx, senders } = context("roadmap this week");
+    const fresh = ctx.rows.find((r) => r.subject === "Q3 roadmap sign-off?")!;
+    const old = { ...fresh, uid: 901, id: "inbox:901", messageId: "<older@nw>", date: NOW - 90 * DAY, local: ctx.local(NOW - 90 * DAY) };
+    const plan = heuristicPlan("roadmap this week", senders, "any");
+    const question = execute(plan, { ...ctx, extraRows: [old] });
+    expect(question.candidates.map((r) => r.uid)).toContain(901);
+    const command = execute(plan, { ...ctx, extraRows: [old], command: true });
+    expect(command.candidates.map((r) => r.uid)).not.toContain(901);
+  });
+
+  test("an age alone sweeps the Inbox for a command, and only for a command", () => {
+    const olds = () => [row({ folder: "inbox", from: maya, date: NOW - 10 * DAY, subject: "Old hello" }), row({ folder: "sent", from: ME, to: [maya], date: NOW - 10 * DAY, subject: "Old reply" })];
+    const { ctx, senders } = context("", olds);
+    const plan = { ...heuristicPlan("", senders, "any"), olderThanDays: 7 };
+    expect(execute(plan, ctx).compose([]).targets).toBeUndefined();
+    const exec = execute(plan, { ...ctx, command: true });
+    const composed = exec.compose(exec.candidates.map((r) => ({ row: r })));
+    expect(composed.headline).toBe("1 email older than 7 days");
+    expect(composed.targets?.().map((r) => r.subject)).toEqual(["Old hello"]);
   });
 });
 

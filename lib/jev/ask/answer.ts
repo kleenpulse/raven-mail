@@ -1,6 +1,8 @@
 import { person, type EnrichedRow } from "@/lib/insights/metrics";
 import type { PersonRef } from "@/lib/insights/types";
 import { INTENT_META, SUGGESTED_INTENTS } from "@/lib/jev/ask/catalog";
+import type { Proposal } from "@/lib/jev/ask/act";
+import { plural } from "@/lib/jev/ask/format";
 import type { Composed } from "@/lib/jev/ask/retrieve";
 import { timeframeLabel } from "@/lib/jev/ask/timeframe";
 import type { AskAnswer, AskPlan, Intent } from "@/lib/jev/ask/types";
@@ -45,6 +47,7 @@ function searchedLabel(plan: AskPlan, widened: boolean): string {
   const scope = plan.scope === "sent" ? "Sent" : plan.scope === "all" ? "Inbox + Sent" : "Inbox";
   const parts = [widened ? "Whole Inbox" : scope, timeframeLabel(plan.timeframe)];
   if (plan.sender) parts.push(`${plan.scope === "sent" ? "to" : "from"} ${plan.sender.address}`);
+  if (plan.olderThanDays) parts.push(`older than ${plan.olderThanDays} ${plural(plan.olderThanDays, "day")}`);
   if (plan.unreadOnly) parts.push("unread");
   if (plan.keywords.length && (plan.intent === "find_topic" || plan.intent === "other")) {
     parts.push(`“${plan.keywords.join(" ")}”`);
@@ -53,8 +56,26 @@ function searchedLabel(plan: AskPlan, widened: boolean): string {
   return parts.join(" · ");
 }
 
-export function finalize(plan: AskPlan, question: string, composed: Composed, widened: boolean): AskAnswer {
-  const unsure = plan.intent === "other" || plan.intentConfidence < 0.5;
+export function finalize(plan: AskPlan, question: string, composed: Composed, widened: boolean, proposal?: Proposal): AskAnswer {
+  const shown = proposal
+    ? {
+        headline: proposal.headline,
+        sentence: proposal.sentence,
+        evidence: [],
+        openInMail: composed.openInMail,
+        empty: !proposal.action,
+        ...(proposal.action ? { action: proposal.action } : {}),
+      }
+    : {
+        headline: composed.headline,
+        sentence: composed.sentence,
+        evidence: composed.evidence,
+        viz: composed.viz,
+        stats: composed.stats,
+        openInMail: composed.openInMail,
+        empty: composed.empty,
+      };
+  const unsure = !proposal?.refused && (plan.intent === "other" || plan.intentConfidence < 0.5);
   const options: Intent[] = unsure
     ? (plan.alternatives.length ? plan.alternatives.map((a) => a.intent) : SUGGESTED_INTENTS)
         .filter((i) => i !== plan.intent && INTENT_META[i].example)
@@ -63,17 +84,19 @@ export function finalize(plan: AskPlan, question: string, composed: Composed, wi
   return {
     id: crypto.randomUUID(),
     question,
-    ...composed,
+    ...shown,
     plan,
     confidence: plan.intentConfidence,
     clarify: options.length
       ? { question: "Not quite? Try one of these:", options: options.map((i) => ({ label: INTENT_META[i].example, intent: i })) }
       : undefined,
-    followUps: INTENT_META[plan.intent].related
-      .map((i) => INTENT_META[i].example)
-      .filter(Boolean)
-      .slice(0, 3),
-    searched: searchedLabel(plan, widened),
+    followUps: proposal?.refused
+      ? []
+      : INTENT_META[plan.intent].related
+          .map((i) => INTENT_META[i].example)
+          .filter(Boolean)
+          .slice(0, 3),
+    searched: proposal?.refused ? "Nothing" : searchedLabel(plan, widened),
     narration: null,
   };
 }

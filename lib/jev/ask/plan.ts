@@ -32,13 +32,17 @@ export async function planAsk(
   senders: PersonRef[],
   jev: Jev | null,
   signal?: AbortSignal,
-  { arbitration = ARBITRATION, intentPower = INTENT_POWER }: { arbitration?: ArbitrationThresholds; intentPower?: number } = {},
+  {
+    arbitration = ARBITRATION,
+    intentPower = INTENT_POWER,
+    fallbackTimeframe,
+  }: { arbitration?: ArbitrationThresholds; intentPower?: number; fallbackTimeframe?: Timeframe } = {},
 ): Promise<AskPlan> {
   if (request.forcedIntent) {
-    const plan = forcePlan(request.question, request.forcedIntent, senders);
+    const plan = forcePlan(request.question, request.forcedIntent, senders, fallbackTimeframe);
     return request.filter ? { ...plan, filter: request.filter } : plan;
   }
-  const heuristic = heuristicPlan(request.question, senders);
+  const heuristic = heuristicPlan(request.question, senders, fallbackTimeframe);
   if (!jev) return heuristic;
 
   const pool = senders.slice(0, SENDER_POOL);
@@ -114,7 +118,7 @@ export async function planAsk(
     const jevTimeframe = answers.timeframe?.choice as Timeframe | undefined;
     const timeframe =
       explicitTimeframe(request.question) ??
-      (jevTimeframe && jevTimeframe !== "any" ? jevTimeframe : DEFAULT_TIMEFRAME[intent]);
+      (jevTimeframe && jevTimeframe !== "any" ? jevTimeframe : (fallbackTimeframe ?? DEFAULT_TIMEFRAME[intent]));
 
     const scopeChoice = answers.scope?.choice;
     return {
