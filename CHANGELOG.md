@@ -23,8 +23,9 @@ as you work — it ships inside the app.
   30 days of Inbox and Sent, and the last 14 days for open items. A
   reply time shows how many replies it comes from, and with fewer
   than 2 it shows no time. Newsletters and other automated senders
-  get a shorter page. Older mail is not counted, so use "Search all
-  mail" on the page to find it.
+  get a shorter page. Older mail and other folders are not counted.
+  "Search the Inbox" on the page looks for them in the Inbox, and
+  in Mail you can pick another folder and search there.
 - Triage run: clear your Inbox one email at a time. Press T, or the
   bolt button above the Inbox. Raven shows one email on a full screen
   with a move already picked: Archive, Keep or Reply later. Press

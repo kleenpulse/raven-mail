@@ -183,7 +183,7 @@ describe("a person page", () => {
 		expect(within(list).getByText("1 email between you · they wrote last")).toBeTruthy();
 		expect(within(list).getByText("4 emails between you · you wrote last")).toBeTruthy();
 		expect(within(list).getByRole("img", { name: "Unread" })).toBeTruthy();
-		expect(within(list).getByRole("link", { name: "Search all mail" }).getAttribute("href")).toBe("/mail?q=maya%40northwind.example");
+		expect(within(list).getByRole("link", { name: "Search the Inbox" }).getAttribute("href")).toBe("/mail?q=maya%40northwind.example");
 	});
 
 	test("a cut list says it shows the newest ones", async () => {
@@ -262,7 +262,7 @@ describe("a person page", () => {
 		expect(screen.getByRole("heading", { name: "sam@nowhere.example" })).toBeTruthy();
 		expect(screen.getAllByText("sam@nowhere.example")).toHaveLength(1);
 		expect(screen.queryByText("Sam")).toBeNull();
-		expect(href("Search all mail")).toBe("/mail?q=sam%40nowhere.example");
+		expect(href("Search the Inbox")).toBe("/mail?q=sam%40nowhere.example");
 		expect(screen.queryByRole("region", { name: "Numbers for the last 30 days" })).toBeNull();
 		expect(screen.queryByText("Conversations")).toBeNull();
 	});
