@@ -109,6 +109,16 @@ export const SETTINGS: SettingEntry[] = [
 		prefs: ["overview.temperatureUnit"],
 	},
 	{
+		id: "life-cards",
+		section: "appearance",
+		card: "Overview",
+		label: "Packages, Flights and Bills",
+		description:
+			"Show a card at the top of the Overview for each package, flight and bill found in your Inbox. Raven reads them from the mail itself and looks nothing up outside the app. Turning this on again also brings back cards you hid.",
+		keywords: "life cards package parcel delivery shipping flight trip travel bill invoice due payment",
+		prefs: ["overview.lifeCards"],
+	},
+	{
 		id: "remote-images",
 		section: "mail",
 		card: "Reading",

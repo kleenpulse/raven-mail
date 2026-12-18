@@ -39,6 +39,26 @@ function addr(address: string, name?: string): MailAddress {
   return name ? { address, name } : { address };
 }
 
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function withMarkup(text: string, data: Record<string, unknown>): string {
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json">${json}</script><p>${text}</p>`;
+}
+
 function preview(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 220);
 }
@@ -108,7 +128,71 @@ function seedMessage(input: SeedInput): MailMessage {
 }
 
 function seed(now: number): DevDb {
+  const flightDay = new Date(now + 6 * 86_400_000).toISOString().slice(0, 10);
+  const parcelDay = new Date(now + 2 * 86_400_000).toISOString().slice(0, 10);
+  const billDue = new Date(now + 9 * 86_400_000);
+  const billDay = `${billDue.getUTCDate()} ${MONTHS[billDue.getUTCMonth()]} ${billDue.getUTCFullYear()}`;
   const messages: MailMessage[] = [
+    seedMessage({
+      uid: 104,
+      folder: "INBOX",
+      subject: "Your headphones are on the way",
+      from: addr("orders@soundhouse.example", "Soundhouse"),
+      date: hoursAgo(now, 5),
+      text: "Good news. Your Aria wireless headphones left our warehouse today.\n\nOrder SH-48213. Carried by Swiftline.",
+      html: withMarkup("Good news. Your Aria wireless headphones left our warehouse today.", {
+        "@context": "http://schema.org",
+        "@type": "ParcelDelivery",
+        trackingNumber: "SL4482019375GB",
+        carrier: { "@type": "Organization", name: "Swiftline" },
+        expectedArrivalUntil: parcelDay,
+        itemShipped: { "@type": "Product", name: "Aria wireless headphones" },
+        partOfOrder: { "@type": "Order", orderNumber: "SH-48213", orderStatus: "http://schema.org/OrderInTransit" },
+      }),
+      seen: true,
+    }),
+    seedMessage({
+      uid: 105,
+      folder: "INBOX",
+      subject: "Your Soundhouse order has shipped",
+      from: addr("orders@soundhouse.example", "Soundhouse"),
+      date: hoursAgo(now, 9),
+      text: "Thanks for shopping with us. Your order is packed and has left the shelf.\n\nOrder number: SH-48213\n\nWe will send the tracking details when the carrier picks it up.",
+      seen: true,
+    }),
+    seedMessage({
+      uid: 103,
+      folder: "INBOX",
+      subject: "Your booking is confirmed: London to New York",
+      from: addr("bookings@northwindair.example", "Northwind Air"),
+      date: hoursAgo(now, 20),
+      text: "Thanks for booking with Northwind Air. Your e-ticket is attached to your booking.\n\nCheck in opens 24 hours before you fly.",
+      html: withMarkup("Thanks for booking with Northwind Air. Check in opens 24 hours before you fly.", {
+        "@context": "http://schema.org",
+        "@type": "FlightReservation",
+        reservationNumber: "K7RQ2M",
+        reservationStatus: "http://schema.org/ReservationConfirmed",
+        reservationFor: {
+          "@type": "Flight",
+          flightNumber: "417",
+          airline: { "@type": "Airline", name: "Northwind Air", iataCode: "NW" },
+          departureAirport: { "@type": "Airport", iataCode: "LHR" },
+          arrivalAirport: { "@type": "Airport", iataCode: "JFK" },
+          departureTime: `${flightDay}T10:25:00+00:00`,
+          arrivalTime: `${flightDay}T13:40:00-05:00`,
+        },
+      }),
+      seen: true,
+    }),
+    seedMessage({
+      uid: 102,
+      folder: "INBOX",
+      subject: "Your electricity bill is ready",
+      from: addr("billing@brightgrid.example", "Brightgrid Energy"),
+      date: hoursAgo(now, 28),
+      text: `Your latest electricity bill is ready.\n\nAmount due: £82.10\nDue date: ${billDay}\n\nYou can see the full bill in your account.`,
+      seen: true,
+    }),
     seedMessage({
       uid: 101,
       folder: "INBOX",

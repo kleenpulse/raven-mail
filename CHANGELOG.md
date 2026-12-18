@@ -13,6 +13,7 @@ as you work — it ships inside the app.
 
 ### Added
 
+- Packages, flights and bills on the Overview: when a mail in your Inbox is about a package, a flight or a bill, Raven shows a card for it at the top of the Overview. A package card shows if it is on the way or delivered, with the tracking number. A flight card shows the flight, the airports and the departure time. A bill card shows the amount and the day it is due. Each card repeats what the mail says, shows the address the mail really came from, and opens the mail in one click. Raven looks nothing up outside the app and never shows a link from the mail. Cards go away on their own after the flight has left, the package has arrived or the bill is past due. You can hide a card, or turn them all off in Settings, under Appearance.
 - Raven bar (desktop app): press Alt+Shift+Space in any app, or
   Option+Shift+Space on a Mac, and a small bar opens on top of what
   you are doing. Type a name to open that person's page or write to

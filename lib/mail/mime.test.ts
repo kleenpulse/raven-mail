@@ -63,6 +63,13 @@ describe("structure", () => {
     expect(pickTextPart({ type: "text/plain", encoding: "8bit" })?.key).toBe("1");
     expect(pickTextPart({ type: "image/png", parameters: { name: "x.png" } })).toBeNull();
   });
+
+  test("pickTextPart can be asked for the HTML part first, and falls back to plain", () => {
+    expect(pickTextPart(alternative, "text/html")?.type).toBe("text/html");
+    expect(pickTextPart(alternative, "text/plain")?.type).toBe("text/plain");
+    expect(pickTextPart({ type: "text/plain", encoding: "8bit" }, "text/html")).toEqual({ key: "1", type: "text/plain", encoding: "8bit", charset: "utf-8" });
+    expect(pickTextPart({ type: "image/png", parameters: { name: "x.png" } }, "text/html")).toBeNull();
+  });
 });
 
 describe("attached messages", () => {

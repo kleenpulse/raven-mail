@@ -103,14 +103,18 @@ export function hasCalendarInvite(root: MimeNode | undefined): boolean {
   });
 }
 
-export function pickTextPart(root: MimeNode | undefined): TextPartRef | null {
+export function pickTextPart(
+  root: MimeNode | undefined,
+  prefer: TextPartRef["type"] = "text/plain",
+): TextPartRef | null {
   if (!root) return null;
   const candidates = leaves(root).filter(
     (n) => n.disposition?.toLowerCase() !== "attachment" && !filenameOf(n),
   );
+  const other = prefer === "text/plain" ? "text/html" : "text/plain";
   const pick =
-    candidates.find((n) => n.type.toLowerCase() === "text/plain") ??
-    candidates.find((n) => n.type.toLowerCase() === "text/html");
+    candidates.find((n) => n.type.toLowerCase() === prefer) ??
+    candidates.find((n) => n.type.toLowerCase() === other);
   if (!pick) return null;
   const single = !root.childNodes?.length;
   return {
