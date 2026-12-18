@@ -1,4 +1,4 @@
-import { app, Menu, nativeImage, Tray } from "electron";
+import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from "electron";
 import { join } from "node:path";
 
 /*
@@ -15,6 +15,7 @@ export type TrayActions = {
 	checkForUpdates?: () => void;
 	/** "Restart to update" or the release page, when there's an update to act on. */
 	update?: () => { label: string; click: () => void } | null;
+	bar?: () => MenuItemConstructorOptions[];
 	quit(): void;
 };
 
@@ -31,6 +32,7 @@ export function createTray(actions: TrayActions): RavenTray {
 			Menu.buildFromTemplate([
 				{ label: "Open Raven", click: actions.open },
 				...(update ? [{ label: update.label, click: update.click }] : []),
+				...(actions.bar?.() ?? []),
 				{ type: "separator" },
 				{ label: KEEP_RUNNING_LABEL, type: "checkbox", checked: actions.keepRunning(), click: (item) => actions.setKeepRunning(item.checked) },
 				...(actions.checkForUpdates ? [{ label: CHECK_FOR_UPDATES_LABEL, click: actions.checkForUpdates }] : []),

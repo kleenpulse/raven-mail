@@ -13,7 +13,7 @@ This folder holds the desktop app for Windows, macOS and Linux. It's built with 
 | `bun run desktop:forget-links` | Windows only. Removes what preview runs left behind: "Raven Preview" in the email app picker, `raven://` when preview holds it, and the Start menu shortcut Electron made for `electron.exe`. An installed Raven keeps its own. |
 | `bun run desktop:typecheck` | Type-checks this folder. |
 
-Set `RAVEN_DEBUG_PORT=9222` to open the Chrome DevTools Protocol on that port (dev and preview only).
+Set `RAVEN_DEBUG_PORT=9222` to open the Chrome DevTools Protocol on that port (dev and preview only). Set `RAVEN_BAR_PIN=1` to open the Raven bar at start and keep it open when it loses focus (dev and preview only).
 
 On Windows, dev and preview use their own app ID (`io.github.kleenpulse.raven.dev`, `.preview`). Windows takes the taskbar icon from a Start menu shortcut with the window's app ID, and Electron makes one for `electron.exe` the first time it shows a notification. With one shared ID, an installed Raven showed Electron's icon.
 
@@ -54,6 +54,17 @@ On Windows, dev and preview use their own app ID (`io.github.kleenpulse.raven.de
 - Cards you share to Slack, Discord or a webhook can't link to the app's own server, since it's only on your computer. So on desktop their links go to `https://raven-mail.vercel.app/open?to=<raven link>` (`LINK_BASE` in `shared.ts`, passed to the server as `RAVEN_LINK_BASE`). That page tries the `raven://` link, and has buttons to open it in Raven or in the browser, and a link to install Raven. It only passes on `raven://open/mail` and `raven://open/overview` links (`lib/desktop/open-link.ts`). Any Raven deployment serves `/open`. Webhook JSON also carries the raw link as `ravenLink`. The web app's cards don't change.
 - The macOS app declares both schemes (its URL types). That only says Raven can open them. The Linux `.desktop` file lists only `raven`: when you haven't picked an email app, Linux opens email links with any app that lists `mailto`, and Raven would take them without asking. On Linux, Electron finds its `.desktop` file through `desktopName` (`raven.desktop`), set when staging.
 
+## The Raven bar
+
+- A shortcut opens a small bar over any app: Alt+Shift+Space, or Option+Shift+Space on a Mac. Type a name, a few words or a question. Enter opens the pick in the main window. Escape or a click elsewhere closes the bar and clears the box.
+- "Raven bar shortcut" in the File menu (the Raven menu on macOS) and the tray menu has three choices and Off: Alt+Shift+Space, Alt+Shift+M and Ctrl+Shift+Space. Ctrl+Shift+Space is parameter hints in VS Code and smart completion in JetBrains editors, so pick it only if you don't use those. The choice is saved in `settings.json` as a name from that list (`BAR_SHORTCUTS` in `bar.ts`). "Open the Raven bar" in the same menus works with the shortcut off.
+- If another app has the keys, the system refuses them and Raven does not try again. The menu marks the choice "in use by another app". The first start shows one notification with the keys, or says they were taken.
+- The bar is a second window on the app's own `/bar` page (`bar-window.ts`). It has the main window's settings and its own preload (`bar-preload.ts`) with two calls, `act` and `hide`. It can't leave `/bar`, open a window, or use the main window's bridge. It isn't in the taskbar or the window switcher, and it doesn't keep the app running after the main window closes.
+- The page sends an action, not a place: a page by name, a message, a search, a person, a new email or a question (`BarAction` in `bridge.ts`). Main checks it, builds the path itself and passes it through `openPath`. A question is handed to the main window's own Ask, so a command still shows its list there and waits for a confirm.
+- Raven registers that one key combination and nothing else. It doesn't read the keyboard, and it never writes what you typed to the log.
+- Not tried on macOS or Linux. On macOS, showing the bar can bring the main window forward with it. On Linux under Wayland, Electron's system-wide shortcuts need the desktop's shortcuts portal, which Raven doesn't turn on; the tray menu's "Open the Raven bar" still works.
+- The design is in `docs/adr/0034-the-raven-bar-is-a-second-window-that-only-asks-the-main-window-to-act.md`.
+
 ## Updates and signing
 
 [RELEASING.md](RELEASING.md) has the whole story: cutting a release, the signing secrets and how to get them, and what updates on which system. In short:
@@ -84,12 +95,14 @@ The port is picked at random on first launch and kept in `desktop.json`. It's pa
 
 ## Security model
 
-- The window runs sandboxed and context-isolated, with no Node.js and no webviews. DevTools are off in installed builds.
+- The main window and the Raven bar's window run sandboxed and context-isolated, with no Node.js and no webviews. DevTools are off in installed builds.
 - The main window has one small preload (`preload.ts`). It gives the page `window.ravenDesktop` with these calls and nothing else:
   - `notifyNewMail(items, mailbox?)` asks for a new-mail notification. Main takes it only from the main window's top frame on the app's origin. It takes at most 50 items, each a numeric IMAP uid with a sender and subject cut to 200 characters. `mailbox` is sent when more than one is signed in: its 22-character key and its address on one line. Anything else is dropped (`bridge.ts`).
-  - `onOpen(callback)` gets a path in the app when you click a notification or a link. Main only sends `/overview`, or `/mail` with `folder`, `uid`, `mid`, `compose` or `acct` (the mailbox to open it in).
+  - `onOpen(callback)` gets a path in the app when you click a notification or a link. Main only sends `/overview`, `/people` with `a` (an address), or `/mail` with `folder`, `uid`, `mid`, `compose` or `q`. Each can carry `acct`, the mailbox to open it in.
+  - `ask.onAsk(callback)` says a question from the Raven bar is waiting, and `ask.take(account)` hands it over once. Main gives the question only to the mailbox it was typed for; another mailbox is told which one to switch to. A question nobody takes in 30 seconds is dropped.
   - `mailApp.status()` and `mailApp.claim()` say whether Raven opens email links, and ask for it. Main answers only the main window's top frame on the app's origin.
   - The preload has no Node.js. Child windows and email frames don't get it.
+- The Raven bar's window has its own preload (`bar-preload.ts`): `window.ravenBar` with `act(action)` and `hide()`. Main takes those only from the bar window's top frame on `/bar`, and takes the main window's calls only from the main window.
 - Links to other sites, `mailto:` and `tel:` open in the system's apps. Other schemes are dropped.
 - Only a few permissions are granted, and only to the app's own pages: copying to the clipboard, full screen and saving files. Location is refused: Electron's location service needs a Google API key. So on desktop the weather asks you to type a city, and the local server looks it up with Open-Meteo.
 - Every response from the local server gets a Content Security Policy (`csp.ts`), in preview and installed builds. Scripts, plugins, frames and fetches must come from the app itself, and other pages can't frame it. It can't block inline scripts yet: Next's page data and the theme script are inline, and nonces would need middleware. It also lets images load from any site, because emails show remote images once you allow them. `desktop:dev` runs without it, since `next dev` needs `eval` and a websocket.

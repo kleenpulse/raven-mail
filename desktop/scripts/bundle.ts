@@ -18,6 +18,7 @@ async function bundle(entry: string, outDir: string, naming: string, external: s
 export async function bundleMain(root: string, outDir: string, manifest: Record<string, unknown> = { name: "raven-dev", productName: "Raven" }): Promise<void> {
 	await bundle(join(root, "desktop", "main.ts"), outDir, "main.js", ["electron"]);
 	await bundle(join(root, "desktop", "preload.ts"), outDir, "preload.js", ["electron"]);
+	await bundle(join(root, "desktop", "bar-preload.ts"), outDir, "bar-preload.js", ["electron"]);
 	for (const icon of APP_ICONS) copyFileSync(join(root, "desktop", "build", icon), join(outDir, icon));
 	writeFileSync(join(outDir, "package.json"), `${JSON.stringify({ ...manifest, main: "main.js" }, null, 2)}\n`);
 }

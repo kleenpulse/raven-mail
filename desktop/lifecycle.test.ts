@@ -53,11 +53,19 @@ describe("tray", () => {
 describe("settings", () => {
 	test("defaults: keep running, no hint yet", () => {
 		expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
-		expect(DEFAULT_SETTINGS).toEqual({ keepRunning: true, trayHintShown: false });
+		expect(DEFAULT_SETTINGS).toEqual({ keepRunning: true, trayHintShown: false, barShortcut: "alt-shift-space", barHintShown: false });
+	});
+
+	test("the Raven bar's shortcut is one of the known choices or off, never free text", () => {
+		expect(parseSettings('{"barShortcut":"alt-shift-m","barHintShown":true}')).toEqual({ ...DEFAULT_SETTINGS, barShortcut: "alt-shift-m", barHintShown: true });
+		expect(parseSettings('{"barShortcut":"off"}').barShortcut).toBe("off");
+		for (const bad of ['{"barShortcut":"Control+Alt+Delete"}', '{"barShortcut":"Alt+Shift+Space"}', '{"barShortcut":1}', '{"barShortcut":null}', '{"barShortcut":["off"]}', '{"barHintShown":"yes"}']) {
+			expect(parseSettings(bad)).toEqual(DEFAULT_SETTINGS);
+		}
 	});
 
 	test("keeps known keys of the right type, ignores the rest", () => {
-		expect(parseSettings('{"keepRunning":false,"trayHintShown":true,"extra":1}')).toEqual({ keepRunning: false, trayHintShown: true });
+		expect(parseSettings('{"keepRunning":false,"trayHintShown":true,"extra":1}')).toEqual({ ...DEFAULT_SETTINGS, keepRunning: false, trayHintShown: true });
 		expect(parseSettings('{"keepRunning":"no"}')).toEqual(DEFAULT_SETTINGS);
 		expect(parseSettings("not json")).toEqual(DEFAULT_SETTINGS);
 		expect(parseSettings("null")).toEqual(DEFAULT_SETTINGS);
@@ -78,9 +86,10 @@ describe("settings", () => {
 		const dir = mkdtempSync(join(tmpdir(), "raven-settings-"));
 		try {
 			expect(loadSettings(dir)).toEqual(DEFAULT_SETTINGS);
-			saveSettings(dir, { keepRunning: false, trayHintShown: true });
-			expect(loadSettings(dir)).toEqual({ keepRunning: false, trayHintShown: true });
-			expect(JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"))).toEqual({ keepRunning: false, trayHintShown: true });
+			const saved = { keepRunning: false, trayHintShown: true, barShortcut: "off" as const, barHintShown: true };
+			saveSettings(dir, saved);
+			expect(loadSettings(dir)).toEqual(saved);
+			expect(JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"))).toEqual(saved);
 			writeFileSync(join(dir, "settings.json"), "{broken");
 			expect(loadSettings(dir)).toEqual(DEFAULT_SETTINGS);
 		} finally {
