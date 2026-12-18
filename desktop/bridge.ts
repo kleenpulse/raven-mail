@@ -21,6 +21,10 @@ export const CHANNELS = {
 	titleBarColors: "raven:title-bar-colors",
 	/** page → main: open the app menu under the title bar's menu button (`MenuAnchor`). */
 	titleBarMenu: "raven:title-bar-menu",
+	barAct: "raven:bar-act",
+	barHide: "raven:bar-hide",
+	ask: "raven:ask",
+	askTake: "raven:ask-take",
 } as const;
 
 /** The title bar's background and the colour of the window's buttons on it, as `#rrggbb`. */
@@ -139,8 +143,9 @@ export function trustedSender(frame: SenderFrame | null | undefined, appOrigin: 
 }
 
 const OPEN_PARAMS: Record<string, ReadonlySet<string>> = {
-	"/mail": new Set(["folder", "uid", "mid", "compose", "acct"]),
-	"/overview": new Set(),
+	"/mail": new Set(["folder", "uid", "mid", "compose", "acct", "q"]),
+	"/overview": new Set(["acct"]),
+	"/people": new Set(["a", "acct"]),
 };
 
 /**
@@ -180,4 +185,96 @@ export function newMailNotice(items: readonly NewMail[], mailbox?: NewMailbox): 
 		return { title: item!.from || "New message", body: lines(item!.subject || "(no subject)") };
 	}
 	return { title: `${items.length} new messages`, body: lines([...new Set(items.map((item) => item.from).filter(Boolean))].slice(0, 3).join(", ")) };
+}
+
+export const MAX_QUERY = 200;
+export const MAX_QUESTION = 500;
+export const MAX_ADDRESS = 320;
+
+const BARE_ADDRESS = /^[^\s@<>",;]+@[^\s@<>",;]+$/;
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const BAR_PAGES = { mail: "/mail", overview: "/overview", people: "/people" } as const;
+
+export type BarPage = keyof typeof BAR_PAGES;
+
+export type BarAction =
+	| { kind: "open" }
+	| { kind: "page"; account: string; page: BarPage }
+	| { kind: "message"; account: string; folder: string; uid: string }
+	| { kind: "search"; account: string; query: string }
+	| { kind: "person"; account: string; address: string }
+	| { kind: "compose"; account: string; to?: string }
+	| { kind: "ask"; account: string; question: string };
+
+function line(value: unknown, max: number): string | null {
+	if (typeof value !== "string") return null;
+	const trimmed = value.trim();
+	if (!trimmed || trimmed.length > max || CONTROL.test(trimmed)) return null;
+	return trimmed;
+}
+
+function address(value: unknown): string | null {
+	const text = line(value, MAX_ADDRESS);
+	return text && BARE_ADDRESS.test(text) ? text : null;
+}
+
+export function parseAccount(payload: unknown): string | null {
+	return typeof payload === "string" && ACCOUNT.test(payload) ? payload : null;
+}
+
+export function parseBarAction(payload: unknown): BarAction | null {
+	if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+	const raw = payload as Record<string, unknown>;
+	if (raw.kind === "open") return { kind: "open" };
+	const account = parseAccount(raw.account);
+	if (!account) return null;
+	switch (raw.kind) {
+		case "page":
+			return typeof raw.page === "string" && Object.hasOwn(BAR_PAGES, raw.page) ? { kind: "page", account, page: raw.page as BarPage } : null;
+		case "message": {
+			const folder = line(raw.folder, MAX_TEXT);
+			if (!folder || typeof raw.uid !== "string" || !UID.test(raw.uid) || Number(raw.uid) > 0xffff_ffff) return null;
+			return { kind: "message", account, folder, uid: raw.uid };
+		}
+		case "search": {
+			const query = line(raw.query, MAX_QUERY);
+			return query ? { kind: "search", account, query } : null;
+		}
+		case "person": {
+			const who = address(raw.address);
+			return who ? { kind: "person", account, address: who } : null;
+		}
+		case "compose": {
+			if (raw.to === undefined) return { kind: "compose", account };
+			const to = address(raw.to);
+			return to ? { kind: "compose", account, to } : null;
+		}
+		case "ask": {
+			const question = line(raw.question, MAX_QUESTION);
+			return question ? { kind: "ask", account, question } : null;
+		}
+		default:
+			return null;
+	}
+}
+
+function barQuery(action: Exclude<BarAction, { kind: "open" | "ask" | "page" }>): Record<string, string> {
+	switch (action.kind) {
+		case "message":
+			return { folder: action.folder, uid: action.uid };
+		case "search":
+			return { q: action.query };
+		case "person":
+			return { a: action.address };
+		case "compose":
+			return { compose: `mailto:${action.to ? encodeURIComponent(action.to) : ""}` };
+	}
+}
+
+export function barPath(action: BarAction): string | null {
+	if (action.kind === "open" || action.kind === "ask") return null;
+	const page = action.kind === "page" ? BAR_PAGES[action.page] : action.kind === "person" ? BAR_PAGES.people : BAR_PAGES.mail;
+	const query = new URLSearchParams(action.kind === "page" ? {} : barQuery(action));
+	query.set("acct", action.account);
+	return openPath(`${page}?${query}`);
 }

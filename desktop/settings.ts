@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_BAR_SHORTCUT, parseBarShortcut, type BarShortcutId } from "./bar";
 import { parseTitleBarColors, type TitleBarColors } from "./bridge";
 
 /*
@@ -14,9 +15,11 @@ export type DesktopSettings = {
 	trayHintShown: boolean;
 	/** The title bar's colours the page last had, so the next start opens in the same theme. */
 	titleBar?: TitleBarColors;
+	barShortcut: BarShortcutId;
+	barHintShown: boolean;
 };
 
-export const DEFAULT_SETTINGS: DesktopSettings = { keepRunning: true, trayHintShown: false };
+export const DEFAULT_SETTINGS: DesktopSettings = { keepRunning: true, trayHintShown: false, barShortcut: DEFAULT_BAR_SHORTCUT, barHintShown: false };
 
 /** Known keys with the right type win; anything else falls back to the default. */
 export function parseSettings(text: string | null): DesktopSettings {
@@ -28,9 +31,15 @@ export function parseSettings(text: string | null): DesktopSettings {
 		return { ...DEFAULT_SETTINGS };
 	}
 	const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-	const flag = (key: "keepRunning" | "trayHintShown") => (typeof record[key] === "boolean" ? (record[key] as boolean) : DEFAULT_SETTINGS[key]);
+	const flag = (key: "keepRunning" | "trayHintShown" | "barHintShown") => (typeof record[key] === "boolean" ? (record[key] as boolean) : DEFAULT_SETTINGS[key]);
 	const titleBar = parseTitleBarColors(record.titleBar);
-	return { keepRunning: flag("keepRunning"), trayHintShown: flag("trayHintShown"), ...(titleBar ? { titleBar } : {}) };
+	return {
+		keepRunning: flag("keepRunning"),
+		trayHintShown: flag("trayHintShown"),
+		...(titleBar ? { titleBar } : {}),
+		barShortcut: parseBarShortcut(record.barShortcut),
+		barHintShown: flag("barHintShown"),
+	};
 }
 
 function settingsFile(userData: string): string {

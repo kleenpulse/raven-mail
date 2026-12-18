@@ -13,6 +13,20 @@ as you work — it ships inside the app.
 
 ### Added
 
+- Raven bar (desktop app): press Alt+Shift+Space in any app, or
+  Option+Shift+Space on a Mac, and a small bar opens on top of what
+  you are doing. Type a name to open that person's page or write to
+  them. Type a few words to find mail in your Inbox. Type a
+  question to ask your inbox. Enter opens your pick in Raven's main
+  window. Escape, or a click anywhere else, closes the bar and
+  clears what you typed. The bar shows which mailbox it works for.
+  A command such as "archive everything from Linear" still shows
+  its list in Raven first and waits for you to confirm. You can
+  pick another shortcut or turn it off under "Raven bar shortcut"
+  in the File menu (the Raven menu on a Mac) and in the tray menu.
+  If another app already uses the shortcut, Raven tells you and
+  does not take it. If the shortcut does nothing on your Linux
+  desktop, use "Open the Raven bar" in the tray menu.
 - People: one page for everything between you and one person. Click
   a sender's name in an open email, or open People in the side bar.
   The page shows how much mail went each way, how fast each of you

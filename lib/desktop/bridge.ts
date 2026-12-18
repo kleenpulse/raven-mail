@@ -36,7 +36,13 @@ export type RavenDesktop = {
 		/** Opens the app menu at this point, in CSS pixels. */
 		menu(anchor: { x: number; y: number }): void;
 	};
+	ask?: {
+		take(account: string): Promise<DesktopAskHandoff | null>;
+		onAsk(callback: () => void): () => void;
+	};
 };
+
+export type DesktopAskHandoff = { question: string } | { account: string };
 
 /** `viaSettings`: the system's own settings decide (Windows), not Raven. */
 export type DesktopMailAppStatus = { isDefault: boolean; viaSettings: boolean };

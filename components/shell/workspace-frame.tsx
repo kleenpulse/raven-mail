@@ -9,6 +9,7 @@ import { ExportRunToast } from "@/components/integrations/export-toast";
 import { NewMailBanner } from "@/components/mail/new-mail-banner";
 import { FollowUpBanner } from "@/components/mail/follow-up-banner";
 import { OfflineBanner } from "@/components/shell/offline-banner";
+import { DesktopAsk } from "@/components/shell/desktop-ask";
 import { DesktopOpen } from "@/components/shell/desktop-open";
 import { ComposeFromUrl } from "@/components/shell/compose-from-url";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -146,6 +147,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 			<FollowUpBanner />
 			<OfflineBanner />
 			<DesktopOpen />
+			<DesktopAsk />
 			<React.Suspense fallback={null}>
 				<ComposeFromUrl />
 			</React.Suspense>

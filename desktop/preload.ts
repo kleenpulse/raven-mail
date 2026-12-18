@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import type { AskHandoff } from "./bar";
 import { CHANNELS, type MailAppStatus, type MenuAnchor, type NewMail, type NewMailbox, type TitleBarColors, type UpdateAction, type UpdateCheck, type UpdateState } from "./bridge";
 
 /*
@@ -36,6 +37,14 @@ contextBridge.exposeInMainWorld("ravenDesktop", {
 		check: (): Promise<UpdateCheck> => ipcRenderer.invoke(CHANNELS.updateCheck),
 		act(action: UpdateAction): void {
 			ipcRenderer.send(CHANNELS.updateAct, action);
+		},
+	},
+	ask: {
+		take: (account: string): Promise<AskHandoff | null> => ipcRenderer.invoke(CHANNELS.askTake, account),
+		onAsk(callback: () => void): () => void {
+			const listener = () => callback();
+			ipcRenderer.on(CHANNELS.ask, listener);
+			return () => void ipcRenderer.removeListener(CHANNELS.ask, listener);
 		},
 	},
 	titleBar: {

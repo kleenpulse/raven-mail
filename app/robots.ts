@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
 		rules: {
 			userAgent: "*",
 			allow: "/",
-			disallow: ["/api/", "/overview", "/mail", "/integrations", "/people", "/dev"],
+			disallow: ["/api/", "/overview", "/mail", "/integrations", "/people", "/bar", "/dev"],
 		},
 		sitemap: SEO_INDEX ? new URL("/sitemap.xml", SITE_URL).href : undefined,
 	};

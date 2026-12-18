@@ -5,7 +5,9 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { latestBackup } from "./backups";
-import { CHANNELS, newMailNotice, openPath, parseMailbox, parseMenuAnchor, parseNewMail, parseReadMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
+import { barMenu, barNotice, takeAsk, type BarShortcutId, type BarShortcutState, type PendingAsk } from "./bar";
+import { createBar } from "./bar-window";
+import { barPath, CHANNELS, newMailNotice, openPath, parseAccount, parseBarAction, parseMailbox, parseMenuAnchor, parseNewMail, parseReadMail, parseTitleBarColors, parseUpdateAction, pathForNewMail, trustedSender, type MailAppStatus, type TitleBarColors, type UpdateState } from "./bridge";
 import { contentSecurityPolicy, withCsp } from "./csp";
 import { serverEnv } from "./env";
 import { hasTray, onAllWindowsClosed, onQuerySessionEnd, onSessionEnd, onWindowClose, showTrayHint, type Lifecycle } from "./lifecycle";
@@ -116,6 +118,17 @@ function boot(): void {
 
 	const lifecycle = (): Lifecycle => ({ keepRunning: settings.keepRunning, quitting: quitting !== "no" || sessionEnding, platform: process.platform });
 
+	const barPinned = !app.isPackaged && process.env.RAVEN_BAR_PIN === "1";
+	const bar = createBar({
+		origin: () => appOrigin,
+		canOpen: () => quitting === "no" && !sessionEnding,
+		closing: () => lifecycle().quitting,
+		background: () => titleBarColors?.color ?? SPLASH_DEFAULTS.color,
+		pinned: barPinned,
+	});
+	let barState: BarShortcutState = "off";
+	let pendingAsk: PendingAsk | null = null;
+
 	// Notifications are kept until clicked, closed by the user or read: one that's garbage collected loses its click, and on Windows a timed-out one waits in the Action Center.
 	const notices = createNoticeBook<Notification>();
 
@@ -179,6 +192,33 @@ function boot(): void {
 		Menu.getApplicationMenu()?.popup({ window: win, x: Math.round(anchor.x * zoom), y: Math.round(anchor.y * zoom) });
 	});
 
+	ipcMain.on(CHANNELS.barAct, (event, payload: unknown) => {
+		if (!bar.from(event)) return;
+		const action = parseBarAction(payload);
+		if (!action) return log.info("dropped a malformed action from the Raven bar");
+		bar.hide();
+		showWindow();
+		if (action.kind === "ask") {
+			pendingAsk = { account: action.account, question: action.question, at: Date.now() };
+			const win = mainWindow;
+			if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.ask);
+			return;
+		}
+		const path = barPath(action);
+		if (path) openInApp(path);
+	});
+	ipcMain.on(CHANNELS.barHide, (event) => {
+		if (bar.from(event)) bar.hide();
+	});
+	ipcMain.handle(CHANNELS.askTake, (event, payload: unknown) => {
+		if (!fromMainWindow(event)) throw new Error("not allowed");
+		const account = parseAccount(payload);
+		if (!account) return null;
+		const taken = takeAsk(pendingAsk, account, Date.now());
+		pendingAsk = taken.pending;
+		return taken.handoff;
+	});
+
 	ipcMain.handle(CHANNELS.mailAppStatus, (event) => {
 		if (!fromMainWindow(event)) throw new Error("not allowed");
 		return mailAppStatus();
@@ -218,6 +258,7 @@ function boot(): void {
 				return;
 			}
 			quitting = "done";
+			bar.release();
 			tray?.destroy();
 			// Only now, with the server stopped, can an installer replace the app.
 			const wait = updater.installOnQuit(restartForUpdate);
@@ -232,7 +273,7 @@ function boot(): void {
 		.catch((err: unknown) => fail(err));
 
 	async function start(): Promise<void> {
-		Menu.setApplicationMenu(buildMenu(settings.keepRunning, menuActions));
+		Menu.setApplicationMenu(buildMenu(settings.keepRunning, menuActions, barMenuItems()));
 		if (hasTray(process.platform)) {
 			tray = createTray({
 				open: showWindow,
@@ -243,6 +284,7 @@ function boot(): void {
 					const item = updateMenuItem(updater.state());
 					return item && { label: item.label, click: () => updater.act(item.action) };
 				},
+				bar: barMenuItems,
 				quit: () => app.quit(),
 			});
 		}
@@ -251,12 +293,41 @@ function boot(): void {
 		secrets = await loadOrAskSecrets();
 		server = await startServerOrRecover();
 		attach(server);
+		applyBarShortcut(settings.barShortcut);
 		showSplashStep(2);
 		const first = pendingLink ?? START_PATH;
 		pendingLink = null;
 		await mainWindow?.loadURL(`${server.origin}${first}`);
 		log.info(`first page loaded (${sinceStart()} ms after start)`);
 		updater.start();
+		if (!settings.barHintShown && barState !== "off") {
+			updateSettings({ barHintShown: true });
+			const notice = barNotice(settings.barShortcut, barState, process.platform);
+			if (notice) notify(notice.title, notice.body, () => (barState === "on" ? void bar.show() : showWindow()));
+		}
+		if (barPinned) bar.show();
+	}
+
+	function barMenuItems(): MenuItemConstructorOptions[] {
+		return barMenu({ shortcut: settings.barShortcut, state: barState, platform: process.platform }, { open: () => void bar.show(), choose: chooseBarShortcut });
+	}
+
+	function refreshMenus(): void {
+		Menu.setApplicationMenu(buildMenu(settings.keepRunning, menuActions, barMenuItems()));
+		tray?.refresh();
+	}
+
+	function applyBarShortcut(id: BarShortcutId): void {
+		barState = bar.setShortcut(id);
+		log.info(`Raven bar shortcut: ${id} is ${barState}`);
+		refreshMenus();
+	}
+
+	function chooseBarShortcut(id: BarShortcutId): void {
+		updateSettings({ barShortcut: id, barHintShown: true });
+		applyBarShortcut(id);
+		const notice = barState === "taken" ? barNotice(id, barState, process.platform) : null;
+		if (notice) void dialog.showMessageBox({ type: "warning", title: "Raven", message: notice.title, detail: notice.body, buttons: ["OK"] });
 	}
 
 	/** Milliseconds since this process began, for the log's start-up timings. */
@@ -524,6 +595,7 @@ function boot(): void {
 	}
 
 	function attach(handle: ServerHandle): void {
+		bar.destroy();
 		appOrigin = handle.origin;
 		routeToken(session.defaultSession, handle.origin);
 		handle.onExit((detail) => void serverDied(detail));
@@ -563,6 +635,7 @@ function boot(): void {
 			buttons: ["Quit"],
 		});
 		quitting = "done";
+		bar.release();
 		await server?.stop();
 		tray?.destroy();
 		app.exit(1);
@@ -596,8 +669,7 @@ function boot(): void {
 
 	function setKeepRunning(on: boolean): void {
 		updateSettings({ keepRunning: on });
-		Menu.setApplicationMenu(buildMenu(on, menuActions));
-		tray?.refresh();
+		refreshMenus();
 		// A hidden window still checks for mail at full pace (and keeps `visibilityState` "visible").
 		if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.setBackgroundThrottling(!on);
 	}
@@ -729,6 +801,7 @@ function boot(): void {
 		});
 		rememberPlace(win);
 		hideOnClose(win);
+		win.on("closed", () => bar.destroy());
 		win.on("query-session-end", (event) => {
 			if (onQuerySessionEnd(event.reasons, quitting === "done") === "allow") return;
 			event.preventDefault();
@@ -827,7 +900,7 @@ function boot(): void {
 			const destination = classifyUrl(url, appOrigin);
 			if (destination.kind === "app") return;
 			event.preventDefault();
-			if (destination.kind === "external") void shell.openExternal(destination.url);
+			if (destination.kind === "external" && !bar.owns(contents)) void shell.openExternal(destination.url);
 		};
 		contents.on("will-navigate", (event, url) => guard(event, url));
 		contents.on("will-redirect", (event, url) => guard(event, url));
@@ -875,7 +948,7 @@ async function closeWindows(): Promise<boolean> {
 
 type MenuActions = { setKeepRunning: (on: boolean) => void; useForEmailLinks: () => void; checkForUpdates?: () => void };
 
-function buildMenu(keepRunning: boolean, actions: MenuActions): Menu {
+function buildMenu(keepRunning: boolean, actions: MenuActions, barItems: MenuItemConstructorOptions[]): Menu {
 	const keepRunningItem: MenuItemConstructorOptions = {
 		label: KEEP_RUNNING_LABEL,
 		type: "checkbox",
@@ -894,6 +967,8 @@ function buildMenu(keepRunning: boolean, actions: MenuActions): Menu {
 			keepRunningItem,
 			emailLinksItem,
 			{ type: "separator" },
+			...barItems,
+			{ type: "separator" },
 			{ role: "services" },
 			{ type: "separator" },
 			{ role: "hide" },
@@ -905,7 +980,7 @@ function buildMenu(keepRunning: boolean, actions: MenuActions): Menu {
 	};
 	const fileMenu: MenuItemConstructorOptions = {
 		label: "File",
-		submenu: [keepRunningItem, emailLinksItem, ...updatesItems, { type: "separator" }, { role: "quit", label: "Quit Raven" }],
+		submenu: [keepRunningItem, emailLinksItem, ...updatesItems, { type: "separator" }, ...barItems, { type: "separator" }, { role: "quit", label: "Quit Raven" }],
 	};
 	const view: MenuItemConstructorOptions[] = [
 		{ role: "reload" },
