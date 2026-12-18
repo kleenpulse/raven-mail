@@ -13,6 +13,18 @@ as you work — it ships inside the app.
 
 ### Added
 
+- Triage run: clear your Inbox one email at a time. Press T, or the
+  bolt button above the Inbox. Raven shows one email on a full screen
+  with a move already picked: Archive, Keep or Reply later. Press
+  Enter to take the pick, or E, K, R or # to choose your own. U
+  unsubscribes when the sender supports one-click unsubscribe. Z goes
+  back one email. Keep marks the email as read, and Reply later also
+  stars it. Nothing changes until you press Apply on the
+  summary, which shows how many emails you cleared and how long it
+  took. After that, Archive, Trash, read and star each have Undo.
+  Unsubscribe can't be undone. On a phone you can swipe right to take
+  the pick and left to keep. A run takes up to 50 emails, unread
+  first.
 - You can now tell Ask to do things, not only find them. Type a
   command like "archive every promotion older than two weeks",
   "trash receipts from Stripe", "star everything from Maya" or "mark

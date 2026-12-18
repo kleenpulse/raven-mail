@@ -21,7 +21,9 @@ import { usePaletteStore } from "@/components/shell/palette-store";
 import { useAskName } from "@/components/jev/ask-name";
 import { useComposeStore } from "@/lib/store/compose";
 import { accountSwitchIndex, allowSingleKey } from "@/lib/keyboard";
-import { useAccounts } from "@/components/providers/account-provider";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
+import { useRunStore } from "@/components/triage/run-store";
+import { TriageRun } from "@/components/triage/triage-run";
 import { cn } from "@/lib/utils";
 import { TOUR_TARGET, tourAttr } from "@/components/tour/anchors";
 
@@ -88,6 +90,8 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 	const togglePalette = usePaletteStore((s) => s.toggle);
 	const router = useRouter();
 	const { accounts, switchTo } = useAccounts();
+	const account = useAccount();
+	const startRun = useRunStore((s) => s.start);
 
 	const onKey = React.useEffectEvent((e: KeyboardEvent) => {
 		const nth = accountSwitchIndex(e);
@@ -110,6 +114,11 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 		if (e.key === "c" && allowSingleKey(e)) {
 			e.preventDefault();
 			openCompose("new");
+			return;
+		}
+		if (e.key === "t" && !e.repeat && allowSingleKey(e)) {
+			e.preventDefault();
+			startRun(account.key);
 		}
 	});
 
@@ -129,6 +138,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 				<AskTray />
 			</React.Suspense>
 			<ComposeDock />
+			<TriageRun />
 			<ReplaceComposeDialog />
 			<CommandPalette />
 			<ExportRunToast />
