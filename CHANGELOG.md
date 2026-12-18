@@ -11,6 +11,26 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- You can now tell Ask to do things, not only find them. Type a
+  command like "archive every promotion older than two weeks",
+  "trash receipts from Stripe", "star everything from Maya" or "mark
+  all newsletters as read". Raven shows you the list of mail it would
+  change first. Nothing changes until you press the button, or press
+  Enter in the empty Ask box. You can leave any row out with the X
+  next to it. It works on mail in your Inbox, mostly from the last 30
+  days (a topic can reach older mail), up to 200 at a time, and it
+  tells you when more mail matched. Every command has Undo. It can't
+  follow "except" or "not" yet, and it tells you so and changes
+  nothing.
+- When a command is about a sender or a kind of mail, the list has a
+  Make this a rule link. It opens the rule editor with the words and
+  the action filled in, so the same thing can happen to new mail. You
+  still preview the rule there before you save it.
+- Ask now understands "older than", as in "receipts older than a
+  week".
+
 ## [0.22.0] - 2026-12-17
 
 ### Added

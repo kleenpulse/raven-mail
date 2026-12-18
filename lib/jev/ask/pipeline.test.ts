@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, mock, setSystemTime, test } from "bun:tes
 import { answers, fakeJev } from "@/test/helpers/jev";
 import { makeSession } from "@/test/helpers/session";
 import { runAsk } from "@/lib/jev/ask/pipeline";
+import { devAllMessages } from "@/lib/mail/dev-store";
 import { getSnapshot } from "@/lib/mail/snapshot";
 import { enrichSnapshot, person } from "@/lib/insights/metrics";
 import type { AskAnswer, AskEvent, AskRequest } from "@/lib/jev/ask/types";
@@ -206,5 +207,176 @@ describe("runAsk abort", () => {
 		jevWith(() => ({ choice: "m0", probabilities: { m0: 1 } }));
 		await collect({ question: "anything about the roadmap" }, { signal: controller.signal });
 		for (const call of fakeJev.systemOne.mock.calls) expect((call[1] as { signal?: AbortSignal }).signal).toBe(controller.signal);
+	});
+});
+
+describe("runAsk commands", () => {
+	const inboxRows = async () => {
+		const snapshot = await getSnapshot(makeSession(), { days: 30 });
+		return enrichSnapshot(snapshot, { now: Date.now(), tz: "UTC" }).rows.filter((r) => r.folder === "inbox");
+	};
+	const keys = (refs: { folder: string; uid: string | number }[]) => refs.map((r) => `${r.folder}:${r.uid}`).sort();
+
+	test("a command answers with the list it would touch, and touches nothing", async () => {
+		const before = devAllMessages().map((m) => `${m.folder}:${m.uid}:${m.flags.seen}:${m.flags.flagged}`);
+		const events = await collect({ question: "archive all newsletters" });
+		const answer = answerOf(events);
+		const newsletters = (await inboxRows()).filter((r) => r.bucket === "newsletters");
+
+		expect(detailOf(events, "understand")[1]).toBe("Archive mail · Newsletters · 75% via keyword match");
+		expect(stages(events)).toEqual(["understand", "understand", "search", "answer"]);
+		expect(newsletters.length).toBeGreaterThan(0);
+		expect(answer.question).toBe("archive all newsletters");
+		expect(answer.action?.kind).toBe("archive");
+		expect(answer.action?.total).toBe(newsletters.length);
+		expect(keys(answer.action!.targets)).toEqual(keys(newsletters.map((r) => ({ folder: r.path, uid: r.uid }))));
+		expect(answer.headline).toBe(`Archive ${newsletters.length} emails?`);
+		expect(answer.sentence).toBe("Read as: Newsletters. Nothing changes until you confirm.");
+		expect(answer.evidence).toEqual([]);
+		expect(answer.stats).toBeUndefined();
+		expect(answer.empty).toBe(false);
+		expect(answer.action?.ruleWording).toBe("Newsletters");
+		expect(devAllMessages().map((m) => `${m.folder}:${m.uid}:${m.flags.seen}:${m.flags.flagged}`)).toEqual(before);
+	});
+
+	test.each(["star wars tickets?", "archive of last year's invoices", "read the latest from Ada", "trash talk from Sam", "archive all newsletters?"])(
+		"a question that starts like a command stays a question: %s",
+		async (question) => {
+			const answer = answerOf(await collect({ question }));
+			expect(answer.action).toBeUndefined();
+			expect(answer.headline).not.toMatch(/^(Archive|Move|Mark|Star|Which mail|Nothing to)/);
+		},
+	);
+
+	test("a command with no time range reads the whole window, a plain question keeps its default", async () => {
+		expect(answerOf(await collect({ question: "What did I miss?" })).plan.timeframe).toBe("today");
+		expect(answerOf(await collect({ question: "newsletters" })).plan.timeframe).toBe("last_30_days");
+		expect(answerOf(await collect({ question: "mark all unread as read" })).plan.timeframe).toBe("any");
+		expect(answerOf(await collect({ question: "archive all newsletters" })).plan.timeframe).toBe("any");
+	});
+
+	test("a command keeps a time range the user typed", async () => {
+		const answer = answerOf(await collect({ question: "archive newsletters from this week" }));
+		expect(answer.plan.timeframe).toBe("this_week");
+		expect(answer.searched).toContain("this week");
+		expect(answer.action?.ruleWording).toBeUndefined();
+	});
+
+	test("mark all as read takes every unread Inbox row and asks no engine", async () => {
+		fakeJev.enabled = true;
+		const answer = answerOf(await collect({ question: "mark all as read" }));
+		const unread = (await inboxRows()).filter((r) => !r.seen);
+		expect(fakeJev.systemOne).not.toHaveBeenCalled();
+		expect(answer.plan.intent).toBe("unread_summary");
+		expect(answer.plan.source).toBe("forced");
+		expect(answer.action?.kind).toBe("read");
+		expect(keys(answer.action!.targets)).toEqual(keys(unread.map((r) => ({ folder: r.path, uid: r.uid }))));
+		expect(answer.action?.ruleWording).toBeUndefined();
+	});
+
+	test("a command with no mail named asks which mail, with no engine call", async () => {
+		fakeJev.enabled = true;
+		const answer = answerOf(await collect({ question: "archive everything" }));
+		expect(fakeJev.systemOne).not.toHaveBeenCalled();
+		expect(answer.action).toBeUndefined();
+		expect(answer.headline).toBe("Which mail should I archive?");
+		expect(answer.empty).toBe(true);
+	});
+
+	test.each([
+		["archive everything except receipts", "Archive mail"],
+		["star everything except from Maya", "Star mail"],
+		["delete all but the receipts", "Move mail to Trash"],
+		["trash all newsletters not from Stripe", "Move mail to Trash"],
+		["archive everything that is not from Maya", "Archive mail"],
+	])("a command that leaves mail out offers no list and no action: %s", async (question, verb) => {
+		fakeJev.enabled = true;
+		const before = devAllMessages().map((m) => `${m.folder}:${m.uid}:${m.flags.seen}:${m.flags.flagged}`);
+		const events = await collect({ question });
+		const answer = answerOf(events);
+		expect(fakeJev.systemOne).not.toHaveBeenCalled();
+		expect(stages(events)).toEqual(["understand", "understand", "answer"]);
+		expect(detailOf(events, "understand")[1]).toBe(`${verb} · with some mail left out`);
+		expect(answer.action).toBeUndefined();
+		expect(answer.headline).toBe("I can’t follow “except” or “not” yet");
+		expect(answer.sentence).toStartWith("Nothing changed.");
+		expect(answer.evidence).toEqual([]);
+		expect(answer.empty).toBe(true);
+		expect(answer.searched).toBe("Nothing");
+		expect(answer.clarify).toBeUndefined();
+		expect(answer.followUps).toEqual([]);
+		expect(devAllMessages().map((m) => `${m.folder}:${m.uid}:${m.flags.seen}:${m.flags.flagged}`)).toEqual(before);
+	});
+
+	test("the opposite of read never becomes mark as read", async () => {
+		const answer = answerOf(await collect({ question: "mark everything from Maya as not read" }));
+		expect(answer.action).toBeUndefined();
+		expect(answer.headline).not.toMatch(/^(Mark|Which mail|Nothing to)/);
+	});
+
+	test.each(["delete my account", "flag this as spam", "delete this message"])("not a mail command: %s", async (question) => {
+		const answer = answerOf(await collect({ question }));
+		expect(answer.action).toBeUndefined();
+		expect(answer.headline).not.toMatch(/^(Archive|Move|Mark|Star|Which mail|Nothing to)/);
+	});
+
+	test("an answer that is not a list of mail cannot be acted on", async () => {
+		const answer = answerOf(await collect({ question: "star all", forcedIntent: "response_time" }));
+		expect(answer.action).toBeUndefined();
+		expect(answer.headline).toBe("Which mail should I star?");
+	});
+
+	test("the engine plans from the words after the verb, is never asked to rank, and cannot change the verb", async () => {
+		const seen: unknown[] = [];
+		fakeJev.enabled = true;
+		fakeJev.systemOne = mock(async (input: unknown) => {
+			seen.push(input);
+			return answers({
+				intent: { choice: "find_topic", confidence: 0.9, probabilities: { find_topic: 0.9 } },
+				timeframe: { choice: "any" },
+				scope: { choice: "all" },
+				unreadOnly: { noul: 0 },
+				sender: { choice: "none", confidence: 0.9 },
+				kind: { choice: "archive", confidence: 1 },
+				action: { choice: "archive", confidence: 1 },
+			});
+		});
+		const events = await collect({ question: "trash anything about the roadmap" });
+		const answer = answerOf(events);
+		expect(fakeJev.systemOne).toHaveBeenCalledTimes(1);
+		expect((seen[0] as { state: { question: string } }).state.question).toBe("about the roadmap");
+		expect(detailOf(events, "rank")).toEqual([]);
+		expect(answer.plan.source).toBe("jev");
+		expect(answer.action?.kind).toBe("trash");
+		expect(answer.plan.scope).toBe("inbox");
+		expect(answer.searched).not.toContain("Sent");
+		expect(answer.action!.targets.length).toBeGreaterThan(0);
+		expect(answer.headline).toMatch(/^Move \d+ emails? to Trash\?$/);
+	});
+
+	test("an age on a plain question narrows it without turning it into a command", async () => {
+		const answer = answerOf(await collect({ question: "receipts older than a week" }));
+		expect(answer.action).toBeUndefined();
+		expect(answer.plan.intent).toBe("receipts");
+		expect(answer.plan.olderThanDays).toBe(7);
+		expect(answer.plan.timeframe).toBe("any");
+		expect(answer.searched).toContain("older than 7 days");
+		expect(answer.evidence.every((e) => e.ageHours > 7 * 24)).toBe(true);
+	});
+
+	test("an age is dropped, not half applied, when the answer has no date frame", async () => {
+		const answer = answerOf(await collect({ question: "who emails me most older than two weeks" }));
+		expect(answer.plan.intent).toBe("top_contacts");
+		expect(answer.plan.olderThanDays).toBeUndefined();
+		expect(answer.searched).not.toContain("older than");
+	});
+
+	test("a command takes the age into its targets", async () => {
+		const answer = answerOf(await collect({ question: "archive every newsletter older than two weeks" }));
+		expect(answer.plan.olderThanDays).toBe(14);
+		expect(answer.searched).toContain("older than 14 days");
+		expect(answer.sentence).toContain("I mostly read the last 30 days of mail");
+		for (const t of answer.action?.targets ?? []) expect(t.ageHours).toBeGreaterThan(14 * 24);
+		expect(answer.action?.ruleWording).toBeUndefined();
 	});
 });

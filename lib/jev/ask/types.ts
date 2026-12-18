@@ -33,6 +33,16 @@ export type Timeframe = (typeof TIMEFRAMES)[number];
 
 export type Scope = "inbox" | "sent" | "all";
 
+export const ASK_ACTIONS = ["archive", "trash", "read", "star"] as const;
+export type AskActionKind = (typeof ASK_ACTIONS)[number];
+
+export type AskAction = {
+  kind: AskActionKind;
+  targets: ThreadRef[];
+  total: number;
+  ruleWording?: string;
+};
+
 export type AskPlan = {
   intent: Intent;
   /** 0–1. Jev's `choice` confidence, or a fixed value for heuristic/forced plans. */
@@ -43,6 +53,7 @@ export type AskPlan = {
   sender?: PersonRef;
   senderConfidence?: number;
   unreadOnly: boolean;
+  olderThanDays?: number;
   keywords: string[];
   /** Literal search text typed beside an intent chip; list intents narrow their results by it. */
   filter?: string;
@@ -76,6 +87,7 @@ export type AskAnswer = {
   empty: boolean;
   /** Deep link that reproduces the result in Mail, when one exists. */
   openInMail?: string;
+  action?: AskAction;
   /** Narrator seam — null until an LLM narrator is configured. */
   narration: string | null;
 };

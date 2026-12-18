@@ -1,6 +1,10 @@
 export const RULE_ACTIONS = ["move", "archive", "star", "read", "trash"] as const;
 export type RuleAction = (typeof RULE_ACTIONS)[number];
 
+export function ruleActionFrom(value: string | null): RuleAction {
+	return RULE_ACTIONS.find((a) => a === value && a !== "move") ?? "archive";
+}
+
 /** At most this many rules per mailbox. */
 export const RULE_LIMIT = 50;
 export const RULE_CRITERIA_MAX = 300;

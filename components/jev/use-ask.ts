@@ -19,7 +19,7 @@ export type AskOptions = {
 /** POST a question and fold the NDJSON stage/answer events into the store. */
 export function useAsk() {
 	const tz = useTimeZone();
-	const { key: account } = useAccount();
+	const { key: account, email } = useAccount();
 
 	return React.useCallback(
 		async (question: string, options: AskOptions = {}) => {
@@ -27,7 +27,7 @@ export function useAsk() {
 			if (!text) return;
 			const store = useAskStore.getState();
 			const id = crypto.randomUUID();
-			store.start({ id, question: text, forcedIntent: options.forcedIntent, status: "running", stages: [], at: Date.now() });
+			store.start({ id, question: text, forcedIntent: options.forcedIntent, status: "running", stages: [], owner: { account, email }, at: Date.now() });
 
 			inflight?.abort();
 			const controller = new AbortController();
@@ -92,6 +92,6 @@ export function useAsk() {
 				if (inflight === controller) inflight = null;
 			}
 		},
-		[tz, account],
+		[tz, account, email],
 	);
 }

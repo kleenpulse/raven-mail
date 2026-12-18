@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowUp, Sparkles } from "lucide-react";
 import { useTypewriter } from "@/hooks/use-typewriter";
+import { confirmOnEnter } from "@/components/jev/ask-confirm";
 import { useAskStore } from "@/components/jev/ask-store";
 import { useAnsweredBy } from "@/components/jev/ask-name";
 import { engineName, type DecisionEngine } from "@/lib/jev/engines";
@@ -75,6 +76,7 @@ export function HeroAsk({
 						id="hero-ask"
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
+						onKeyDown={confirmOnEnter}
 						onFocus={() => setFocused(true)}
 						onBlur={() => setFocused(false)}
 						aria-label={`Ask ${name} about your inbox`}

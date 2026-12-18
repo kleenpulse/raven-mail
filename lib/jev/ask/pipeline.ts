@@ -4,13 +4,15 @@ import { getSnapshot } from "@/lib/mail/snapshot";
 import { computeOverview, enrichSnapshot, person, type EnrichedRow } from "@/lib/insights/metrics";
 import type { Snapshot } from "@/lib/insights/types";
 import { jevFor } from "@/lib/jev/client";
+import { proposeAction, refuseExclusion, ruleWording } from "@/lib/jev/ask/act";
 import { finalize, knownSenders, scanDetail, understoodDetail } from "@/lib/jev/ask/answer";
+import { actionPhrase, readAsk } from "@/lib/jev/ask/command";
 import { planAsk } from "@/lib/jev/ask/plan";
-import { execute, type Ranked } from "@/lib/jev/ask/retrieve";
+import { execute, honorsAge, type Ranked } from "@/lib/jev/ask/retrieve";
 import { jevRank } from "@/lib/jev/ask/rank";
 import { searchMailbox } from "@/lib/jev/ask/search";
 import { narrator } from "@/lib/jev/ask/narrate";
-import type { AskEvent, AskRequest } from "@/lib/jev/ask/types";
+import type { AskEvent, AskPlan, AskRequest } from "@/lib/jev/ask/types";
 import { engineName } from "@/lib/jev/engines";
 
 function enrichExtra(snapshot: Snapshot, rows: Snapshot["rows"], now: number, tz: string): EnrichedRow[] {
@@ -29,13 +31,29 @@ export async function* runAsk(
 ): AsyncGenerator<AskEvent> {
   yield { type: "stage", stage: "understand", detail: "Reading your question" };
 
+  const reading = readAsk(request.question);
+  if (reading.kind && reading.excludes) {
+    const blank = await planAsk({ question: "" }, [], null, signal, { fallbackTimeframe: "any" });
+    const refusal = refuseExclusion(reading.kind);
+    yield { type: "stage", stage: "understand", detail: `${actionPhrase(reading.kind, "mail")} · with some mail left out` };
+    yield { type: "answer", answer: finalize(blank, request.question, { ...refusal, evidence: [], empty: true }, false, refusal) };
+    return;
+  }
+
   const jev = jevFor(session, { interactive: true });
   const now = Date.now();
   const snapshot = await getSnapshot(session, { days: 30 });
   const { rows, local, today } = enrichSnapshot(snapshot, { now, tz });
   const overview = computeOverview(snapshot, { now, tz, self: [session.email] });
 
-  const plan = await planAsk(request, knownSenders(rows, session.email), jev, signal);
+  const acting = reading.kind !== null;
+  const allUnread = reading.kind === "read" && !reading.text && !request.forcedIntent;
+  const planned: AskRequest = { ...request, question: reading.text, ...(allUnread ? { forcedIntent: "unread_summary" } : {}) };
+  const plan: AskPlan = await planAsk(planned, knownSenders(rows, session.email), reading.text ? jev : null, signal, {
+    fallbackTimeframe: acting || reading.olderThanDays ? "any" : undefined,
+  });
+  if (reading.olderThanDays && honorsAge(plan.intent, acting)) plan.olderThanDays = reading.olderThanDays;
+  if (acting) plan.scope = "inbox";
   if (request.context?.uid && request.context.folder && !plan.sender) {
     const current = rows.find((r) => r.path === request.context!.folder && String(r.uid) === request.context!.uid);
     if (current && (plan.intent === "from_person" || plan.intent === "response_time")) {
@@ -47,7 +65,8 @@ export async function* runAsk(
   if ((plan.intent === "needs_reply" || plan.intent === "awaiting_others") && plan.timeframe === "today") {
     plan.timeframe = "any";
   }
-  yield { type: "stage", stage: "understand", detail: understoodDetail(plan) };
+  const understood = understoodDetail(plan);
+  yield { type: "stage", stage: "understand", detail: reading.kind ? `${actionPhrase(reading.kind, "mail")} · ${understood}` : understood };
   if (signal?.aborted) return;
 
   let extra: EnrichedRow[] = [];
@@ -60,9 +79,9 @@ export async function* runAsk(
     yield { type: "stage", stage: "search", detail: scanDetail(plan, rows.length) };
   }
 
-  const execution = execute(plan, { now, today, local, rows, overview, extraRows: extra, question: request.question });
+  const execution = execute(plan, { now, today, local, rows, overview, extraRows: extra, question: request.question, command: acting });
   let ranked: Ranked[] = execution.candidates.map((row) => ({ row }));
-  if (execution.rankable && jev) {
+  if (execution.rankable && jev && !acting) {
     const pool = Math.min(execution.candidates.length, 120);
     yield { type: "stage", stage: "rank", detail: `Ranking ${pool} ${pool === 1 ? "candidate" : "candidates"} with ${engineName(jev.engine)}` };
     const byJev = await jevRank(request.question, execution.candidates, now, jev, signal);
@@ -70,7 +89,11 @@ export async function* runAsk(
   }
   if (signal?.aborted) return;
 
-  const answer = finalize(plan, request.question, execution.compose(ranked), extra.length > 0);
+  const composed = execution.compose(ranked);
+  const proposal = reading.kind
+    ? proposeAction(reading.kind, composed.targets?.() ?? null, plan, now, ruleWording(plan, reading.text))
+    : undefined;
+  const answer = finalize(plan, request.question, composed, extra.length > 0, proposal);
   if (narrator) answer.narration = await narrator(answer, signal).catch(() => null);
   yield { type: "answer", answer };
 }

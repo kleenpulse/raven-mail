@@ -3,7 +3,7 @@ import { formatHour, WEEKDAY_NAMES, type LocalParts } from "@/lib/insights/bins"
 import { matchesTimeframe, timeframeLabel } from "@/lib/jev/ask/timeframe";
 import { formatAge, formatBytes, formatDuration, plural } from "@/lib/jev/ask/format";
 import type { Overview, ThreadRef } from "@/lib/insights/types";
-import type { AskAnswer, AskPlan, Evidence } from "@/lib/jev/ask/types";
+import type { AskAnswer, AskPlan, Evidence, Intent } from "@/lib/jev/ask/types";
 import { parseQuery, scoreTerms, searchText, type TextField } from "@/lib/search/text";
 
 export type AskContext = {
@@ -15,11 +15,14 @@ export type AskContext = {
   /** Mailbox-wide keyword hits beyond the 30-day window (find_topic only). */
   extraRows: EnrichedRow[];
   question: string;
+  command?: boolean;
 };
 
 export type Ranked = { row: EnrichedRow; score?: number; low?: boolean };
 
-export type Composed = Pick<AskAnswer, "headline" | "sentence" | "evidence" | "viz" | "stats" | "openInMail" | "empty">;
+export type Composed = Pick<AskAnswer, "headline" | "sentence" | "evidence" | "viz" | "stats" | "openInMail" | "empty"> & {
+  targets?: () => EnrichedRow[];
+};
 
 export type Execution = {
   /** Rows the ranker may reorder (already in heuristic order). */
@@ -29,6 +32,30 @@ export type Execution = {
 };
 
 const MAX_EVIDENCE = 8;
+const DAY = 86_400_000;
+const PROMOS = /\bpromo/i;
+const LISTS = /\b(newsletters?|subscriptions?|digests?|mailing lists?)\b/i;
+const AGED: ReadonlySet<Intent> = new Set([
+  "needs_reply",
+  "awaiting_others",
+  "urgent",
+  "from_person",
+  "find_topic",
+  "other",
+  "unread_summary",
+  "attachments",
+  "receipts",
+  "meetings",
+  "security",
+]);
+
+export function honorsAge(intent: Intent, command: boolean): boolean {
+  return AGED.has(intent) || (command && intent === "newsletters");
+}
+
+function oldEnough(date: number, plan: AskPlan, ctx: AskContext): boolean {
+  return !plan.olderThanDays || date < ctx.now - plan.olderThanDays * DAY;
+}
 const SECURITY = /\b(security|sign[- ]?in|signed in|log[- ]?in|password|2fa|two-factor|verification code|verify|suspicious|new device)\b/i;
 const MEETING = /\b(invite|invitation|meeting|calendar|event|webinar|call|zoom|meet)\b/i;
 
@@ -59,6 +86,7 @@ function base(plan: AskPlan, ctx: AskContext, rows = ctx.rows): EnrichedRow[] {
     (r) =>
       inScope(r, plan) &&
       matchesTimeframe(r.local.dateKey, ctx.today, plan.timeframe) &&
+      oldEnough(r.date, plan, ctx) &&
       (!plan.unreadOnly || !r.seen) &&
       withSender(r, plan),
   );
@@ -80,7 +108,8 @@ const matching = (filter: string | undefined) => (filter ? ` matching “${filte
 
 const newestFirst = (a: EnrichedRow, b: EnrichedRow) => b.date - a.date;
 const refInFrame = (ref: ThreadRef, plan: AskPlan, ctx: AskContext) =>
-  matchesTimeframe(ctx.local(Date.parse(ref.date)).dateKey, ctx.today, plan.timeframe);
+  matchesTimeframe(ctx.local(Date.parse(ref.date)).dateKey, ctx.today, plan.timeframe) &&
+  oldEnough(Date.parse(ref.date), plan, ctx);
 
 function staticExecution(compose: () => Composed): Execution {
   return { candidates: [], rankable: false, compose: () => compose() };
@@ -100,6 +129,7 @@ function listAnswer(
       evidence(r.row, ctx.now, { score: r.score, lowConfidence: r.low, ...extra(r) }),
     ),
     empty: rows.length === 0,
+    targets: () => rows.filter((r) => !r.low).map((r) => r.row),
   };
 }
 
@@ -241,6 +271,21 @@ export function execute(plan: AskPlan, ctx: AskContext): Execution {
     case "find_topic":
     case "other": {
       const keywords = plan.keywords;
+      if (keywords.length === 0 && ctx.command && plan.olderThanDays) {
+        const days = plan.olderThanDays;
+        const rows = base(plan, ctx)
+          .filter((r) => r.folder === "inbox")
+          .sort(newestFirst);
+        return {
+          candidates: rows,
+          rankable: false,
+          compose: (ranked) =>
+            listAnswer(ranked, ctx, (n) => ({
+              headline: `${n} ${plural(n, "email")} older than ${days} ${plural(days, "day")}`,
+              sentence: "",
+            })),
+        };
+      }
       if (keywords.length === 0) {
         return staticExecution(() => ({
           headline: "Not sure what you’re after",
@@ -250,7 +295,8 @@ export function execute(plan: AskPlan, ctx: AskContext): Execution {
         }));
       }
       const seen = new Set<string>();
-      const unique = [...base(plan, ctx), ...ctx.extraRows].filter((r) => {
+      const beyond = ctx.command ? base(plan, ctx, ctx.extraRows) : ctx.extraRows.filter((r) => oldEnough(r.date, plan, ctx));
+      const unique = [...base(plan, ctx), ...beyond].filter((r) => {
         const key = r.messageId ?? `${r.path}:${r.uid}`;
         if (seen.has(key)) return false;
         seen.add(key);
@@ -380,6 +426,12 @@ export function execute(plan: AskPlan, ctx: AskContext): Execution {
           }),
           stats: lists.slice(0, 4).map((l) => ({ label: l.name, value: `${l.grade} · ${Math.round(l.openRate * 100)}%` })),
           empty: lists.length === 0,
+          targets: () => {
+            const promosOnly = PROMOS.test(ctx.question) && !LISTS.test(ctx.question);
+            return base(plan, ctx)
+              .filter((r) => r.folder === "inbox" && r.bucket === "newsletters" && (!promosOnly || r.category === "promotions"))
+              .sort(newestFirst);
+          },
         };
       });
 
@@ -499,7 +551,7 @@ export function execute(plan: AskPlan, ctx: AskContext): Execution {
       return staticExecution(() => ({
         headline: "Here’s what I can find",
         sentence:
-          "I read your last 30 days of Inbox and Sent. Ask about replies you owe, who owes you, urgent mail, a person, a topic, receipts, newsletters, files, meetings, or how fast you reply.",
+          "I read your last 30 days of Inbox and Sent. Ask about replies you owe, who owes you, urgent mail, a person, a topic, receipts, newsletters, files, meetings, or how fast you reply. You can also tell me to archive, trash, star or mark mail as read, and I’ll show you the list before anything changes.",
         evidence: [],
         empty: false,
       }));

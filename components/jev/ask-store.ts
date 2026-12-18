@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { AskAnswer, AskStage, Intent } from "@/lib/jev/ask/types";
+import type { AskActionKind, AskAnswer, AskStage, Intent } from "@/lib/jev/ask/types";
 import { accountStorageKey, forgetAccountStorage, onAccountBind } from "@/lib/account-bind";
 
 export type AskTurn = {
@@ -14,6 +14,8 @@ export type AskTurn = {
 	answer?: AskAnswer;
 	error?: string;
 	feedback?: "up" | "down";
+	owner?: { account: string; email: string };
+	acted?: { kind: AskActionKind; count: number };
 	at: number;
 };
 
