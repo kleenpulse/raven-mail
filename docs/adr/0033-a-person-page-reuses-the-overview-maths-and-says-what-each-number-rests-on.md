@@ -43,7 +43,7 @@ Three things could make this page lie. Its numbers could differ from the Overvie
 
 ## Consequences
 
-- The page only knows the last 30 days of Inbox and Sent. Older mail, other folders and archived mail are not counted. "Search all mail" is the way to them.
+- The page only knows the last 30 days of Inbox and Sent. Older mail, other folders and archived mail are not counted. "Search the Inbox" on the page opens Mail's search with the address filled in. That search covers one folder at a time (the Inbox first), so mail in another folder is found by picking that folder in Mail.
 - There is no list of links a person sent. The snapshot holds headers, not bodies.
 - A new number on the page should come out of `computeInsights`. If the Overview does not need it, add it to `Insights`, not to a second pass over the rows.
 - The People list is the Overview's top senders that are people, 24 at most. Anyone else is reached by address.

@@ -84,7 +84,7 @@ function Header({ address, name, kind }: { address: string; name?: string; kind?
 					</Button>
 					<Link href={searchLink(address)} className={buttonVariants({ variant: "surface", size: "pill-sm" })}>
 						<Search aria-hidden />
-						Search all mail
+						Search the Inbox
 					</Link>
 				</div>
 			</div>
@@ -288,11 +288,11 @@ function Conversations({ data, address, now }: { data: PersonPage; address: stri
 				))}
 			</ul>
 			<p className="mt-3 px-2.5 text-[12px] text-ink-2">
-				Older mail is not counted here.{" "}
+				Older mail and other folders are not counted here.{" "}
 				<Link href={searchLink(address)} className="text-signal-ink underline-offset-4 hover:underline dark:text-signal">
-					Search all mail
+					Search the Inbox
 				</Link>{" "}
-				to find it.
+				for more, or pick another folder in Mail and search there.
 			</p>
 		</Bento>
 	);
@@ -367,7 +367,7 @@ export function PersonView({ address }: { address: string }) {
 					action={
 						<div className="flex flex-wrap justify-center gap-2">
 							<Link href={searchLink(address)} className={buttonVariants({ variant: "surface", size: "pill-sm" })}>
-								Search all mail
+								Search the Inbox
 							</Link>
 							<Button variant="surface" size="pill-sm" onClick={() => openCompose("new", { to: address })}>
 								Write to them
@@ -375,7 +375,7 @@ export function PersonView({ address }: { address: string }) {
 						</div>
 					}
 				>
-					This page only counts Inbox and Sent mail from that time. Older mail is still in your mailbox.
+					This page only counts Inbox and Sent mail from that time. Older mail is still in your mailbox, and the search looks in the Inbox.
 				</PaneState>
 			) : (
 				<div className="space-y-4">
