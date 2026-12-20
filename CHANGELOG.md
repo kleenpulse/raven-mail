@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
 ### Added
 
 - Send later (desktop app): the clock next to Send lets you pick when a message goes out, like in one hour, tomorrow morning or any time you choose. Raven sends it from this computer, so Raven must be running at that time. Closing the window is fine while Raven stays in the tray. If Raven was closed or the computer was asleep, the message goes when Raven next runs and tells you how late it was. If that is more than an hour late, Raven does not send it and asks you first. A message is never sent twice by itself: when Raven cannot tell if a message went, it stops and tells you to check Sent. The Scheduled button on the left shows what is waiting. There you can send a message now, pick a new time, edit it or delete it. Scheduled messages are kept on this computer only. If you sign out, they wait until you sign in again. The web app does not have Send later.
