@@ -762,10 +762,12 @@ function draftToMessage(
 export function devSendMessage(
   draft: ComposeDraft,
   from: MailAddress,
+  messageId?: string,
 ): { messageId: string } {
   if (!draft.to.trim()) throw new Error("Add at least one recipient.");
   const db = getDb();
   const message = draftToMessage("Sent", draft, from, { seen: true, draft: false });
+  if (messageId) message.messageId = messageId;
   db.messages.unshift(message);
   const self = from.address.toLowerCase();
   if ([...message.to, ...message.cc, ...message.bcc].some((a) => a.address.toLowerCase() === self)) {

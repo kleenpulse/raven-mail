@@ -3,49 +3,32 @@
 import { z } from "zod";
 import { requireSession } from "@/lib/server/guard";
 import {
-  appendRaw,
   deleteMessages,
   expandThreadUids,
-  findUidByMessageId,
   moveMessages,
   resolveSpecial,
   setFlags,
 } from "@/lib/mail/imap";
-import { buildRawMessage, sendRaw, serverSavesSentCopy } from "@/lib/mail/smtp";
 import { invalidateSnapshot } from "@/lib/mail/snapshot";
 import { resolveSpecialFolder } from "@/lib/mail/folders";
 import {
-  devAllMessages,
   devDeleteMessages,
   devExpandThread,
   devListFolders,
   devMoveMessages,
-  devSaveDraft,
-  devSendMessage,
   devSetFlags,
   isDevSession,
 } from "@/lib/mail/dev-store";
 import type { MailSession } from "@/lib/session";
 import type { ActionResult, ComposeDraft } from "@/lib/mail/types";
-import { createFollowUp } from "@/lib/follow-ups/service";
-import { remindSchema } from "@/lib/follow-ups/schema";
-import { dueAtFor, recipientLine } from "@/lib/follow-ups/when";
 import type { SendReminder } from "@/lib/follow-ups/types";
-import { IntegrationError } from "@/lib/integrations/errors";
-import { PAYLOAD_BUDGET } from "@/lib/mail/inline-images";
-import { MAX_FILES } from "@/lib/mail/send-limits";
+import { deliver, removeDraftCopy, saveDraftCopy } from "@/lib/mail/deliver";
+import { draftSchema, draftUidSchema, folderSchema, uidSchema } from "@/lib/mail/draft-schema";
 
 // Reads live in app/api/mail/* (GET route handlers); these are mutations only.
 
-const folderSchema = z
-  .string()
-  .min(1)
-  .max(512)
-  .refine((v) => !/[\r\n\0]/.test(v), "Invalid folder name.");
-const uidSchema = z.string().regex(/^\d{1,10}$/, "Invalid message id.");
 // Unvalidated uids were joined straight into an IMAP sequence set — "1:*" hit a whole folder.
 const uidsSchema = z.array(uidSchema).min(1).max(500);
-const draftUidSchema = uidSchema.optional();
 // Server thread ids (Gmail X-GM-THRID digits, RFC 8474 THREADID tokens): act on the whole thread.
 const threadIdsSchema = z
   .array(z.string().regex(/^[\w.:-]{1,64}$/, "Invalid thread id."))
@@ -80,39 +63,6 @@ async function wholeThreads(
     : expandThreadUids(session, folder, uids, threadIds);
 }
 
-const addressField = z.string().max(4000);
-const draftSchema = z.object({
-  to: addressField,
-  cc: addressField.optional(),
-  bcc: addressField.optional(),
-  subject: z.string().max(998),
-  text: z.string().max(2_000_000),
-  html: z.string().max(4_000_000).optional(),
-  inReplyTo: z.string().max(998).optional(),
-  references: z.array(z.string().max(998)).max(200).optional(),
-  source: z.object({ folder: folderSchema, uid: uidSchema }).optional(),
-  remind: remindSchema.optional(),
-  attachments: z
-    .array(
-      z.object({
-        filename: z.string().min(1).max(255),
-        contentType: z.string().max(255),
-        contentBase64: z.string(),
-        // Becomes a Content-ID header: nothing that could start a new header line.
-        cid: z
-          .string()
-          .regex(/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/)
-          .max(128)
-          .optional(),
-      }),
-    )
-    .max(MAX_FILES)
-    .refine((files) => files.reduce((n, a) => n + a.contentBase64.length, 0) <= PAYLOAD_BUDGET, {
-      message: "These files are too big to send together.",
-    })
-    .optional(),
-});
-
 function fail(err: unknown): ActionResult<never> {
   const message = err instanceof Error ? err.message : "Request failed.";
   return { ok: false, error: message };
@@ -121,11 +71,6 @@ function fail(err: unknown): ActionResult<never> {
 function invalid(error: z.ZodError): ActionResult<never> {
   return { ok: false, error: error.issues[0]?.message ?? "Invalid request." };
 }
-
-const devFrom = (session: MailSession) => ({
-  address: session.email,
-  name: session.displayName || undefined,
-});
 
 // requireSession() stays outside try: redirect() works by throwing and must not be swallowed.
 
@@ -195,26 +140,6 @@ export async function deleteMessagesAction(account: string, input: z.input<typeo
   }
 }
 
-/** The Message-ID a reply answers, when it looks like one. */
-function answersTo(draft: ComposeDraft): string | undefined {
-  return draft.inReplyTo && /^<[^<>\s]+>$/.test(draft.inReplyTo) ? draft.inReplyTo : undefined;
-}
-
-/**
- * \Answered on the original. A reply reopened from Drafts has no `source`, so
- * it's found by In-Reply-To in the Inbox.
- */
-async function markAnswered(session: MailSession, draft: ComposeDraft): Promise<void> {
-  if (draft.source) {
-    await setFlags(session, draft.source.folder, [draft.source.uid], { add: ["\\Answered"] });
-    return;
-  }
-  const messageId = answersTo(draft);
-  if (!messageId) return;
-  const uid = await findUidByMessageId(session, "INBOX", messageId);
-  if (uid) await setFlags(session, "INBOX", [uid], { add: ["\\Answered"] });
-}
-
 export async function sendMessageAction(account: string, input: {
   draft: ComposeDraft;
   /** The saved draft this message came from; its server copy goes once sent. */
@@ -231,56 +156,9 @@ export async function sendMessageAction(account: string, input: {
   }
 
   try {
-    if (isDevSession(session)) {
-      const { messageId } = devSendMessage(draft, devFrom(session));
-      const answers = answersTo(draft);
-      const original =
-        draft.source ?? (answers && devAllMessages().find((m) => m.folder === "INBOX" && m.messageId === answers));
-      if (original) devSetFlags(original.folder, [original.uid], { answered: true });
-      if (fromDraft.data) await removeDraftCopy(session, fromDraft.data);
-      return { ok: true, data: { messageId, reminder: await remindAfterSend(session, draft, messageId) } };
-    }
-
-    const { raw, envelope } = await buildRawMessage(session, draft);
-    const messageId = await sendRaw(session, raw, envelope);
-
-    // Everything below is best-effort — the message already left the building.
-    await Promise.allSettled([
-      (async () => {
-        if (serverSavesSentCopy(session)) return;
-        const sent = await resolveSpecial(session, "\\Sent");
-        if (sent) await appendRaw(session, sent, raw, ["\\Seen"]);
-      })(),
-      markAnswered(session, draft),
-      fromDraft.data ? removeDraftCopy(session, fromDraft.data) : Promise.resolve(),
-    ]);
-    invalidateSnapshot(session);
-
-    return { ok: true, data: { messageId, reminder: await remindAfterSend(session, draft, messageId) } };
+    return { ok: true, data: await deliver(session, draft, { draftUid: fromDraft.data }) };
   } catch (err) {
     return fail(err);
-  }
-}
-
-/**
- * "Remind me if no reply" from compose. The message has already gone, so a
- * reminder that can't be saved is reported, never a failed send.
- */
-async function remindAfterSend(
-  session: MailSession,
-  draft: z.infer<typeof draftSchema>,
-  messageId: string,
-): Promise<SendReminder | undefined> {
-  if (!draft.remind || !messageId) return undefined;
-  const dueAt = dueAtFor(draft.remind);
-  if (!dueAt) return { ok: false, error: "The reminder time had passed, so no reminder was set." };
-  try {
-    const sent = isDevSession(session) ? "Sent" : ((await resolveSpecial(session, "\\Sent")) ?? "Sent");
-    const target = { messageId, subject: draft.subject, to: recipientLine(draft.to), folder: sent, uid: "" };
-    return { ok: true, dueAt: (await createFollowUp(session, target, dueAt)).dueAt };
-  } catch (err) {
-    if (err instanceof IntegrationError) return { ok: false, error: err.message, hint: err.hint };
-    return { ok: false, error: "Sent, but the reminder couldn't be saved." };
   }
 }
 
@@ -301,39 +179,12 @@ export async function saveDraftAction(account: string, input: {
   const replaces = previous.data;
 
   try {
-    if (isDevSession(session)) {
-      const { uid } = devSaveDraft(draft, devFrom(session), replaces);
-      return { ok: true, data: { uid } };
-    }
-
-    const draftsFolder = await resolveSpecial(session, "\\Drafts");
-    if (!draftsFolder) {
-      return { ok: false, error: "No Drafts folder found on this account." };
-    }
-
-    const { raw, messageId } = await buildRawMessage(session, draft, { keepBcc: true });
-    const appended = await appendRaw(session, draftsFolder, raw, ["\\Draft", "\\Seen"]);
-    const uid =
-      appended.uid ?? (await findUidByMessageId(session, draftsFolder, messageId).catch(() => null)) ?? undefined;
-    if (replaces && replaces !== uid) {
-      // The new copy is safe on the server; a stale one left behind is only clutter.
-      await deleteMessages(session, draftsFolder, [replaces], null).catch(() => {});
-    }
-    return { ok: true, data: { uid } };
+    const saved = await saveDraftCopy(session, draft, replaces);
+    if (!saved) return { ok: false, error: "No Drafts folder found on this account." };
+    return { ok: true, data: { uid: saved.uid } };
   } catch (err) {
     return fail(err);
   }
-}
-
-/** Deletes a draft's server copy for good (discard, or after it was sent). */
-async function removeDraftCopy(session: MailSession, draftUid: string): Promise<void> {
-  if (isDevSession(session)) {
-    const drafts = resolveSpecialFolder(devListFolders(), "\\Drafts");
-    if (drafts) devDeleteMessages(drafts, [draftUid], null);
-    return;
-  }
-  const drafts = await resolveSpecial(session, "\\Drafts");
-  if (drafts) await deleteMessages(session, drafts, [draftUid], null);
 }
 
 export async function discardDraftAction(account: string, input: { draftUid: string }): Promise<ActionResult> {

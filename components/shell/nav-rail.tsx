@@ -19,6 +19,7 @@ import { cn, modKeyLabel } from "@/lib/utils";
 import { TAB_SPRING } from "@/lib/motion";
 import { TOUR_TARGET, tourAttr, type TourTargetId } from "@/components/tour/anchors";
 import { useAskName } from "@/components/jev/ask-name";
+import { ScheduledRailButton } from "@/components/mail/scheduled-dialog";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; tour?: TourTargetId };
 
@@ -192,6 +193,8 @@ export function NavRail({ onAsk, className }: { onAsk: () => void; className?: s
 						<span className="sr-only">Ask {askName}</span>
 					</button>
 				</RailTip>
+
+				<ScheduledRailButton className={cn(circle, "text-ink-2 hover:bg-card hover:text-foreground dark:hover:bg-accent")} />
 
 				<div className="mt-auto flex flex-col items-center gap-3">
 					<RailTip label="Settings" hint={<Kbd>{mod}+,</Kbd>}>

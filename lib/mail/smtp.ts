@@ -31,7 +31,7 @@ function parseAddressList(raw: string): ({ name: string; address: string } | str
 export async function buildRawMessage(
   session: MailSession,
   draft: ComposeDraft,
-  { keepBcc = false }: { keepBcc?: boolean } = {},
+  { keepBcc = false, messageId: fixedId, date = new Date() }: { keepBcc?: boolean; messageId?: string; date?: Date } = {},
 ): Promise<{ raw: Buffer; envelope: { from: string; to: string[] }; messageId: string }> {
   const from = session.displayName
     ? { name: session.displayName, address: session.email }
@@ -53,7 +53,8 @@ export async function buildRawMessage(
       content: Buffer.from(a.contentBase64, "base64"),
       ...(a.cid ? { cid: a.cid } : {}),
     })),
-    date: new Date(),
+    date,
+    ...(fixedId ? { messageId: fixedId } : {}),
   }).compile();
   mail.keepBcc = keepBcc;
   const messageId = mail.messageId();

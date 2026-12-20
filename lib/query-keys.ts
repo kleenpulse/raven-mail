@@ -21,6 +21,7 @@ export const qk = {
 	blocks: (account: string) => ["acct", account, "blocks"] as const,
 	/** Memory only, like blocks: subjects and names stay out of IndexedDB. */
 	followUps: (account: string) => ["acct", account, "follow-ups"] as const,
+	scheduled: (account: string) => ["acct", account, "scheduled"] as const,
 	/** Memory only, like blocks: rule wording and activity stay out of IndexedDB. */
 	rules: (account: string) => ["acct", account, "rules"] as const,
 	ruleEvents: (account: string) => ["acct", account, "rules", "events"] as const,
