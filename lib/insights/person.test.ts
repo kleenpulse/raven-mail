@@ -94,6 +94,29 @@ describe("computePerson", () => {
 		expect(page.days[page.days.length - 1]!.date).toBe("2026-09-24");
 	});
 
+	test("mail from the part day before the first bar is left out everywhere, so the totals still match the bars", () => {
+		const early = NOW - 29 * 24 * HOUR - 18 * HOUR;
+		const page = computePerson(
+			snapshot([
+				row({ folder: "inbox", from: maya, date: early, subject: "Too early", seen: false, hasAttachments: true, attachmentBytes: 5 }),
+				row({ folder: "sent", from: ME, to: [maya], date: early + HOUR, sentAt: early + HOUR, subject: "Also too early" }),
+				row({ folder: "inbox", from: maya, date: NOW - 29 * 24 * HOUR - 14 * HOUR, subject: "First day shown" }),
+				row({ folder: "inbox", from: maya, date: NOW - 2 * HOUR, subject: "Today" }),
+			]),
+			maya.address,
+			OPTIONS,
+		);
+		expect(page.days[0]!.date).toBe("2026-08-26");
+		expect(page.received).toBe(2);
+		expect(page.sent).toBe(0);
+		expect(page.unread).toBe(0);
+		expect(page.days.reduce((n, d) => n + d.received, 0)).toBe(2);
+		expect(page.days.reduce((n, d) => n + d.sent, 0)).toBe(0);
+		expect(page.days[0]!.received).toBe(1);
+		expect(page.conversations.map((c) => c.subject)).not.toContain("Too early");
+		expect(page.filesTotal).toBe(0);
+	});
+
 	test("a reply time says how many replies it rests on", () => {
 		const page = computePerson(fixture(), maya.address, OPTIONS);
 		expect(page.yourReply).toEqual({ medianMin: 180, samples: 2 });
