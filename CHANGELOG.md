@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
 ### Added
 
 - Swipe on phones: swipe a message to the right to archive it, or to the left to move it to Trash. A short swipe does nothing, and each one shows Undo. You can change what each side does, or turn a side off, in Settings under Mail, Swiping.
