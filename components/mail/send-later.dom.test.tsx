@@ -23,7 +23,9 @@ mock.module("@/lib/actions/scheduled", () => ({
 }));
 
 const sentNow: unknown[] = [];
+const realActions = { ...(await import("@/lib/actions/mail")) };
 mock.module("@/lib/actions/mail", () => ({
+	...realActions,
 	sendMessageAction: async (...args: unknown[]) => {
 		sentNow.push(args);
 		return { ok: true, data: { messageId: "<now@x>" } };
