@@ -57,3 +57,6 @@ next-env.d.ts
 /desktop/.dev/
 /desktop/.stage/
 /desktop/.out/
+
+# firecrawl research cache
+/.firecrawl/
