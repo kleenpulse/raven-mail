@@ -1,11 +1,20 @@
 "use client";
 
-import { Paperclip, Star } from "lucide-react";
+import { Archive, Mail, MailOpen, Paperclip, Star, Trash2, type LucideIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SignalBar, useMessageTriage } from "@/components/mail/triage";
+import { useRowSwipe } from "@/hooks/use-row-swipe";
 import { formatListDate, initials } from "@/lib/format";
+import type { SwipeKind } from "@/lib/mail/swipe";
 import type { MailSummary } from "@/lib/mail/types";
 import { cn } from "@/lib/utils";
+
+const SWIPE_LOOK: Record<SwipeKind, { icon: LucideIcon; label: string; tone: string }> = {
+	archive: { icon: Archive, label: "Archive", tone: "bg-signal-soft text-signal-ink dark:text-signal" },
+	trash: { icon: Trash2, label: "Trash", tone: "bg-destructive/15 text-destructive" },
+	read: { icon: MailOpen, label: "Read", tone: "bg-card-nested text-foreground" },
+	unread: { icon: Mail, label: "Unread", tone: "bg-card-nested text-foreground" },
+};
 
 // A stable tint per sender, so a repeat sender is recognizable before the name is read.
 // The signal hue (coral / gold) is left out: it's reserved for unread, active and starred.
@@ -59,7 +68,13 @@ export function MailRow({
 	onSelectRow,
 	onToggleSelect,
 	onToggleStar,
+	swipeLeft = null,
+	swipeRight = null,
+	onSwipe,
 }: {
+	swipeLeft?: SwipeKind | null;
+	swipeRight?: SwipeKind | null;
+	onSwipe?: (kind: SwipeKind) => void;
 	message: MailSummary;
 	/** A conversation row: who took part (oldest first) and how many messages are loaded. */
 	thread?: { people: string[]; count: number };
@@ -79,13 +94,37 @@ export function MailRow({
 	const sender = message.from.name || message.from.address || "(unknown)";
 	// First names keep a three-way conversation readable in a narrow list.
 	const people = thread ? thread.people.map((p) => (p.includes("@") ? p : p.split(" ")[0])).join(", ") : sender;
+	const { ref: swipeRef, side, armed, handlers } = useRowSwipe({
+		left: onSwipe ? swipeLeft : null,
+		right: onSwipe ? swipeRight : null,
+		onSwipe: (kind) => onSwipe?.(kind),
+	});
+	const swipeKind = side === "right" ? swipeRight : side === "left" ? swipeLeft : null;
+	const look = swipeKind ? SWIPE_LOOK[swipeKind] : null;
 
 	return (
+		<div className="relative">
+		{look && (
+			<div
+				aria-hidden
+				className={cn(
+					"absolute inset-0 flex items-center gap-2 rounded-[20px] px-5 text-[13px] font-medium transition-opacity duration-150",
+					side === "left" && "flex-row-reverse",
+					look.tone,
+					armed ? "opacity-100" : "opacity-60",
+				)}
+			>
+				<look.icon className={cn("size-[18px] transition-transform duration-150", armed && "scale-115")} />
+				{look.label}
+			</div>
+		)}
 		<div
+			ref={swipeRef}
+			{...handlers}
 			data-uid={message.uid}
 			className={cn(
 				// Vertical rhythm follows the Mail Density setting (globals.css --row-py*).
-				"group/row relative flex scroll-my-3 items-center gap-3 rounded-[20px] px-3 py-(--row-py) transition-[background-color,box-shadow] duration-200",
+				"group/row relative flex touch-pan-y scroll-my-3 items-center gap-3 rounded-[20px] px-3 py-(--row-py) transition-[background-color,box-shadow] duration-200",
 				"@3xl/list:gap-4 @3xl/list:py-(--row-py-wide) @3xl/list:pr-2",
 				active
 					? "bg-signal-soft ring-1 ring-signal/30 dark:ring-signal/45"
@@ -186,6 +225,7 @@ export function MailRow({
 				className={cn(
 					"absolute right-2 bottom-1.5 z-10 grid size-7 place-items-center rounded-full outline-none transition-[opacity,color,background-color] duration-150 hover:bg-foreground/5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
 					"@3xl/list:relative @3xl/list:inset-auto @3xl/list:size-8",
+					"pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5",
 					starred
 						? active
 							? "text-signal-ink dark:text-signal"
@@ -195,6 +235,7 @@ export function MailRow({
 			>
 				<Star className={cn("size-4", starred && "fill-current")} />
 			</button>
+		</div>
 		</div>
 	);
 }

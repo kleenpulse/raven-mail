@@ -960,6 +960,13 @@ function TourReplayRow() {
 
 /* ─── Registry ───────────────────────────────────────────────────────── */
 
+const SWIPE_OPTIONS = [
+	{ value: "archive", label: "Archive" },
+	{ value: "trash", label: "Trash" },
+	{ value: "read", label: "Read" },
+	{ value: "none", label: "Nothing" },
+] as const;
+
 const ROWS: Record<string, React.ComponentType> = {
 	theme: ThemeRow,
 	"ui-size": () => (
@@ -1007,6 +1014,12 @@ const ROWS: Record<string, React.ComponentType> = {
 	"split-tabs": SplitTabsRow,
 	undo: UndoRow,
 	"undo-send": UndoSendRow,
+	"swipe-right": () => (
+		<PrefSegmentedRow id="swipe-right" pref="mail.swipeRight" options={SWIPE_OPTIONS} />
+	),
+	"swipe-left": () => (
+		<PrefSegmentedRow id="swipe-left" pref="mail.swipeLeft" options={SWIPE_OPTIONS} />
+	),
 	signature: SignatureRow,
 	blocked: BlockedSendersRow,
 	"rules-list": RulesListRow,

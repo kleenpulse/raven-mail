@@ -23,6 +23,8 @@ export const PREF_SCHEMAS = {
 	/** In the dark theme, darken author-styled mail instead of showing it on light paper. */
 	"mail.forceDark": z.boolean(),
 	"mail.undoMs": z.union([z.literal(5000), z.literal(10_000), z.literal(20_000), z.literal(30_000)]),
+	"mail.swipeRight": z.enum(["archive", "trash", "read", "none"]),
+	"mail.swipeLeft": z.enum(["archive", "trash", "read", "none"]),
 	/** How long Send waits so it can be undone; 0 sends at once. */
 	"mail.undoSend": z.union([z.literal(0), z.literal(5000), z.literal(10_000), z.literal(20_000), z.literal(30_000)]),
 	/** Plain text added under new mail and above the quote in replies. */
@@ -67,6 +69,8 @@ export const DEFAULTS: Prefs = {
 	"mail.remoteImages": false,
 	"mail.forceDark": true,
 	"mail.undoMs": 5000,
+	"mail.swipeRight": "archive",
+	"mail.swipeLeft": "trash",
 	"mail.undoSend": 10_000,
 	"mail.signature": "",
 	"mail.preload": true,

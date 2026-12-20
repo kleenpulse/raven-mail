@@ -205,6 +205,11 @@ export function LoginForm() {
           id="email"
           name="email"
           type="email"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="next"
           required
           autoComplete="username"
           placeholder={EMAIL_PLACEHOLDER[provider]}
@@ -237,6 +242,9 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             required
             autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="go"
             spellCheck={false}
             placeholder={passwordField.placeholder}
             ref={passwordRef}

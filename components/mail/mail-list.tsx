@@ -21,6 +21,9 @@ import { useMailRows } from "@/hooks/use-mail-rows";
 import { useAccount } from "@/components/providers/account-provider";
 import { useRunStore } from "@/components/triage/run-store";
 import { useWheelScrollX } from "@/hooks/use-wheel-scroll-x";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
+import { usePref } from "@/lib/prefs/store";
+import { swipeKind } from "@/lib/mail/swipe";
 import { setFlagsAction } from "@/lib/actions/mail";
 import { noticesRead } from "@/lib/notify/read";
 import { folderSpecialUse, resolveSpecialFolder } from "@/lib/mail/folders";
@@ -225,6 +228,9 @@ function MailListInner({
 	const { mutate: mutateFlags } = useSetFlags();
 	const { key: account } = useAccount();
 	const startRun = useRunStore((s) => s.start);
+	const swipeRight = usePref("mail.swipeRight");
+	const swipeLeft = usePref("mail.swipeLeft");
+	const { indicator: pullIndicator, refreshing: pullRefreshing, handlers: pullHandlers } = usePullRefresh(() => Promise.all([invalidate.invalidateMessages(folder), invalidate.invalidateFolders()]));
 	// Row keys (a conversation's newest uid); bulk actions expand them to every member.
 	const [checked, setChecked] = React.useState<Set<string>>(new Set());
 	const [busy, setBusy] = React.useState(false);
@@ -273,8 +279,9 @@ function MailListInner({
 
 	async function runBulk(
 		kind: "archive" | "trash" | "read" | "unread" | "inbox" | "deleteForever",
+		only?: string[],
 	) {
-		const keys = new Set(checked.size ? checked : selectedRow ? [selectedRow.key] : []);
+		const keys = new Set(only ?? (checked.size ? checked : selectedRow ? [selectedRow.key] : []));
 		const picked = rows.filter((r) => keys.has(r.key));
 		const uids = picked.flatMap((r) => r.members.map((m) => m.uid));
 		if (uids.length === 0) {
@@ -443,7 +450,10 @@ function MailListInner({
 								void invalidate.invalidateMessages(folder);
 								void invalidate.invalidateFolders();
 							}}
-							className="size-10 shrink-0 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border"
+							className={cn(
+								"size-10 shrink-0 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border",
+								selectedCount > 0 && "@max-md/list:hidden",
+							)}
 						>
 							<RotateCw className={cn(isFetching && "animate-spin")} />
 						</ToolButton>
@@ -451,7 +461,10 @@ function MailListInner({
 							<ToolButton
 								label="Start a triage run (T)"
 								onClick={() => startRun(account)}
-								className="size-10 shrink-0 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border"
+								className={cn(
+									"size-10 shrink-0 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border",
+									selectedCount > 0 && "@max-md/list:hidden",
+								)}
 							>
 								<Zap />
 							</ToolButton>
@@ -461,7 +474,10 @@ function MailListInner({
 					<div
 						role="group"
 						aria-label="Selection actions"
-						className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-pill p-1 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border"
+						className={cn(
+							"inline-flex h-10 shrink-0 items-center gap-0.5 rounded-pill p-1 ring-1 ring-border dark:bg-card-nested dark:ring-glass-border",
+							selectedCount === 0 && "@max-md/list:hidden",
+						)}
 					>
 						<ToolButton label="Mark read" disabled={busy} onClick={() => runBulk("read")}>
 							<MailOpen />
@@ -536,9 +552,18 @@ function MailListInner({
 					)}
 				</PaneState>
 			) : (
+				<div className="relative flex min-h-0 flex-1 flex-col">
+				<div
+					ref={pullIndicator}
+					aria-hidden
+					className="pointer-events-none absolute top-0 left-1/2 z-10 -ml-[18px] grid size-9 place-items-center rounded-full bg-background text-foreground opacity-0 shadow-lift ring-1 ring-border dark:ring-glass-border"
+				>
+					<RotateCw className={cn("size-4", pullRefreshing && "animate-spin")} />
+				</div>
 				<AutoScroll
 					ref={preloadRoot}
-					className="min-h-0 flex-1 overflow-y-auto mask-[linear-gradient(to_bottom,transparent,black_10px)]"
+					{...pullHandlers}
+					className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain mask-[linear-gradient(to_bottom,transparent,black_10px)]"
 				>
 					<div
 						ref={rowsRef}
@@ -563,6 +588,9 @@ function MailListInner({
 									onSelectRow={(uid) => onSelectUid(active && row === selectedRow ? null : uid)}
 									onToggleSelect={toggleSelect}
 									onToggleStar={() => toggleStar(row)}
+									swipeRight={swipeKind(swipeRight, row, { archive: canArchive, trash: !isTrash })}
+									swipeLeft={swipeKind(swipeLeft, row, { archive: canArchive, trash: !isTrash })}
+									onSwipe={(kind) => void runBulk(kind, [row.key])}
 								/>
 							);
 						})}
@@ -575,6 +603,7 @@ function MailListInner({
 						)}
 					</div>
 				</AutoScroll>
+				</div>
 			)}
 		</ListPane>
 	);

@@ -11,6 +11,20 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- Swipe on phones: swipe a message to the right to archive it, or to the left to move it to Trash. A short swipe does nothing, and each one shows Undo. You can change what each side does, or turn a side off, in Settings under Mail, Swiping.
+- Pull to refresh: on a phone, pull the mail list down to check for new mail.
+- Shrink a photo that is too big: when a photo does not fit in a message, Raven now offers to shrink it. One tap makes it smaller and adds it.
+
+### Changed
+
+- Phones with a notch or a gesture bar: Raven now uses the whole screen. The tab bar, the compose window, banners and notices stay clear of the status bar at the top and the bar at the bottom.
+- Back on phones and tablets: Back now closes what is open on top first, like the folder list, a dialog, the triage run or Ask, and only then leaves the page. With a draft open, Back folds it into its small pill and keeps your text.
+- Mail list on phones: the folder name is no longer cut off. Archive, Trash and the other actions show up after you select a message.
+- The star on a message is easier to tap on a touch screen.
+- Email fields on phones open the email keyboard and no longer capitalize or correct what you type.
+
 ## [0.23.1] - 2026-12-20
 
 ### Fixed

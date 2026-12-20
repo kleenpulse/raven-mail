@@ -24,6 +24,7 @@ import { Tip, TooltipGroup } from "@/components/ui/tooltip";
 import { discardDraftAction } from "@/lib/actions/mail";
 import { composeAutosaveKey, composeImages, useComposeStore, type ComposeAttachment } from "@/lib/store/compose";
 import { useMounted } from "@/hooks/use-mounted";
+import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useSaveDraft } from "@/hooks/use-save-draft";
 import { useContacts, useFolders, useInvalidateMail } from "@/hooks/use-mail";
 import { useAccount, useAccounts } from "@/components/providers/account-provider";
@@ -45,6 +46,7 @@ import {
   type RejectReason,
 } from "@/lib/mail/inline-images";
 import { MAX_FILES } from "@/lib/mail/send-limits";
+import { SHRINKABLE, shrinkImage } from "@/lib/mail/shrink-image";
 import type { RichEditorApi } from "@/components/mail/rich-editor";
 import { formatBytes, looksLikeAddress, splitAddressList } from "@/lib/format";
 import { modKeyLabel } from "@/lib/utils";
@@ -215,6 +217,7 @@ export function ComposeDock() {
   // The store rehydrates from localStorage on the client; rendering before
   // hydration finishes would disagree with the server's markup.
   const mounted = useMounted();
+  useOverlayBackClose(mounted && open && !minimized, minimize);
   const fieldId = React.useId();
   const [showCc, setShowCc] = React.useState(false);
   const [busy, setBusy] = React.useState<"draft" | "later" | null>(null);
@@ -392,7 +395,7 @@ export function ComposeDock() {
    * and a drop. With `inline`, images a mail reader can show go into the body;
    * everything else joins the file chips.
    */
-  async function addFiles(files: File[], { inline, at }: { inline: boolean; at?: { x: number; y: number } }) {
+  async function addFiles(files: File[], { inline, at, shrunk = false }: { inline: boolean; at?: { x: number; y: number }; shrunk?: boolean }) {
     if (!files.length) return;
     const start = useComposeStore.getState();
     const { accepted, rejected } = planFiles(files, {
@@ -404,8 +407,23 @@ export function ComposeDock() {
     if (first("count")) toast.error(`A message can hold up to ${MAX_FILES} files.`);
     const tooBig = first("size");
     if (tooBig) {
+      const photos = shrunk
+        ? []
+        : files.filter((f) => SHRINKABLE.test(f.type) && rejected.some((r) => r.reason === "size" && r.name === f.name));
       toast.error(`${called(tooBig.name)} doesn't fit.`, {
         description: `The files in one message can add up to about ${fileAllowanceMb()} MB.`,
+        action: photos.length
+          ? {
+              label: photos.length > 1 ? "Shrink photos" : "Shrink photo",
+              onClick: () => {
+                void Promise.all(photos.map(shrinkImage)).then((made) => {
+                  const smaller = made.filter((f) => f !== null);
+                  if (smaller.length < photos.length) toast.error("Couldn't shrink that photo.");
+                  if (smaller.length) void addFiles(smaller, { inline, at, shrunk: true });
+                });
+              },
+            }
+          : undefined,
       });
     }
     let unread = first("empty")?.name;
@@ -510,7 +528,7 @@ export function ComposeDock() {
         onClick={restore}
         data-compose
         aria-label={`Restore draft: ${draft.subject || title}`}
-        className="fixed right-4 bottom-[5.75rem] z-40 flex h-12 w-64 max-w-[calc(100vw-2rem)] animate-rise-in items-center gap-3 rounded-pill bg-sheet pr-3 pl-4 text-sm shadow-lift ring-1 ring-border outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring md:right-6 md:bottom-6 dark:glass dark:ring-0 dark:hover:bg-accent"
+        className="fixed right-4 bottom-[calc(5.75rem+var(--safe-b))] z-40 flex h-12 w-64 max-w-[calc(100vw-2rem)] animate-rise-in items-center gap-3 rounded-pill bg-sheet pr-3 pl-4 text-sm shadow-lift ring-1 ring-border outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring md:right-6 md:bottom-[calc(1.5rem+var(--safe-b))] dark:glass dark:ring-0 dark:hover:bg-accent"
       >
         <span aria-hidden className="absolute inset-0 rounded-[inherit] dark:bg-background/50" />
         <span aria-hidden className="relative size-2 shrink-0 rounded-full bg-signal" />
@@ -554,8 +572,8 @@ export function ComposeDock() {
           "fixed z-40 flex animate-rise-in flex-col overflow-hidden rounded-card text-foreground shadow-lift glass-pane",
           dropping && "ring-2 ring-ring",
           maximized
-            ? "inset-2 sm:inset-6 lg:inset-x-[max(1.5rem,calc((100vw-60rem)/2))]"
-            : "inset-2 sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(36rem,calc(var(--app-h)-3rem))] sm:w-120",
+            ? "inset-2 max-sm:top-[calc(0.5rem+var(--safe-t))] max-sm:bottom-[calc(0.5rem+var(--safe-b))] sm:inset-6 lg:inset-x-[max(1.5rem,calc((100vw-60rem)/2))]"
+            : "inset-2 max-sm:top-[calc(0.5rem+var(--safe-t))] max-sm:bottom-[calc(0.5rem+var(--safe-b))] sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(36rem,calc(var(--app-h)-3rem))] sm:w-120",
         )}
       >
         {/* Nebula: a light tint inside the glass so labels stay legible when the dock floats over the white email paper. */}

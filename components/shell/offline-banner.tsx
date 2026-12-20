@@ -39,9 +39,9 @@ export function OfflineBanner() {
 			{/* Bottom centre: the top holds the search field, the corners belong to the mail banners. */}
 			<div
 				className={cn(
-					"pointer-events-none fixed inset-x-3 z-50 flex justify-center md:bottom-6 md:left-[84px]",
+					"pointer-events-none fixed inset-x-3 z-50 flex justify-center md:bottom-[calc(1.5rem+var(--safe-b))] md:left-[84px]",
 					// Above the phone tab bar, and above the compose pill when it's docked there.
-					pill ? "bottom-[9.5rem]" : "bottom-[92px]",
+					pill ? "bottom-[calc(9.5rem+var(--safe-b))]" : "bottom-[calc(92px+var(--safe-b))]",
 				)}
 			>
 				<AnimatePresence>
