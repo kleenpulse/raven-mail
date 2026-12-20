@@ -326,7 +326,7 @@ function RunSession({ onClose }: { onClose: () => void }) {
 				initialFocus={stageRef}
 				onKeyDown={onKeyDown}
 				data-slot="triage-run"
-				className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 ring-0 sm:max-w-none"
+				className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 pt-(--safe-t) pb-(--safe-b) ring-0 sm:max-w-none"
 			>
 				<header className="flex h-14 shrink-0 items-center gap-4 px-4 sm:px-6">
 					<DialogTitle className="font-mono text-[11px] font-normal tracking-[0.14em] text-ink-2 uppercase">Triage run</DialogTitle>

@@ -10,6 +10,7 @@ import { useAsk, type AskOptions } from "@/components/jev/use-ask";
 import { useAskName } from "@/components/jev/ask-name";
 import { isNestedScroller } from "@/components/jev/nested-scroller";
 import { useOverview } from "@/hooks/use-overview";
+import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useDeepTriage } from "@/hooks/use-deep-triage";
 import { INTENT_META, SUGGESTED_INTENTS } from "@/lib/jev/ask/catalog";
 import { formatDuration } from "@/lib/jev/ask/format";
@@ -98,6 +99,7 @@ export function AskTray() {
 	const requestFocus = useAskStore((s) => s.requestFocus);
 	const clear = useAskStore((s) => s.clear);
 	const ask = useAsk();
+	useOverlayBackClose(open, () => setOpen(false));
 	const { data: overview } = useOverview(30, { enabled: open });
 	const deep = useDeepTriage();
 	const [value, setValue] = React.useState("");
@@ -168,7 +170,7 @@ export function AskTray() {
 				inert={!pillInView}
 				data-hidden={!pillInView || undefined}
 				className={cn(
-					"glass-frost fixed bottom-6 left-1/2 z-30 hidden h-12 -translate-x-1/2 items-center gap-2.5 rounded-pill px-5 text-sm shadow-lift inset-shadow-[0_1px_0_var(--glass-edge)] transition-[translate,box-shadow,opacity,filter] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-glow md:left-[calc(50%+42px)] md:flex",
+					"glass-frost fixed bottom-[calc(1.5rem+var(--safe-b))] left-1/2 z-30 hidden h-12 -translate-x-1/2 items-center gap-2.5 rounded-pill px-5 text-sm shadow-lift inset-shadow-[0_1px_0_var(--glass-edge)] transition-[translate,box-shadow,opacity,filter] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-glow md:left-[calc(50%+42px)] md:flex",
 					"data-hidden:pointer-events-none data-hidden:translate-y-3 data-hidden:opacity-0 data-hidden:blur-sm",
 				)}
 			>
@@ -179,7 +181,7 @@ export function AskTray() {
 	}
 
 	return (
-		<div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-40 flex justify-center px-3 md:bottom-5 md:pl-[84px]">
+		<div className="pointer-events-none fixed inset-x-0 bottom-[calc(92px+var(--safe-b))] z-40 flex justify-center px-3 md:bottom-[calc(1.25rem+var(--safe-b))] md:pl-[84px]">
 			<section
 				aria-label={`Ask ${name}`}
 				// Not a dialog, but mail shortcuts must still stand down while focus is in it (lib/keyboard).

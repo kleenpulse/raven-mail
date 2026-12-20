@@ -668,7 +668,7 @@ export function MediaViewer({
 					</AnimatePresence>
 				</div>
 
-				<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-3 bg-linear-to-b from-black/65 via-black/30 to-transparent px-3 pt-2.5 pb-10 text-white sm:px-4">
+				<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-3 bg-linear-to-b from-black/65 via-black/30 to-transparent px-3 pt-[calc(0.625rem+var(--safe-t))] pb-10 text-white sm:px-4">
 					<div className="min-w-0 flex-1 pt-0.5">
 						<p className="truncate text-[13px] leading-snug font-medium">{active.filename}</p>
 						<p className="font-mono text-[10.5px] text-white/65 tabular">{formatBytes(active.size)}</p>
@@ -748,7 +748,7 @@ export function MediaViewer({
 									className={cn(
 										"pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 rounded-pill bg-black/50 px-3 py-1 font-mono text-[11px] text-white tabular backdrop-blur-sm",
 										// Paused video: clear the native control bar.
-										isVideo && active.url && !failed ? "bottom-16" : "bottom-3",
+										isVideo && active.url && !failed ? "bottom-[calc(4rem+var(--safe-b))]" : "bottom-[calc(0.75rem+var(--safe-b))]",
 									)}
 								>
 									{index + 1} / {count}

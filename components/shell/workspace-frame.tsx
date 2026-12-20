@@ -40,7 +40,7 @@ function MobileTabBar({ onAsk }: { onAsk: () => void }) {
 	return (
 		<nav
 			aria-label="Primary"
-			className="glass fixed inset-x-3 bottom-3 z-30 flex h-16 items-center justify-around rounded-full px-2 shadow-lift md:hidden"
+			className="glass fixed right-[calc(0.75rem+var(--safe-r))] bottom-[calc(0.75rem+var(--safe-b))] left-[calc(0.75rem+var(--safe-l))] z-30 flex h-16 items-center justify-around rounded-full px-2 shadow-lift md:hidden"
 		>
 			{NAV_ITEMS.map(({ href, label, icon: Icon, tour }) => {
 				const active = pathname.startsWith(href);
@@ -134,7 +134,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 	return (
 		<div data-ui-zoom className="relative flex h-[calc(var(--app-h)/var(--ui-zoom,1))] w-full overflow-hidden">
 			<NavRail onAsk={openAsk} className="hidden md:flex" />
-			<main className="relative min-w-0 flex-1 overflow-hidden pb-[88px] md:pb-0">{children}</main>
+			<main className="relative min-w-0 flex-1 overflow-hidden pb-[calc(88px+var(--safe-b))] md:pb-0">{children}</main>
 			<MobileTabBar onAsk={openAsk} />
 			<React.Suspense fallback={null}>
 				<AskTray />

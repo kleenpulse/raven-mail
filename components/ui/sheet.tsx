@@ -3,12 +3,14 @@
 import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils";
+import { useDialogBackClose } from "@/hooks/use-overlay-back-close";
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+  const root = useDialogBackClose(props)
+  return <SheetPrimitive.Root data-slot="sheet" {...root} />
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {

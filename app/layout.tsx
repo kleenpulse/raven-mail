@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Sans } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -39,6 +39,15 @@ export const metadata: Metadata = {
 	robots: SEO_INDEX ? undefined : { index: false, follow: false },
 };
 
+export const viewport: Viewport = {
+	viewportFit: "cover",
+	interactiveWidget: "resizes-content",
+	themeColor: [
+		{ media: "(prefers-color-scheme: light)", color: "#f3f3f1" },
+		{ media: "(prefers-color-scheme: dark)", color: "#050a0b" },
+	],
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html
@@ -61,7 +70,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 							</QueryProvider>
 						</NuqsAdapter>
 					</TooltipProvider>
-					<Toaster position="top-center" richColors closeButton />
+					<Toaster
+						position="top-center"
+						richColors
+						closeButton
+						offset={{ top: "calc(24px + var(--safe-t))" }}
+						mobileOffset={{ top: "calc(16px + var(--safe-t))" }}
+					/>
 				</ThemeProvider>
 			</body>
 		</html>

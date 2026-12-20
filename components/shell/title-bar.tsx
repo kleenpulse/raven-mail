@@ -16,8 +16,9 @@ type ControlsOverlay = EventTarget & { readonly visible: boolean };
  * window, shows the page's title, and tells the desktop app its colours so
  * the buttons follow the theme.
  *
- * Its height is `--tb` (the overlay's height, from CSS env()), so on the web
- * and on macOS it is 0 tall and has nothing in it (app/globals.css).
+ * Its height is the overlay's height, from CSS env(), so on the web and on
+ * macOS it is 0 tall and has nothing in it. `--tb` adds a phone's status bar
+ * to that height (app/globals.css).
  */
 export function TitleBar() {
 	const ref = React.useRef<HTMLDivElement>(null);
@@ -68,7 +69,7 @@ export function TitleBar() {
 	return (
 		<div
 			ref={ref}
-			className="fixed inset-x-0 top-0 z-[70] flex h-(--tb) items-center overflow-hidden bg-background text-ink-2 select-none [app-region:drag]"
+			className="fixed inset-x-0 top-0 z-[70] flex h-[env(titlebar-area-height,0px)] items-center overflow-hidden bg-background text-ink-2 select-none [app-region:drag]"
 		>
 			{overlay ? (
 				<div className="flex h-full w-[env(titlebar-area-width,100%)] items-center gap-2 pl-[env(titlebar-area-x,0px)]">

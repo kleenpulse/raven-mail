@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { Dialog } from "@base-ui/react/dialog";
 
 // Stack-aware "device/browser Back closes the topmost overlay", ported from Ellum.
 //
@@ -12,7 +13,7 @@ import * as React from "react";
 type Entry = { id: number; close: () => void };
 
 const SENTINEL = { __overlayBack: true } as const;
-const MOBILE_QUERY = "(max-width: 767px)";
+const MOBILE_QUERY = "(max-width: 767px), (pointer: coarse)";
 
 const stack: Entry[] = [];
 let listening = false;
@@ -71,9 +72,13 @@ function unregister(id: number) {
 	}, 0);
 }
 
-/** On phones, Back closes this overlay instead of leaving the page. No-op on wider screens. */
+/**
+ * On phones and touch screens, Back closes this overlay instead of leaving the page.
+ * An overlay that stays open after Back (it asked a question first) keeps its guard.
+ */
 export function useOverlayBackClose(open: boolean, close: () => void) {
 	const closeRef = React.useRef(close);
+	const [attempts, setAttempts] = React.useState(0);
 	React.useEffect(() => {
 		closeRef.current = close;
 	});
@@ -81,7 +86,30 @@ export function useOverlayBackClose(open: boolean, close: () => void) {
 	React.useEffect(() => {
 		if (!open || !window.matchMedia(MOBILE_QUERY).matches) return;
 		const id = nextId++;
-		register({ id, close: () => closeRef.current() });
+		register({
+			id,
+			close: () => {
+				closeRef.current();
+				setAttempts((n) => n + 1);
+			},
+		});
 		return () => unregister(id);
-	}, [open]);
+	}, [open, attempts]);
+}
+
+export function useDialogBackClose(props: Dialog.Root.Props): Dialog.Root.Props {
+	const { open, defaultOpen = false, onOpenChange, actionsRef } = props;
+	const [inner, setInner] = React.useState(defaultOpen);
+	const ownActions = React.useRef<Dialog.Root.Actions | null>(null);
+	const actions = actionsRef ?? ownActions;
+	useOverlayBackClose(open ?? inner, () => actions.current?.close());
+
+	return {
+		...props,
+		actionsRef: actions,
+		onOpenChange: (next, details) => {
+			onOpenChange?.(next, details);
+			if (!details.isCanceled) setInner(next);
+		},
+	};
 }

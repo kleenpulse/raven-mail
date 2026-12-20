@@ -151,6 +151,10 @@ export function RecipientField({
 				ref={inputRef}
 				id={id}
 				role="combobox"
+				inputMode="email"
+				autoCapitalize="none"
+				autoCorrect="off"
+				enterKeyHint="next"
 				aria-expanded={Boolean(current)}
 				aria-controls={listId}
 				aria-autocomplete="list"
