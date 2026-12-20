@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { discardDraftAction, saveDraftAction, sendMessageAction } from "@/lib/actions/mail";
 import { devAllMessages, devGetMessage } from "@/lib/mail/dev-store";
+import { cancelSend } from "@/lib/mail/send-cancel";
 import { sessionKey } from "@/lib/server/session-key";
 import type { ComposeDraft } from "@/lib/mail/types";
 import { signIn as signInAs } from "@/test/helpers/session";
@@ -96,6 +97,47 @@ describe("sendMessageAction", () => {
 		const res = await sendMessageAction(account, { draft: draft(), draftUid: "1:*" });
 		expect(res.ok).toBe(false);
 		expect(devAllMessages().filter((m) => m.folder === "Sent")).toHaveLength(sent);
+	});
+});
+
+describe("sendMessageAction: cancelled", () => {
+	const sentCount = () => devAllMessages().filter((m) => m.folder === "Sent").length;
+
+	test("a send cancelled before it reached the server is not sent, and its draft stays", async () => {
+		signIn();
+		const uid = await save();
+		const sent = sentCount();
+		const sendId = crypto.randomUUID();
+		cancelSend(account, sendId);
+		const res = await sendMessageAction(account, { draft: draft(), draftUid: uid, sendId });
+		expect(res).toEqual({ ok: false, error: "Not sent.", cancelled: true });
+		expect(sentCount()).toBe(sent);
+		expect(devGetMessage("Drafts", uid).text).toBe("v1");
+	});
+
+	test("a cancel is spent with its send: the same message sent again goes", async () => {
+		signIn();
+		const sendId = crypto.randomUUID();
+		cancelSend(account, sendId);
+		await sendMessageAction(account, { draft: draft(), sendId });
+		const sent = sentCount();
+		expect((await sendMessageAction(account, { draft: draft(), sendId })).ok).toBe(true);
+		expect(sentCount()).toBe(sent + 1);
+	});
+
+	test("another mailbox's cancel does not stop this send", async () => {
+		signIn();
+		const sendId = crypto.randomUUID();
+		cancelSend("someone-else", sendId);
+		expect((await sendMessageAction(account, { draft: draft(), sendId })).ok).toBe(true);
+	});
+
+	test("refuses a send id that is not a UUID", async () => {
+		signIn();
+		const sent = sentCount();
+		const res = await sendMessageAction(account, { draft: draft(), sendId: "1; drop" });
+		expect(res.ok).toBe(false);
+		expect(sentCount()).toBe(sent);
 	});
 });
 

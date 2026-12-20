@@ -3,7 +3,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useAccount } from "@/components/providers/account-provider";
+import { useAccount, useAccounts } from "@/components/providers/account-provider";
 import { qk } from "@/lib/query-keys";
 import { sendMessageAction } from "@/lib/actions/mail";
 import { mailInvalidator } from "@/hooks/use-mail";
@@ -11,7 +11,7 @@ import { getPref } from "@/lib/prefs/store";
 import { draftBody } from "@/lib/mail/reply";
 import { draftHtml } from "@/lib/mail/rich-text";
 import { fileAllowanceMb, pruneInline } from "@/lib/mail/inline-images";
-import { createSendQueue, pickOrphan, type SendRecord } from "@/lib/mail/pending-send";
+import { createSendQueue, pickOrphan, SendCancelled, type SendRecord } from "@/lib/mail/pending-send";
 import {
 	composeAutosaveKey,
 	composeOpenFor,
@@ -23,6 +23,7 @@ import {
 } from "@/lib/store/compose";
 import { boundAccount, onAccountBind } from "@/lib/account-bind";
 import { requestSwitch } from "@/lib/account-pick";
+import { withAccount } from "@/lib/account-request";
 import type { ComposeDraft } from "@/lib/mail/types";
 import type { SendReminder } from "@/lib/follow-ups/types";
 import { dueLabel } from "@/lib/follow-ups/when";
@@ -40,7 +41,12 @@ export type OutgoingSend = {
 	reminder?: SendReminder;
 };
 
-type QueuedSend = OutgoingSend & { account: string; email: string; draftsFolder: string | null };
+type QueuedSend = OutgoingSend & {
+	account: string;
+	email: string;
+	draftsFolder: string | null;
+	from?: string;
+};
 
 // Files stay out: base64 would blow the localStorage quota.
 type StoredSend = SendRecord & { mode: ComposeMode; draft: ComposeDraft; draftUid?: string; files: number; account?: string };
@@ -166,14 +172,37 @@ function reopen(send: Returned): boolean {
 
 const goThere = (account: string) => ({ label: "Go there", onClick: () => requestSwitch(account) });
 
+const fromLine = (send: QueuedSend) => (send.from ? `From ${send.from}` : undefined);
+const cancelAsked = new Set<string>();
+
+function backInCompose(send: QueuedSend, id: string) {
+	if (reopen(send)) toast("Not sent", { id, duration: 3000, action: undefined, description: "It's back in compose." });
+	else {
+		toast("Not sent", {
+			id,
+			duration: 8000,
+			action: goThere(send.account),
+			description: `It's back in compose in ${send.email}.`,
+		});
+	}
+}
+
 const queue = createSendQueue<QueuedSend>({
 	delayMs: () => getPref("mail.undoSend"),
-	send: async (send) => {
-		const res = await sendMessageAction(send.account, toOutgoing(send)).catch((err: unknown) => {
+	send: async (send, id) => {
+		const res = await sendMessageAction(send.account, { ...toOutgoing(send), sendId: id }).catch((err: unknown) => {
 			throw plainSizeError(err);
 		});
-		if (!res.ok) throw new Error(res.error);
+		if (!res.ok) throw "cancelled" in res ? new SendCancelled() : new Error(res.error);
 		send.reminder = res.data.reminder;
+	},
+	cancel: (send, id) => {
+		void fetch("/api/mail/send/cancel", {
+			method: "POST",
+			headers: withAccount(send.account, { "Content-Type": "application/json" }),
+			body: JSON.stringify({ id }),
+			keepalive: true,
+		}).catch(() => undefined);
 	},
 	persist: {
 		save: (id, send, until) => {
@@ -195,15 +224,36 @@ const queue = createSendQueue<QueuedSend>({
 			releaseLock(id);
 		},
 	},
-	onSending: (_send, id) => toast.loading("Sending…", { id, action: undefined }),
+	onSending: (send, id) =>
+		toast.loading("Sending…", {
+			id,
+			duration: Infinity,
+			description: fromLine(send),
+			action: {
+				label: "Cancel",
+				onClick: (event) => {
+					event.preventDefault();
+					cancelSending(send, id);
+				},
+			},
+		}),
+	onCancelled: (send, id) => {
+		cancelAsked.delete(id);
+		backInCompose(send, id);
+	},
 	onSent: (send, id) => {
 		const reminder = send.reminder;
+		const tooLate = cancelAsked.delete(id);
 		// Same id as the countdown, whose duration: Infinity would carry over.
 		toast.success("Message sent", {
 			id,
 			duration: 4000,
 			action: undefined,
-			description: reminder?.ok ? `Reminder set for ${dueLabel(reminder.dueAt)}, if no one replies.` : undefined,
+			description: reminder?.ok
+				? `Reminder set for ${dueLabel(reminder.dueAt)}, if no one replies.`
+				: tooLate
+					? "It had already gone when you cancelled."
+					: undefined,
 		});
 		// The message went; only the reminder didn't stick.
 		if (reminder && !reminder.ok) toast.error(reminder.error, { description: reminder.hint });
@@ -215,6 +265,7 @@ const queue = createSendQueue<QueuedSend>({
 		void mail?.invalidateFolders();
 	},
 	onFailed: (send, err, id) => {
+		cancelAsked.delete(id);
 		const message = err instanceof Error ? err.message : "Send failed";
 		if (!composeOpenFor(send.account)) {
 			if (reopen(send)) toast.error(message, { id, duration: 6000, description: "Your message is back in compose." });
@@ -250,25 +301,23 @@ export function sendWaitingNow(): Promise<void> {
 
 function undoSend(id: string) {
 	const send = queue.undo(id);
-	if (!send) return;
-	if (reopen(send)) toast("Not sent", { id, duration: 3000, action: undefined, description: "It's back in compose." });
-	else {
-		toast("Not sent", {
-			id,
-			duration: 8000,
-			action: goThere(send.account),
-			description: `It's back in compose in ${send.email}.`,
-		});
-	}
+	if (send) backInCompose(send, id);
 }
 
-function showCountdown(id: string, until: number) {
+function cancelSending(send: QueuedSend, id: string) {
+	if (!queue.cancel(id)) return;
+	cancelAsked.add(id);
+	toast.loading("Cancelling…", { id, duration: Infinity, description: fromLine(send), action: undefined });
+}
+
+function showCountdown(id: string, until: number, description: string | undefined) {
 	const render = () => {
 		const left = Math.ceil((until - Date.now()) / 1000);
 		if (left <= 0 || !queue.isWaiting(id)) return false;
 		toast(`Sending in ${left}s`, {
 			id,
 			duration: Infinity,
+			description,
 			action: { label: "Undo", onClick: () => undoSend(id) },
 		});
 		return true;
@@ -353,6 +402,7 @@ function listenOnce() {
 export function useUndoSend({ draftsFolder }: { draftsFolder: string | null }) {
 	const queryClient = useQueryClient();
 	const { email, key: account } = useAccount();
+	const several = useAccounts().accounts.length > 1;
 
 	React.useEffect(() => {
 		shared.qc = queryClient;
@@ -363,9 +413,10 @@ export function useUndoSend({ draftsFolder }: { draftsFolder: string | null }) {
 	return React.useCallback(
 		(send: OutgoingSend) => {
 			shared.qc = queryClient;
-			const { id, until } = queue.defer({ ...send, account, email, draftsFolder });
-			showCountdown(id, until);
+			const queued: QueuedSend = { ...send, account, email, draftsFolder, from: several ? email : undefined };
+			const { id, until } = queue.defer(queued);
+			showCountdown(id, until, fromLine(queued));
 		},
-		[queryClient, draftsFolder, account, email],
+		[queryClient, draftsFolder, account, email, several],
 	);
 }

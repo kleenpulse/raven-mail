@@ -1,5 +1,7 @@
 import "server-only";
+import { Readable } from "node:stream";
 import nodemailer from "nodemailer";
+import { SendCancelledError, throwIfCancelled } from "@/lib/mail/send-cancel";
 import MailComposer from "nodemailer/lib/mail-composer";
 import type { MailSession } from "@/lib/session";
 import type { ComposeDraft } from "@/lib/mail/types";
@@ -75,17 +77,41 @@ export async function buildRawMessage(
   };
 }
 
+const SLICE = 16 * 1024;
+const LAST = 512;
+
+function untilCancelled(raw: Buffer, signal: AbortSignal): Readable {
+  let at = 0;
+  return new Readable({
+    highWaterMark: SLICE,
+    read() {
+      if (at >= raw.length) return void this.push(null);
+      if (signal.aborted) return void this.destroy(new SendCancelledError());
+      const left = raw.length - at;
+      const end = left <= LAST ? raw.length : Math.min(at + SLICE, raw.length - LAST);
+      const slice = raw.subarray(at, end);
+      at = end;
+      this.push(slice);
+    },
+  });
+}
+
 export async function sendRaw(
   session: MailSession,
   raw: Buffer,
   envelope: { from: string; to: string[] },
+  signal?: AbortSignal,
 ): Promise<string> {
+  throwIfCancelled(signal);
   const transport = createTransport(session);
-  const info = await transport.sendMail({
-    envelope,
-    raw,
-  });
-  return info.messageId ?? "";
+  const gate = signal ? untilCancelled(raw, signal) : null;
+  try {
+    const info = await transport.sendMail({ envelope, raw: gate ?? raw });
+    return info.messageId ?? "";
+  } catch (err) {
+    if (gate?.errored instanceof SendCancelledError) throw gate.errored;
+    throw err;
+  }
 }
 
 export async function verifySmtp(session: MailSession): Promise<void> {

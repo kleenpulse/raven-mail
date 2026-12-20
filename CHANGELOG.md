@@ -16,6 +16,8 @@ as you work — it ships inside the app.
 - Swipe on phones: swipe a message to the right to archive it, or to the left to move it to Trash. A short swipe does nothing, and each one shows Undo. You can change what each side does, or turn a side off, in Settings under Mail, Swiping.
 - Pull to refresh: on a phone, pull the mail list down to check for new mail.
 - Shrink a photo that is too big: when a photo does not fit in a message, Raven now offers to shrink it. One tap makes it smaller and adds it.
+- Cancel while sending: the "Sending…" notice now has a Cancel button. It stays there until the mail server has taken your message. If you cancel in time, the message is not sent and comes back in compose. If it had already gone, Raven tells you so.
+- With more than one mailbox, the "Sending in…" and "Sending…" notices now show which mailbox the message is sent from, so you can catch a wrong one in time.
 
 ### Changed
 

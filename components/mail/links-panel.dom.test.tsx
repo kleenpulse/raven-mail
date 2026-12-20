@@ -153,8 +153,8 @@ describe("LinksTrigger & LinksSidebar", () => {
 		render(<Harness html={CLAUDE_HTML} defaultOpen />);
 		fireEvent.click(screen.getByRole("button", { name: "Copy link for Sign in" }));
 		await waitFor(() => expect(copied).toEqual(["https://claude.ai/magic-link?token=secret&next=/chats"]));
-		expect(screen.getByRole("button", { name: "Copied link for Sign in" })).toBeTruthy();
-		expect(toasts).toEqual([{ kind: "success", title: "Link copied", description: "claude.ai" }]);
+		expect(await screen.findByRole("button", { name: "Copied link for Sign in" })).toBeTruthy();
+		await waitFor(() => expect(toasts).toEqual([{ kind: "success", title: "Link copied", description: "claude.ai" }]));
 	});
 
 	test("shows an error toast when clipboard copy fails", async () => {

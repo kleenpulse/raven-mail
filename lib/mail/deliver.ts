@@ -18,6 +18,7 @@ import { createFollowUp } from "@/lib/follow-ups/service";
 import { dueAtFor, recipientLine } from "@/lib/follow-ups/when";
 import type { SendReminder } from "@/lib/follow-ups/types";
 import { IntegrationError } from "@/lib/integrations/errors";
+import { throwIfCancelled } from "@/lib/mail/send-cancel";
 
 export type Delivered = { messageId: string; reminder?: SendReminder };
 
@@ -25,6 +26,7 @@ export type DeliverOptions = {
 	draftUid?: string;
 	messageId?: string;
 	onAccepted?: (messageId: string) => Promise<void>;
+	signal?: AbortSignal;
 };
 
 export const devFrom = (session: MailSession) => ({
@@ -90,6 +92,7 @@ async function remindAfterSend(session: MailSession, draft: Draft, messageId: st
 }
 
 export async function deliver(session: MailSession, draft: Draft, options: DeliverOptions = {}): Promise<Delivered> {
+	throwIfCancelled(options.signal);
 	if (isDevSession(session)) {
 		const { messageId } = devSendMessage(draft, devFrom(session), options.messageId);
 		await options.onAccepted?.(messageId);
@@ -102,7 +105,7 @@ export async function deliver(session: MailSession, draft: Draft, options: Deliv
 	}
 
 	const { raw, envelope } = await buildRawMessage(session, draft, { messageId: options.messageId });
-	const messageId = await sendRaw(session, raw, envelope);
+	const messageId = await sendRaw(session, raw, envelope, options.signal);
 	await options.onAccepted?.(messageId);
 
 	await Promise.allSettled([

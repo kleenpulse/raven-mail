@@ -24,6 +24,10 @@ import type { ActionResult, ComposeDraft } from "@/lib/mail/types";
 import type { SendReminder } from "@/lib/follow-ups/types";
 import { deliver, removeDraftCopy, saveDraftCopy } from "@/lib/mail/deliver";
 import { draftSchema, draftUidSchema, folderSchema, uidSchema } from "@/lib/mail/draft-schema";
+import { SendCancelledError, trackSend } from "@/lib/mail/send-cancel";
+import { sessionKey } from "@/lib/server/session-key";
+
+const sendIdSchema = z.uuid("Invalid send id.").optional();
 
 // Reads live in app/api/mail/* (GET route handlers); these are mutations only.
 
@@ -140,25 +144,36 @@ export async function deleteMessagesAction(account: string, input: z.input<typeo
   }
 }
 
+export type SendResult =
+  | ActionResult<{ messageId: string; reminder?: SendReminder }>
+  | { ok: false; error: string; cancelled: true };
+
 export async function sendMessageAction(account: string, input: {
   draft: ComposeDraft;
   /** The saved draft this message came from; its server copy goes once sent. */
   draftUid?: string;
-}): Promise<ActionResult<{ messageId: string; reminder?: SendReminder }>> {
+  sendId?: string;
+}): Promise<SendResult> {
   const session = await requireSession(account);
   const parsed = draftSchema.safeParse(input.draft);
   if (!parsed.success) return invalid(parsed.error);
   const fromDraft = draftUidSchema.safeParse(input.draftUid);
   if (!fromDraft.success) return invalid(fromDraft.error);
+  const sendId = sendIdSchema.safeParse(input.sendId);
+  if (!sendId.success) return invalid(sendId.error);
   const draft = parsed.data;
   if (!draft.to.trim()) {
     return { ok: false, error: "Add at least one recipient." };
   }
 
+  const tracked = sendId.data ? trackSend(sessionKey(session), sendId.data) : null;
   try {
-    return { ok: true, data: await deliver(session, draft, { draftUid: fromDraft.data }) };
+    return { ok: true, data: await deliver(session, draft, { draftUid: fromDraft.data, signal: tracked?.signal }) };
   } catch (err) {
+    if (err instanceof SendCancelledError) return { ok: false, error: err.message, cancelled: true };
     return fail(err);
+  } finally {
+    tracked?.done();
   }
 }
 

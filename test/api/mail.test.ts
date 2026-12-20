@@ -5,6 +5,8 @@ import { GET as MESSAGE } from "@/app/api/mail/message/route";
 import { GET as PRELOAD } from "@/app/api/mail/preload/route";
 import { GET as ATTACHMENT } from "@/app/api/mail/attachment/route";
 import { POST as ACTIONS } from "@/app/api/mail/actions/route";
+import { POST as CANCEL_SEND } from "@/app/api/mail/send/cancel/route";
+import { trackSend } from "@/lib/mail/send-cancel";
 import { GET as THREAD } from "@/app/api/mail/thread/route";
 import { GET as CONTACTS } from "@/app/api/mail/contacts/route";
 import { POST as UNSUBSCRIBE } from "@/app/api/mail/unsubscribe/route";
@@ -360,6 +362,42 @@ describe("GET /api/mail/attachment", () => {
 		const res = await getRaw(`/api/mail/attachment?${query}`);
 		expect(res.status).toBe(400);
 		expect((await readJson<Err>(res)).code).toBe("bad_request");
+	});
+});
+
+describe("POST /api/mail/send/cancel", () => {
+	const post = (json: unknown, opts: Parameters<typeof req>[1] = {}) =>
+		call(CANCEL_SEND, req("/api/mail/send/cancel", { json, ...opts }));
+
+	test("stops the send it names, in the mailbox that asked", async () => {
+		const session = makeSession();
+		const id = crypto.randomUUID();
+		const mine = trackSend(sessionKey(session), id);
+		const theirs = trackSend("someone-else", id);
+		expect((await post({ id }, { session })).status).toBe(200);
+		expect(mine.signal.aborted).toBe(true);
+		expect(theirs.signal.aborted).toBe(false);
+		mine.done();
+		theirs.done();
+	});
+
+	test("a cancel that gets there first still stops the send when it arrives", async () => {
+		const session = makeSession();
+		const id = crypto.randomUUID();
+		expect((await post({ id }, { session })).status).toBe(200);
+		const late = trackSend(sessionKey(session), id);
+		expect(late.signal.aborted).toBe(true);
+		late.done();
+	});
+
+	test("400 for an id that is not a UUID", async () => {
+		expect((await post({ id: "nope" })).status).toBe(400);
+	});
+
+	test("401 without a session, 403 cross-origin", async () => {
+		const id = crypto.randomUUID();
+		expect((await post({ id }, { session: null })).status).toBe(401);
+		expect((await post({ id }, { origin: "https://evil.example" })).status).toBe(403);
 	});
 });
 
