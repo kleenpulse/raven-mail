@@ -9,13 +9,14 @@ import { hmac, sealWith, unsealWith } from "@/lib/integrations/seal";
  * makes these unreadable, as it does integrations.
  */
 
-export type SealPurpose = "rules" | "rule-events" | "blocks" | "follow-ups";
+export type SealPurpose = "rules" | "rule-events" | "blocks" | "follow-ups" | "scheduled";
 
 const KEYS: Record<SealPurpose, string> = {
   rules: "raven:rules:v1",
   "rule-events": "raven:rule-events:v1",
   blocks: "raven:blocks:v1",
   "follow-ups": "raven:follow-ups:v1",
+  scheduled: "raven:scheduled:v1",
 };
 
 export function sealRow(purpose: SealPurpose, value: unknown, accountKey: string, id: string): string {

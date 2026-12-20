@@ -30,7 +30,11 @@ import { useAccount, useAccounts } from "@/components/providers/account-provider
 import { RecipientField } from "@/components/mail/recipient-field";
 import { RemindMenu } from "@/components/mail/remind-menu";
 import { choiceLabel } from "@/lib/follow-ups/when";
-import { forgetLocalCopy, toOutgoing, useUndoSend } from "@/hooks/use-undo-send";
+import { forgetLocalCopy, plainSizeError, toOutgoing, useUndoSend } from "@/hooks/use-undo-send";
+import { SEND_LATER, useScheduledActions } from "@/hooks/use-scheduled";
+import { SEND_LATER_PROMISE, SendLaterMenu } from "@/components/mail/send-later";
+import { scheduleSendAction } from "@/lib/actions/scheduled";
+import { sendAtLabelWithZone } from "@/lib/scheduled/when";
 import {
   fileAllowanceMb,
   isInlineType,
@@ -213,11 +217,12 @@ export function ComposeDock() {
   const mounted = useMounted();
   const fieldId = React.useId();
   const [showCc, setShowCc] = React.useState(false);
-  const [busy, setBusy] = React.useState<"draft" | null>(null);
+  const [busy, setBusy] = React.useState<"draft" | "later" | null>(null);
   const { data: folders } = useFolders();
   const { invalidateMessages, invalidateFolders } = useInvalidateMail();
   const draftsFolder = resolveSpecialFolder(folders ?? [], "\\Drafts");
   const send = useUndoSend({ draftsFolder });
+  const scheduled = useScheduledActions();
   const saveDraft = useSaveDraft();
   const { data: contacts = [] } = useContacts(open);
   const fileRef = React.useRef<HTMLInputElement>(null);
@@ -286,27 +291,62 @@ export function ComposeDock() {
   // Compose closes at once; the send waits out the undo window, and its local
   // copy stays until the server says it went.
   // Read from the store: a recipient typed then sent with ⌘/Ctrl+Enter joins it in the same keypress.
-  function handleSend() {
+  function draftToSend() {
     const { draft } = useComposeStore.getState();
     if (!draft.to.trim()) {
       toast.error("Add at least one recipient.");
-      return;
+      return null;
     }
     const bad = splitAddressList([draft.to, draft.cc, draft.bcc].filter(Boolean).join(", ")).find(
       (a) => !looksLikeAddress(a.address),
     );
     if (bad) {
       toast.error(`"${bad.address}" isn't an email address.`);
-      return;
+      return null;
     }
     // Undo can bring a deleted image back after more files went in: check what would really go.
     const problem = sendProblem(toOutgoing({ draft, draftUid, attachments }).draft);
     if (problem) {
       toast.error(problem);
-      return;
+      return null;
     }
+    return draft;
+  }
+
+  function handleSend() {
+    const draft = draftToSend();
+    if (!draft) return;
     send({ mode, draft, draftUid, attachments });
     closeCompose();
+  }
+
+  async function handleSendLater(at: Date) {
+    const draft = draftToSend();
+    if (!draft) return;
+    setBusy("later");
+    try {
+      const res = await scheduleSendAction(account, {
+        ...toOutgoing({ draft, draftUid, attachments }),
+        mode,
+        sendAt: at.toISOString(),
+      }).catch((err: unknown) => ({ ok: false as const, error: plainSizeError(err).message }));
+      if (!res.ok) {
+        toast.error(res.error, { description: "Your message is still in compose." });
+        return;
+      }
+      const saved = res.data;
+      closeCompose();
+      forgetLocalCopy(account);
+      if (draftUid) refreshDrafts();
+      void scheduled.refresh();
+      toast.success(`Scheduled for ${sendAtLabelWithZone(saved.dueAt)}`, {
+        description: SEND_LATER_PROMISE,
+        duration: 10_000,
+        action: { label: "Undo", onClick: () => void scheduled.toDrafts(saved, { open: true }) },
+      });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function handleSaveDraft() {
@@ -670,6 +710,7 @@ export function ComposeDock() {
                 <Send />
                 Send
               </Button>
+              {SEND_LATER && <SendLaterMenu disabled={blocked} busy={busy === "later"} onPick={(at) => void handleSendLater(at)} />}
               <IconCircle label="Attach files" onClick={() => fileRef.current?.click()} className="ml-1">
                 <Paperclip />
               </IconCircle>

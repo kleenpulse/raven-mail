@@ -23,6 +23,7 @@ describe("shouldPersist", () => {
 		["searches", ["acct", "me@x", "messages", "INBOX", "invoice"]],
 		["messages without a search slot", ["acct", "me@x", "messages", "INBOX"]],
 		["unknown kind", ["acct", "me@x", "ask"]],
+		["scheduled mail", ["acct", "me@x", "scheduled"]],
 		["empty key", []],
 	])("skips %s", (_, key) => {
 		expect(shouldPersist(q(key), "me@x")).toBe(false);

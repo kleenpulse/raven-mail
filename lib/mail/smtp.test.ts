@@ -17,6 +17,29 @@ describe("buildRawMessage recipients", () => {
   });
 });
 
+describe("buildRawMessage identity", () => {
+  test("a given Message-ID and date are the ones in the headers, so a retry is the same mail", async () => {
+    const session = makeSession({ dev: false });
+    const fixed = { messageId: "<5f0c7c1e-1111-4222-8333-444455556666@home.example>", date: new Date("2026-12-19T09:00:00Z") };
+    const first = await buildRawMessage(session, draft("a@x.com"), fixed);
+    const second = await buildRawMessage(session, draft("a@x.com"), fixed);
+    expect(first.messageId).toBe(fixed.messageId);
+    expect(first.raw.toString()).toMatch(/^Message-ID: <5f0c7c1e-1111-4222-8333-444455556666@home\.example>$/m);
+    expect(first.raw.toString()).toMatch(/^Date: Sat, 19 Dec 2026 09:00:00 \+0000$/m);
+    expect(second.messageId).toBe(first.messageId);
+  });
+
+  test("without one, each build gets its own Message-ID and the time of the build", async () => {
+    const session = makeSession({ dev: false });
+    const a = await buildRawMessage(session, draft("a@x.com"));
+    const b = await buildRawMessage(session, draft("a@x.com"));
+    expect(a.messageId).toMatch(/^<[^<>\s]+@[^<>\s]+>$/);
+    expect(a.messageId).not.toBe(b.messageId);
+    const date = /^Date: (.+)$/m.exec(a.raw.toString())![1]!;
+    expect(Math.abs(Date.parse(date) - Date.now())).toBeLessThan(5000);
+  });
+});
+
 describe("buildRawMessage bodies", () => {
   test("an HTML body goes out as multipart/alternative with the text part first", async () => {
     const { raw } = await buildRawMessage(makeSession({ dev: false }), {

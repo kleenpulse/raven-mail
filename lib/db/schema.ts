@@ -26,6 +26,7 @@ import { BOARD_PARTS, type LayoutData, type WidgetsData } from "../overview-boar
 import { RULE_ACTIONS, RULE_ENGINES } from "../rules/types";
 import { BLOCK_KINDS } from "../blocks/types";
 import { FOLLOW_UP_STATUSES } from "../follow-ups/types";
+import { SCHEDULED_PROBLEMS, SCHEDULED_STATUSES } from "../scheduled/types";
 
 /*
  * Tenancy: every row carries `account_key` — an HMAC of the mailbox identity
@@ -170,6 +171,23 @@ export const followUps = pgTable(
 	(t) => [index("follow_ups_account_due_idx").on(t.accountKey, t.status, t.dueAt)],
 );
 
+export const scheduledSends = pgTable(
+	"scheduled_sends",
+	{
+		id: uuid("id").primaryKey(),
+		accountKey: text("account_key").notNull(),
+		sealed: text("sealed").notNull(),
+		body: text("body").notNull(),
+		dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+		status: text("status", { enum: SCHEDULED_STATUSES }).notNull().default("waiting"),
+		problem: text("problem", { enum: SCHEDULED_PROBLEMS }),
+		claimedAt: timestamp("claimed_at", { withTimezone: true }),
+		sentAt: timestamp("sent_at", { withTimezone: true }),
+		...timestamps,
+	},
+	(t) => [index("scheduled_sends_account_due_idx").on(t.accountKey, t.status, t.dueAt)],
+);
+
 /*
  * One row per rule per message it judged. The row is claimed (inserted) before
  * any IMAP action, and only the run that inserted it acts, so two tabs running
@@ -207,3 +225,4 @@ export type MailRuleRow = typeof mailRules.$inferSelect;
 export type BlockedSenderRow = typeof blockedSenders.$inferSelect;
 export type FollowUpRow = typeof followUps.$inferSelect;
 export type RuleEventRow = typeof ruleEvents.$inferSelect;
+export type ScheduledSendRow = typeof scheduledSends.$inferSelect;

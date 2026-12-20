@@ -16,6 +16,8 @@ import { forgetOtherMail, resumeWatching, stopWatching } from "@/lib/mail/other-
 import { useAccounts, type Account } from "@/components/providers/account-provider";
 import { unbindAccount } from "@/lib/account-bind";
 import { qk } from "@/lib/query-keys";
+import { signOutNote } from "@/lib/scheduled/when";
+import type { ScheduledView } from "@/lib/scheduled/types";
 
 /** Nothing from any signed-in mailbox may survive into the next session on this device. */
 export function useSignOut() {
@@ -25,6 +27,10 @@ export function useSignOut() {
 		exportRun.abort();
 		// Before the clear: a preload landing after it would put this mailbox's mail back.
 		stopPreloading();
+		const waiting = queryClient
+			.getQueriesData<ScheduledView[]>({ predicate: (query) => query.queryKey[2] === "scheduled" })
+			.reduce((n, [, items]) => n + (items?.length ?? 0), 0);
+		if (waiting) toast.warning("Scheduled messages are waiting", { description: signOutNote(waiting), duration: 20_000 });
 		queryClient.clear();
 		forgetPreviews();
 		// Where this person said they are is theirs, not the next person's on this device.
@@ -62,11 +68,12 @@ export function useSignOutMailbox() {
 			resumeWatching(leaving.key);
 			throw err;
 		}
+		const waiting = queryClient.getQueryData<ScheduledView[]>(qk.scheduled(leaving.email))?.length ?? 0;
 		queryClient.removeQueries({ queryKey: qk.all(leaving.email) });
 		forgetPreviews();
 		forgetCompose(leaving.key);
 		forgetAskTurns(leaving.key);
 		forgetOtherMail(leaving.key);
-		toast(`Signed out of ${leaving.email}`);
+		toast(`Signed out of ${leaving.email}`, waiting ? { description: signOutNote(waiting), duration: 20_000 } : undefined);
 	};
 }

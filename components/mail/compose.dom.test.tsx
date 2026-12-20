@@ -105,6 +105,21 @@ afterEach(() => {
 	(globalThis as { createImageBitmap?: unknown }).createImageBitmap = realBitmap;
 });
 
+describe("the web build", () => {
+	test("has no Send later button, and never asks for scheduled mail", async () => {
+		const asked: string[] = [];
+		globalThis.fetch = (async (url: string) => {
+			asked.push(String(url));
+			return jsonResponse({ ok: true, data: [] });
+		}) as unknown as typeof fetch;
+		mount();
+		await settle();
+		expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Send later" })).toBeNull();
+		expect(asked.filter((url) => url.startsWith("/api/scheduled"))).toEqual([]);
+	});
+});
+
 describe("pasting into compose", () => {
 	test("a screenshot pasted with focus in To goes into the body, not the file chips", async () => {
 		mount();

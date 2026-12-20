@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api-error";
 import { announceArrivals, forgetUnread, noteUnread, settleLeaving, useOtherMail } from "@/lib/mail/other-mail";
 import { ofKinds } from "@/lib/mail/split-inbox";
 import { usePref } from "@/lib/prefs/store";
+import { useScheduledRunner } from "@/hooks/use-scheduled";
 
 function OtherMailbox() {
 	const { key, email } = useAccount();
@@ -22,6 +23,8 @@ function OtherMailbox() {
 	const unread = useInboxUnread();
 	const { error, isSuccess } = useFolders();
 	const asked = React.useRef(false);
+
+	useScheduledRunner();
 
 	useNewMail((all) => {
 		const messages = ofKinds(all, kinds, deep);
