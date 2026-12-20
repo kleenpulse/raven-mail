@@ -1,6 +1,7 @@
 export type PendingSendOptions<T> = {
   delayMs: () => number;
-  send: (payload: T) => Promise<void>;
+  send: (payload: T, id: string) => Promise<void>;
+  cancel?: (payload: T, id: string) => void;
   persist?: {
     save: (id: string, payload: T, until: number) => void;
     sending: (id: string) => void;
@@ -8,9 +9,17 @@ export type PendingSendOptions<T> = {
   };
   onSending?: (payload: T, id: string) => void;
   onSent?: (payload: T, id: string) => void;
+  onCancelled?: (payload: T, id: string) => void;
   onFailed?: (payload: T, err: unknown, id: string) => void;
   newId?: () => string;
 };
+
+export class SendCancelled extends Error {
+  constructor() {
+    super("Not sent.");
+    this.name = "SendCancelled";
+  }
+}
 
 type Entry<T> = { payload: T; timer: ReturnType<typeof setTimeout> | null };
 
@@ -27,7 +36,7 @@ export function pickOrphan<R extends SendRecord>(
 
 export function createSendQueue<T>(options: PendingSendOptions<T>) {
   const waiting = new Map<string, Entry<T>>();
-  let inFlight = 0;
+  const flying = new Map<string, { payload: T; asked: boolean }>();
   const newId = options.newId ?? (() => crypto.randomUUID());
 
   async function go(id: string): Promise<void> {
@@ -35,18 +44,19 @@ export function createSendQueue<T>(options: PendingSendOptions<T>) {
     if (!entry) return;
     waiting.delete(id);
     if (entry.timer) clearTimeout(entry.timer);
-    inFlight++;
+    flying.set(id, { payload: entry.payload, asked: false });
     options.persist?.sending(id);
     options.onSending?.(entry.payload, id);
     try {
-      await options.send(entry.payload);
+      await options.send(entry.payload, id);
       options.persist?.remove(id);
+      flying.delete(id);
       options.onSent?.(entry.payload, id);
     } catch (err) {
       options.persist?.remove(id);
-      options.onFailed?.(entry.payload, err, id);
-    } finally {
-      inFlight--;
+      flying.delete(id);
+      if (err instanceof SendCancelled) options.onCancelled?.(entry.payload, id);
+      else options.onFailed?.(entry.payload, err, id);
     }
   }
 
@@ -73,7 +83,14 @@ export function createSendQueue<T>(options: PendingSendOptions<T>) {
     flush(): Promise<void> {
       return Promise.all([...waiting.keys()].map(go)).then(() => undefined);
     },
+    cancel(id: string): boolean {
+      const sending = flying.get(id);
+      if (!sending || sending.asked || !options.cancel) return false;
+      sending.asked = true;
+      options.cancel(sending.payload, id);
+      return true;
+    },
     isWaiting: (id: string) => waiting.has(id),
-    pending: () => waiting.size + inFlight,
+    pending: () => waiting.size + flying.size,
   };
 }

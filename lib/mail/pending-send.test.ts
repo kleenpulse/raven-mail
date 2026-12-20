@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { createSendQueue, pickOrphan } from "@/lib/mail/pending-send";
+import { createSendQueue, pickOrphan, SendCancelled } from "@/lib/mail/pending-send";
 
 const DELAY = 30;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +9,7 @@ let log: string[];
 let failNext: boolean;
 let delay: number;
 
-function makeQueue(send?: (p: string) => Promise<void>) {
+function makeQueue(send?: (p: string, id: string) => Promise<void>) {
   let n = 0;
   return createSendQueue<string>({
     delayMs: () => delay,
@@ -28,7 +28,9 @@ function makeQueue(send?: (p: string) => Promise<void>) {
       sending: (id) => log.push(`sending ${id}`),
       remove: (id) => log.push(`remove ${id}`),
     },
+    cancel: (p, id) => log.push(`cancel ${p} ${id}`),
     onSent: (p) => log.push(`sent ${p}`),
+    onCancelled: (p) => log.push(`cancelled ${p}`),
     onFailed: (p) => log.push(`failed ${p}`),
   });
 }
@@ -105,6 +107,52 @@ describe("createSendQueue", () => {
     expect(sent).toEqual([]);
     expect(log).toEqual(["save s1", "sending s1", "remove s1", "failed oops"]);
     expect(q.pending()).toBe(0);
+  });
+});
+
+describe("createSendQueue: cancel while sending", () => {
+  test("the send is handed its id, so the far side can be told which one to stop", async () => {
+    const seen: string[] = [];
+    const q = makeQueue(async (_p, id) => void seen.push(id));
+    const { id } = q.defer("hello");
+    await q.flush();
+    expect(seen).toEqual([id]);
+  });
+
+  test("cancel asks once, and a send that stops is reported as cancelled, not failed", async () => {
+    let stop!: (err: Error) => void;
+    const q = makeQueue(() => new Promise<void>((_r, reject) => (stop = reject)));
+    const { id } = q.defer("hello");
+    const flushed = q.flush();
+    expect(q.cancel(id)).toBe(true);
+    expect(q.cancel(id)).toBe(false);
+    expect(q.pending()).toBe(1);
+    stop(new SendCancelled());
+    await flushed;
+    expect(q.pending()).toBe(0);
+    expect(log).toEqual(["save s1", "sending s1", "cancel hello s1", "remove s1", "cancelled hello"]);
+  });
+
+  test("a cancel that comes too late changes nothing: the send is reported as sent", async () => {
+    let release!: () => void;
+    const q = makeQueue(() => new Promise<void>((r) => (release = r)));
+    const { id } = q.defer("hello");
+    const flushed = q.flush();
+    expect(q.cancel(id)).toBe(true);
+    release();
+    await flushed;
+    expect(log).toEqual(["save s1", "sending s1", "cancel hello s1", "remove s1", "sent hello"]);
+    expect(q.cancel(id)).toBe(false);
+  });
+
+  test("there is nothing to cancel while a send still waits, or once it is over", async () => {
+    const q = makeQueue();
+    const { id } = q.defer("hello");
+    expect(q.cancel(id)).toBe(false);
+    await q.flush();
+    expect(q.cancel(id)).toBe(false);
+    expect(q.cancel("nope")).toBe(false);
+    expect(log).not.toContain("cancel hello s1");
   });
 });
 
