@@ -48,8 +48,10 @@ export function computePerson(snapshot: Snapshot, address: string, options: Pers
 	const { overview, rows, senders, replies } = computeInsights(snapshot, options);
 	const { now } = options;
 	const wroteTo = (row: EnrichedRow) => [...row.to, ...row.cc].find((a) => lc(a.address) === key);
-	const inbound = rows.filter((r) => r.folder === "inbox" && r.fromKey === key);
-	const outbound = rows.filter((r) => r.folder === "sent" && wroteTo(r));
+	const dayIndex = new Map(overview.volume.days.map((d, i) => [d.date, i]));
+	const shown = (row: EnrichedRow) => dayIndex.has(row.local.dateKey);
+	const inbound = rows.filter((r) => r.folder === "inbox" && r.fromKey === key && shown(r));
+	const outbound = rows.filter((r) => r.folder === "sent" && wroteTo(r) && shown(r));
 	const stat = senders.find((s) => lc(s.address) === key);
 
 	const self = [...options.self, ...(options.own ?? [])].some((a) => lc(a) === key);
@@ -60,7 +62,6 @@ export function computePerson(snapshot: Snapshot, address: string, options: Pers
 	const addressed = [...outbound].reverse().map(wroteTo).find((a) => a?.name);
 	const named = person({ address: stat?.address ?? addressed?.address ?? key, name: stat?.name ?? addressed?.name });
 
-	const dayIndex = new Map(overview.volume.days.map((d, i) => [d.date, i]));
 	const days = overview.volume.days.map((d) => ({ date: d.date, received: 0, sent: 0 }));
 	for (const r of inbound) {
 		const day = days[dayIndex.get(r.local.dateKey) ?? -1];

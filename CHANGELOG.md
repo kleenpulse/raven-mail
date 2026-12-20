@@ -11,6 +11,10 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- People: the totals on a person's page now always match the bars in its 30-day chart. Before, a message from just before the first day of the chart was counted in the total but had no bar.
+
 ## [0.23.0] - 2026-12-20
 
 ### Added
