@@ -42,7 +42,7 @@ export const useNewMailShowing = create<{ showing: boolean }>(() => ({ showing: 
 export function placement(position: NotifyBannerPosition, dock: Dock): string {
 	const [v, h] = position.split("-") as ["top" | "bottom", "left" | "right"];
 	if (v === "top") {
-		return cn("top-[calc(0.75rem+var(--safe-t))] md:top-[calc(1.5rem+var(--safe-t))]", h === "left" ? "md:right-auto md:left-[calc(84px+1.5rem)]" : "md:left-auto md:right-6");
+		return cn("top-[calc(0.75rem+var(--tb))] md:top-[calc(1.5rem+var(--tb))]", h === "left" ? "md:right-auto md:left-[calc(84px+1.5rem)]" : "md:left-auto md:right-6");
 	}
 	return cn(
 		dock === "pill" ? "bottom-[calc(9.5rem+var(--safe-b))]" : "bottom-[calc(92px+var(--safe-b))]",
