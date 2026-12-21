@@ -20,6 +20,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { useMounted } from "@/hooks/use-mounted";
 import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { titleBarHeight } from "@/lib/desktop/title-bar-height";
 import { getCenteredRect, type Rect } from "@/lib/fit-rect";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -192,11 +193,13 @@ export function MediaViewer({
 	const boxFor = React.useCallback(
 		(key: string): Rect => {
 			const vp = viewport();
+			const bar = titleBarHeight();
+			const room = vp.height - bar;
 			const size = sizesRef.current.get(key) ?? null;
 			// Phones go edge to edge; wider screens keep a gutter.
-			const padding = vp.width < 640 ? 0 : Math.min(48, vp.width * 0.06, vp.height * 0.06);
+			const padding = vp.width < 640 ? 0 : Math.min(48, vp.width * 0.06, room * 0.06);
 			const fitTo = (aspectRatio: number) =>
-				getCenteredRect({ viewportWidth: vp.width, viewportHeight: vp.height, aspectRatio, padding });
+				getCenteredRect({ viewportWidth: vp.width, viewportHeight: room, aspectRatio, padding });
 			// The box shown while the bytes load.
 			const loading = fitTo(FALLBACK_RATIO);
 			if (!size) return loading;
@@ -208,7 +211,7 @@ export function MediaViewer({
 			// It may still grow to fit a wide or tall file.
 			const width = Math.max(fit.width * scale, loading.width);
 			const height = Math.max(fit.height * scale, loading.height);
-			return { top: (vp.height - height) / 2, left: (vp.width - width) / 2, width, height };
+			return { top: bar + (room - height) / 2, left: (vp.width - width) / 2, width, height };
 		},
 		[viewport],
 	);
