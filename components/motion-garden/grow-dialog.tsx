@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useMounted } from "@/hooks/use-mounted";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { titleBarHeight } from "@/lib/desktop/title-bar-height";
 import { cn } from "@/lib/utils";
 
 /**
@@ -124,7 +125,7 @@ export function GrowPanel({
 
 	const transition = React.useMemo<Transition>(() => ({ type: "spring", stiffness, damping, mass: 0.8 }), [stiffness, damping]);
 
-	// The open panel is centered, so its center IS the viewport center: only the
+	// The open panel is centered below the desktop title bar, so its center is known: only the
 	// trigger's offset from center and a width-based scale are needed. The same
 	// object drives `initial` and `exit`, so grow-in and shrink-out are symmetric.
 	const growFrom = React.useMemo(() => {
@@ -133,7 +134,7 @@ export function GrowPanel({
 		const vh = window.innerHeight;
 		const panelW = Math.min(originMaxWidth ?? 448, vw - 32); // container p-4 = 16px/side
 		const x = originRect.left + originRect.width / 2 - vw / 2;
-		const y = originRect.top + originRect.height / 2 - vh / 2;
+		const y = originRect.top + originRect.height / 2 - (vh + titleBarHeight()) / 2;
 		const scale = Math.min(0.9, Math.max(0.1, originRect.width / panelW));
 		return { opacity: 0, x, y, scale };
 	}, [originRect, reducedMotion, originMaxWidth]);
@@ -171,7 +172,7 @@ export function GrowPanel({
 						/>
 						<div
 							key="grow-panel"
-							className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4"
+							className="pointer-events-none fixed inset-x-0 top-[env(titlebar-area-height,0px)] bottom-0 z-50 flex items-center justify-center p-4"
 						>
 							<motion.div
 								ref={containerRef}

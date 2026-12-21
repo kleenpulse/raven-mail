@@ -158,7 +158,7 @@ export function MorphPanel({
 							exit={{ opacity: 0 }}
 							onClick={() => onOpenChange(false)}
 						/>
-						<div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+						<div className="pointer-events-none fixed inset-x-0 top-[env(titlebar-area-height,0px)] bottom-0 z-50 flex items-center justify-center p-4">
 							<motion.div
 								ref={containerRef}
 								layoutId={morph ? layoutId : undefined}
