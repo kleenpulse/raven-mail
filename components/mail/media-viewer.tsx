@@ -20,7 +20,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { useMounted } from "@/hooks/use-mounted";
 import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { titleBarHeight } from "@/lib/desktop/title-bar-height";
+import { onTitleBarChange, titleBarHeight } from "@/lib/desktop/title-bar-height";
 import { getCenteredRect, type Rect } from "@/lib/fit-rect";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -111,7 +111,7 @@ function startBox(origin: DOMRect | null): React.CSSProperties {
 	const width = Math.min(MIN_BOX, window.innerWidth);
 	const height = width / FALLBACK_RATIO;
 	return {
-		top: (window.innerHeight - height) / 2,
+		top: (window.innerHeight + titleBarHeight() - height) / 2,
 		left: (window.innerWidth - width) / 2,
 		width,
 		height,
@@ -280,7 +280,11 @@ export function MediaViewer({
 			refit(activeKeyRef.current, false);
 		};
 		window.addEventListener("resize", onResize);
-		return () => window.removeEventListener("resize", onResize);
+		const offTitleBar = onTitleBarChange(onResize);
+		return () => {
+			window.removeEventListener("resize", onResize);
+			offTitleBar();
+		};
 	}, [refit]);
 
 	// --- Open / close -------------------------------------------------------

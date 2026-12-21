@@ -14,6 +14,7 @@ as you work — it ships inside the app.
 ### Fixed
 
 - Desktop app: the attachment viewer and the small pop-up windows (like a file preview) are now centred in the space below the window's title bar. Before, they were centred in the whole window, so in a small window they sat very close to the bar.
+- Desktop app: the attachment viewer now opens from the right spot when there is no file chip to grow from, and it fits itself again if the title bar changes while it is open.
 
 ## [0.24.1] - 2026-12-21
 

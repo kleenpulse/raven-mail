@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { titleBarHeight } from "./title-bar-height";
+import { onTitleBarChange, titleBarHeight } from "./title-bar-height";
 
 const real = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 
@@ -31,5 +31,29 @@ describe("titleBarHeight", () => {
 	test("is 0 where there is no navigator", () => {
 		setNavigator(undefined);
 		expect(titleBarHeight()).toBe(0);
+	});
+});
+
+describe("onTitleBarChange", () => {
+	test("calls the listener when the overlay changes, until it is turned off", () => {
+		const overlay = Object.assign(new EventTarget(), { visible: true, getTitlebarAreaRect: () => ({ height: 32 }) });
+		setNavigator({ windowControlsOverlay: overlay });
+		let calls = 0;
+		const off = onTitleBarChange(() => {
+			calls += 1;
+		});
+		overlay.dispatchEvent(new Event("geometrychange"));
+		expect(calls).toBe(1);
+		off();
+		overlay.dispatchEvent(new Event("geometrychange"));
+		expect(calls).toBe(1);
+	});
+
+	test("does nothing in a browser with no overlay", () => {
+		setNavigator({});
+		const off = onTitleBarChange(() => {
+			throw new Error("called");
+		});
+		expect(off).not.toThrow();
 	});
 });
