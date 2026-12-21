@@ -74,8 +74,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 						position="top-center"
 						richColors
 						closeButton
-						offset={{ top: "calc(24px + var(--safe-t))" }}
-						mobileOffset={{ top: "calc(16px + var(--safe-t))" }}
+						offset={{ top: "calc(24px + var(--tb))" }}
+						mobileOffset={{ top: "calc(16px + var(--tb))" }}
 					/>
 				</ThemeProvider>
 			</body>

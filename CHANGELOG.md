@@ -11,6 +11,10 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop app: the window's title bar no longer covers the top of the triage run. Its name, progress bar and Close button sat under the bar, with only the bottom edge of the button showing. A full-size compose window, the new mail banner at the top and notices also sat a little under the bar. All of them now start below it.
+
 ## [0.24.0] - 2026-12-20
 
 ### Added
