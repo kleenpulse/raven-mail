@@ -32,7 +32,7 @@ const PROVIDERS: Record<Provider, { engine: Exclude<DecisionEngine, "kage">; env
     engine: "subq",
     envKey: "SUBQ_API_KEY",
     baseURL: SUBQ_API_URL,
-    model: () => process.env.SUBQ_DECISION_MODEL?.trim() || "subq-snap-1.2",
+    model: () => process.env.SUBQ_DECISION_MODEL?.trim() || "subq-snap-1.3",
   },
 };
 
