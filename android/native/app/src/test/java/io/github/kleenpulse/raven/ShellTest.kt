@@ -9,7 +9,7 @@ import android.net.Uri
 import android.os.BadParcelableException
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebResourceError
+import android.webkit.NoNetwork
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -142,11 +142,6 @@ class ShellTest {
 
     private fun answer(status: Int) = WebResourceResponse("text/html", "utf-8", status, "Answer", emptyMap(), null)
 
-    private val noNetwork = object : WebResourceError() {
-        override fun getErrorCode() = -2
-        override fun getDescription() = "net::ERR_INTERNET_DISCONNECTED"
-    }
-
     @Test
     fun theFirstStartContactsNoServer() {
         val activity = start(welcomed = false)
@@ -182,7 +177,7 @@ class ShellTest {
     fun aNewServerStartsWithoutTheLinkOfTheOldOne() {
         val tap = Intent(Notices.OPEN).putExtra(Notices.PATH, "/mail?folder=INBOX&uid=41&acct=$account")
         val activity = start(tap)
-        activity.client.onReceivedError(activity.page, request("$home/overview"), noNetwork)
+        activity.client.onReceivedError(activity.page, request("$home/overview"), NoNetwork())
         activity.button(R.id.cover_secondary).performClick()
         ShadowLooper.idleMainLooper()
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
@@ -215,7 +210,7 @@ class ShellTest {
     @Test
     fun aDeadServerShowsRetryAndNotTheBrowsersErrorPage() {
         val activity = start()
-        activity.client.onReceivedError(activity.page, request("$home/overview"), noNetwork)
+        activity.client.onReceivedError(activity.page, request("$home/overview"), NoNetwork())
         activity.commit()
         assertTrue(activity.covered)
         assertEquals("Try again", activity.button(R.id.cover_primary).text.toString())
