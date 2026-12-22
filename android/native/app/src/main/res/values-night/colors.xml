@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="raven_bg">#050a0b</color>
+    <color name="raven_fg">#f2f4f4</color>
+    <color name="raven_muted">#9aa3a4</color>
+</resources>

@@ -7,6 +7,7 @@ import { getJson, useInvalidateMail, type MessagesPage } from "@/hooks/use-mail"
 import { useBlockedSender } from "@/hooks/use-blocks";
 import { useRulesOnArrival } from "@/hooks/use-rules";
 import { useChecksInBackground } from "@/hooks/use-system-notice";
+import { ravenAndroid } from "@/lib/android/bridge";
 import { detectArrivals } from "@/lib/mail/arrivals";
 import { noticesRead } from "@/lib/notify/read";
 import { usePref } from "@/lib/prefs/store";
@@ -45,6 +46,7 @@ export function useNewMail(onArrive: (messages: MailSummary[]) => void) {
 		if (!data) return;
 		noticesRead(account, "INBOX", data.messages.filter((m) => m.flags.seen).map((m) => m.uid));
 		const next = detectArrivals(watermark.current, data.messages);
+		if (next.watermark !== null && next.watermark !== watermark.current) ravenAndroid()?.seen(account, String(next.watermark));
 		watermark.current = next.watermark;
 		if (!next.arrivals.length) return;
 		// Rules judge every arrival, blocked senders' too: blocks only hide.

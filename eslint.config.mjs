@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     "desktop/.dev/**",
     "desktop/.stage/**",
     "desktop/.out/**",
+    "android/node_modules/**",
+    "android/native/**",
     "brag-output*/**",
   ]),
 ]);

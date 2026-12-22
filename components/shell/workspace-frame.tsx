@@ -11,6 +11,7 @@ import { FollowUpBanner } from "@/components/mail/follow-up-banner";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { DesktopAsk } from "@/components/shell/desktop-ask";
 import { ScheduledMount } from "@/components/mail/scheduled-dialog";
+import { AndroidShell } from "@/components/shell/android-shell";
 import { DesktopOpen } from "@/components/shell/desktop-open";
 import { ComposeFromUrl } from "@/components/shell/compose-from-url";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -148,6 +149,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
 			<FollowUpBanner />
 			<OfflineBanner />
 			<DesktopOpen />
+			<AndroidShell />
 			<DesktopAsk />
 			<ScheduledMount />
 			<React.Suspense fallback={null}>

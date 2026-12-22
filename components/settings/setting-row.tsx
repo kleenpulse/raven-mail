@@ -59,16 +59,21 @@ export function SettingRow({
 	layout = "inline",
 	modified: modifiedOverride,
 	onReset,
+	label,
+	description,
 	children,
 }: {
 	id: string;
 	layout?: ControlLayout;
+	label?: string;
+	description?: string;
 	/** For rows not backed by a pref (Theme). */
 	modified?: boolean;
 	onReset?: () => void;
 	children: (labelId: string) => React.ReactNode;
 }) {
-	const entry = SETTINGS_BY_ID.get(id) as SettingEntry;
+	const found = SETTINGS_BY_ID.get(id) as SettingEntry;
+	const entry = { ...found, label: label ?? found.label, description: description ?? found.description };
 	const labelId = React.useId();
 	const prefModified = useAnyModified(entry.prefs ?? []);
 	const modified = modifiedOverride ?? prefModified;

@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import {
   BellRing,
+  Camera,
   ChevronUp,
   FilePen,
   LoaderCircle,
@@ -23,6 +24,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Tip, TooltipGroup } from "@/components/ui/tooltip";
 import { discardDraftAction } from "@/lib/actions/mail";
 import { composeAutosaveKey, composeImages, useComposeStore, type ComposeAttachment } from "@/lib/store/compose";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMounted } from "@/hooks/use-mounted";
 import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useSaveDraft } from "@/hooks/use-save-draft";
@@ -46,6 +48,7 @@ import {
   type RejectReason,
 } from "@/lib/mail/inline-images";
 import { MAX_FILES } from "@/lib/mail/send-limits";
+import { TOUCH_FIRST } from "@/lib/page-stop";
 import { SHRINKABLE, shrinkImage } from "@/lib/mail/shrink-image";
 import type { RichEditorApi } from "@/components/mail/rich-editor";
 import { formatBytes, looksLikeAddress, splitAddressList } from "@/lib/format";
@@ -63,7 +66,9 @@ function downloadAttachment(file: { filename: string; contentBase64: string }) {
   const link = document.createElement("a");
   link.href = url;
   link.download = file.filename;
+  document.body.append(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
@@ -209,6 +214,8 @@ export function ComposeDock() {
     draftUid,
     attachments,
     attachmentsLoading,
+    offered,
+    offerFiles,
     addAttachments,
     removeAttachment,
     session,
@@ -229,6 +236,8 @@ export function ComposeDock() {
   const saveDraft = useSaveDraft();
   const { data: contacts = [] } = useContacts(open);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const cameraRef = React.useRef<HTMLInputElement>(null);
+  const touch = useMediaQuery(TOUCH_FIRST);
   const preview = useAttachmentPreview();
   const { key: account, email: sender } = useAccount();
   const severalMailboxes = useAccounts().accounts.length > 1;
@@ -281,6 +290,17 @@ export function ComposeDock() {
     }, 800);
     return () => clearTimeout(timer);
   }, [draft, open, account]);
+
+  const takeOffered = React.useEffectEvent(() => {
+    const files = useComposeStore.getState().offered;
+    if (!files.length) return;
+    offerFiles([]);
+    void addFiles(files, { inline: false });
+  });
+
+  React.useEffect(() => {
+    if (open && mounted && offered.length) takeOffered();
+  }, [open, mounted, offered]);
 
   if (!open || !mounted) return null;
 
@@ -723,7 +743,7 @@ export function ComposeDock() {
           )}
 
           <TooltipGroup>
-            <div className="flex h-16 shrink-0 items-center gap-1.5 border-t border-border px-3 dark:border-glass-border">
+            <div className="flex h-16 shrink-0 items-center gap-0.5 border-t border-border px-2 sm:gap-1.5 sm:px-3 dark:border-glass-border">
               <Button size="pill" onClick={handleSend} disabled={blocked} className="pl-4">
                 <Send />
                 Send
@@ -744,6 +764,25 @@ export function ComposeDock() {
                   void addFiles(files, { inline: false });
                 }}
               />
+              {touch && (
+                <>
+                  <IconCircle label="Take a photo" onClick={() => cameraRef.current?.click()}>
+                    <Camera />
+                  </IconCircle>
+                  <input
+                    ref={cameraRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const photos = Array.from(e.target.files ?? []);
+                      e.target.value = "";
+                      void addFiles(photos, { inline: false });
+                    }}
+                  />
+                </>
+              )}
               <IconCircle label="Save to Drafts" onClick={handleSaveDraft} disabled={blocked}>
                 {busy === "draft" ? <LoaderCircle className="animate-spin" /> : <FilePen />}
               </IconCircle>
@@ -755,7 +794,7 @@ export function ComposeDock() {
                       variant="surface"
                       size="pill-sm"
                       aria-label={`Reminder ${choiceLabel(draft.remind)}`}
-                      className="ml-1 text-signal-ink dark:text-signal"
+                      className="text-signal-ink max-sm:w-8 max-sm:px-0 sm:ml-1 dark:text-signal"
                     />
                   ) : (
                     <Button

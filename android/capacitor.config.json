@@ -1,0 +1,8 @@
+{
+	"appId": "io.github.kleenpulse.raven",
+	"appName": "Raven",
+	"webDir": "www",
+	"android": {
+		"path": "native"
+	}
+}

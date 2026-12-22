@@ -4,6 +4,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "@/components/providers/account-provider";
 import { getJson } from "@/hooks/use-mail";
+import { ravenAndroid } from "@/lib/android/bridge";
 import { usePref, usePrefsStore } from "@/lib/prefs/store";
 import { qk } from "@/lib/query-keys";
 import { usesFahrenheit } from "@/lib/weather/codes";
@@ -95,9 +96,9 @@ function subscribe(notify: () => void) {
  * Local weather for the Overview. The server locates the user by IP where it
  * can (Vercel); elsewhere `canLocate` is true and `locate()` asks the browser
  * once. A "no" is remembered, so Raven doesn't ask again until the setting
- * is switched off and on; after a "no", and always on desktop, `canChoose`
- * offers typing a city instead. Off (`overview.localWeather`), nothing is
- * looked up.
+ * is switched off and on; after a "no", and always on desktop and in the
+ * Android app, `canChoose` offers typing a city instead. Off
+ * (`overview.localWeather`), nothing is looked up.
  */
 export function useLocalWeather() {
 	const { email, key: account } = useAccount();
@@ -140,7 +141,7 @@ export function useLocalWeather() {
 	}, []);
 
 	const declined = place !== undefined && place !== null && "declined" in place;
-	const geolocation = !DESKTOP && typeof navigator !== "undefined" && "geolocation" in navigator;
+	const geolocation = !DESKTOP && !ravenAndroid() && typeof navigator !== "undefined" && "geolocation" in navigator;
 	const unlocated = on && query.data?.located === false;
 	return {
 		on,
@@ -150,7 +151,7 @@ export function useLocalWeather() {
 		canLocate: unlocated && !declined && geolocation,
 		locate,
 		locating,
-		/** Typing a city: on desktop, and on the web once the browser's location was refused. */
+		/** Typing a city: on desktop, in the Android app, and on the web once the browser's location was refused. */
 		canChoose: unlocated && (declined || !geolocation),
 		choosePlace,
 	};

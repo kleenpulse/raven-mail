@@ -11,6 +11,15 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Added
+
+- Groundwork for a Raven app for Android. The app is not out yet. When it is, a "Phone Notifications" switch in Settings will tell you about new mail while Raven is closed. It checks about every 15 minutes, never announces a sender you blocked, and a tap opens the message in the right mailbox. You will also be able to share photos, files and text from other apps into a new mail.
+- On a phone or tablet, compose has a camera button. It takes a photo and attaches it.
+
+### Fixed
+
+- On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
+
 ## [0.24.2] - 2026-12-21
 
 ### Fixed

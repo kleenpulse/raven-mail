@@ -255,3 +255,33 @@ describe("one compose per mailbox", () => {
     expect(isComposeBinding()).toBe(false);
   });
 });
+
+describe("files offered to the message", () => {
+  const compose = () => useComposeStore.getState();
+  const photo = new File(["cat"], "cat.jpg", { type: "image/jpeg" });
+
+  test("end the wait, and go away with the message they were meant for", () => {
+    compose().openCompose("new", {}, { attachmentsLoading: true });
+    compose().offerFiles([photo]);
+    expect(compose().offered).toEqual([photo]);
+    expect(compose().attachmentsLoading).toBe(false);
+
+    compose().openCompose("new", { subject: "Another" });
+    expect(compose().offered).toEqual([]);
+
+    compose().offerFiles([photo]);
+    compose().closeCompose();
+    expect(compose().offered).toEqual([]);
+  });
+
+  test("never cross into another mailbox", () => {
+    bindAccount("home");
+    compose().openCompose("new", { to: "sam@example.com" });
+    compose().offerFiles([photo]);
+    bindAccount("work");
+    expect(compose().offered).toEqual([]);
+    bindAccount("home");
+    expect(compose().draft.to).toBe("sam@example.com");
+    expect(compose().offered).toEqual([]);
+  });
+});

@@ -13,6 +13,8 @@ const { render, screen, fireEvent, cleanup, waitFor, act } = await import("@test
 const { prefetchProps, previewKey, useAttachmentPreview, TEXT_PREVIEW_BYTES, PREFETCH_MAX_BYTES, PREFETCH_REST_MS } =
 	await import("./attachment-preview");
 const { forgetPreviews } = await import("@/lib/mail/preview-cache");
+const { installShell, touchScreen } = await import("@/test/helpers/phone");
+const { resetAndroidState } = await import("@/lib/android/state");
 type PreviewSource = import("./attachment-preview").PreviewSource;
 
 const realCreate = URL.createObjectURL;
@@ -36,6 +38,9 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	touchScreen(false);
+	delete window.Capacitor;
+	resetAndroidState();
 	URL.createObjectURL = realCreate;
 	URL.revokeObjectURL = realRevoke;
 	globalThis.fetch = realFetch;
@@ -78,6 +83,26 @@ describe("attachment preview", () => {
 		const newTab = screen.getByRole("link", { name: "Open in new tab" });
 		expect(newTab.getAttribute("href")).toBe(created[0]!);
 		expect(newTab.getAttribute("target")).toBe("_blank");
+	});
+
+	test("a phone gets a PDF as a link to another app, with its name, not an empty frame", async () => {
+		touchScreen(true);
+		render(<Harness files={[local("report.pdf", "application/pdf", "%PDF-1.7")]} />);
+		await openFile("report.pdf");
+		const link = await screen.findByText("Open in new tab");
+		expect(document.querySelector("iframe")).toBeNull();
+		expect(link.closest("a")?.getAttribute("href")).toBe(created[0]!);
+		expect(link.closest("a")?.dataset.filename).toBe("report.pdf");
+	});
+
+	test("the Android app says another app, since it has no tabs", async () => {
+		installShell((method) => (method === "info" ? { bridge: 1, version: "0.24.0", notices: "denied" } : undefined));
+		resetAndroidState();
+		render(<Harness files={[local("report.pdf", "application/pdf", "%PDF-1.7")]} />);
+		await openFile("report.pdf");
+		expect(await screen.findByRole("link", { name: "Open in another app" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Open in another app" }).dataset.filename).toBe("report.pdf");
+		expect(document.querySelector("iframe")).toBeNull();
 	});
 
 	test("an XML file with no useful type shows as plain text", async () => {
