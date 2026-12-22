@@ -10,7 +10,7 @@ const DEFAULT_MAX_TOKENS = 16_000;
 const CONNECT_TIMEOUT_MS = 60_000;
 
 export function savantModel(): string {
-  return process.env.SUBQ_WRITER_MODEL?.trim() || "subq-savant-1.4";
+  return process.env.SUBQ_WRITER_MODEL?.trim() || "subq-savant-1.5";
 }
 
 export function savantKey(session: Pick<MailSession, "subqKey">): string {

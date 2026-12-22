@@ -11,6 +11,11 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+### Changed
+
+- Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key.
+- Ask and Deep triage now ask for SubQ Snap 1.3 when SubQ answers them. SubQ has retired 1.2.
+
 ## [0.24.2] - 2026-12-21
 
 ### Fixed
