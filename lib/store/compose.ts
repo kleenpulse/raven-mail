@@ -70,6 +70,7 @@ type ComposeState = {
   draftRow?: string;
   attachments: ComposeAttachment[];
   attachmentsLoading: boolean;
+  offered: File[];
   /** Bumped by every openCompose, so the editor starts over instead of keeping the last message. */
   session: number;
   /** Counts the user's changes; `savedEdits` is the count the last save to Drafts covered. */
@@ -91,6 +92,7 @@ type ComposeState = {
   addAttachments: (files: ComposeAttachment[], options?: EditOptions) => void;
   removeAttachment: (index: number) => void;
   setAttachmentsLoading: (loading: boolean) => void;
+  offerFiles: (files: File[]) => void;
   resetDraft: () => void;
 };
 
@@ -127,6 +129,7 @@ export const useComposeStore = create<ComposeState>()(
       draftRow: undefined,
       attachments: [],
       attachmentsLoading: false,
+      offered: [],
       session: 0,
       edits: 0,
       savedEdits: 0,
@@ -151,6 +154,7 @@ export const useComposeStore = create<ComposeState>()(
           draftRow: options.draftUid,
           attachments: options.attachments ?? [],
           attachmentsLoading: options.attachmentsLoading ?? false,
+          offered: [],
           edits: options.unsaved ? 1 : 0,
           savedEdits: 0,
           pendingOpen: null,
@@ -176,6 +180,7 @@ export const useComposeStore = create<ComposeState>()(
           draftRow: undefined,
           attachments: [],
           attachmentsLoading: false,
+          offered: [],
           edits: 0,
           savedEdits: 0,
           pendingOpen: null,
@@ -192,6 +197,7 @@ export const useComposeStore = create<ComposeState>()(
       removeAttachment: (index) =>
         set({ attachments: get().attachments.filter((_, i) => i !== index), edits: get().edits + 1 }),
       setAttachmentsLoading: (attachmentsLoading) => set({ attachmentsLoading }),
+      offerFiles: (offered) => set({ offered, attachmentsLoading: false }),
       resetDraft: () => set({ draft: emptyDraft() }),
     }),
     {
@@ -294,7 +300,7 @@ onAccountBind((next, prev) => {
   binding = true;
   try {
     useComposeStore.persist?.setOptions({ name: accountStorageKey(COMPOSE_KEY, next) });
-    useComposeStore.setState({ ...closed(), ...back, session: state.session + 1, pendingOpen: null });
+    useComposeStore.setState({ ...closed(), ...back, offered: [], session: state.session + 1, pendingOpen: null });
     if (!prev) adoptLegacy(next);
   } finally {
     binding = false;

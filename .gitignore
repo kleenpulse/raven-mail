@@ -58,5 +58,13 @@ next-env.d.ts
 /desktop/.stage/
 /desktop/.out/
 
+# android shell: dependencies (build output is ignored in android/native/.gitignore)
+/android/node_modules/
+
 # firecrawl research cache
 /.firecrawl/
+
+# android build output and signing keys
+/android/.out/
+/android/**/*.jks
+/android/**/*.keystore

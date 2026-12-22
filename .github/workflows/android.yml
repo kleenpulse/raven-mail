@@ -1,0 +1,120 @@
+name: Android
+
+# Builds the Android app. Apps for users come only from here, never from a
+# developer machine. Pull requests that touch the Android shell build a debug
+# app as a check, and never get signing keys. A v* tag or a manual run also
+# builds a signed release app and bundle when the keys are set as secrets;
+# without them it uploads the debug app only.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "android/**"
+      - "package.json"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+
+      # Runs before install, so a poisoned tree never gets to execute anything.
+      - name: Payload check
+        run: bun scripts/check-payload.ts
+
+      # The wrapper jar is the one binary in the tree that Gradle runs.
+      - name: Check the Gradle wrapper
+        run: echo "$GRADLE_WRAPPER_SHA256  android/native/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check --strict
+
+      - run: bun install --cwd android --frozen-lockfile --ignore-scripts
+
+      # The Capacitor CLI runs on Node.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Copy the config into the Android project
+        working-directory: android
+        run: bunx cap sync android
+
+      # The release build shrinks the code and the debug build does not. It is
+      # unsigned here, and only shows that shrinking still works.
+      - name: Unit tests, the debug app and an unsigned release build
+        working-directory: android/native
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+
+      # The keystore is a file. It lives only in this job's temp folder and is
+      # deleted at the end, even when the build fails.
+      - name: Write the keystore
+        id: keystore
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RAVEN_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/raven-release.jks"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Signed release app and bundle
+        if: steps.keystore.outputs.present == 'true'
+        working-directory: android/native
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+        env:
+          RAVEN_ANDROID_KEYSTORE: ${{ runner.temp }}/raven-release.jks
+          RAVEN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RAVEN_ANDROID_KEYSTORE_PASSWORD }}
+          RAVEN_ANDROID_KEY_ALIAS: ${{ secrets.RAVEN_ANDROID_KEY_ALIAS }}
+          RAVEN_ANDROID_KEY_PASSWORD: ${{ secrets.RAVEN_ANDROID_KEY_PASSWORD }}
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/raven-release.jks"
+
+      - name: Gather the files and their checksums
+        run: |
+          version=$(bun -e 'console.log(require("./package.json").version)')
+          mkdir -p android/.out
+          cp android/native/app/build/outputs/apk/debug/app-debug.apk "android/.out/Raven-$version-debug.apk"
+          if [ -f android/native/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/native/app/build/outputs/apk/release/app-release.apk "android/.out/Raven-$version.apk"
+            cp android/native/app/build/outputs/bundle/release/app-release.aab "android/.out/Raven-$version.aab"
+          fi
+          (cd android/.out && sha256sum Raven-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raven-android
+          if-no-files-found: error
+          # android/.out is a dot folder, which upload-artifact skips by default.
+          include-hidden-files: true
+          retention-days: 14
+          path: |
+            android/.out/*.apk
+            android/.out/*.aab
+            android/.out/SHA256SUMS.txt

@@ -1,0 +1,77 @@
+apply plugin: 'com.android.application'
+
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
+def androidxWorkVersion = rootProject.ext.androidxWorkVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def orgJsonVersion = rootProject.ext.orgJsonVersion
+def robolectricVersion = rootProject.ext.robolectricVersion
+
+def ravenVersion = new groovy.json.JsonSlurper().parse(file('../../../package.json')).version as String
+def ravenParts = ravenVersion.tokenize('.-').take(3).collect { it as int }
+def ravenCode = ravenParts[0] * 1000000 + ravenParts[1] * 1000 + ravenParts[2]
+
+def ravenKeystore = System.getenv('RAVEN_ANDROID_KEYSTORE')
+
+android {
+    namespace = "io.github.kleenpulse.raven"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.kleenpulse.raven"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode ravenCode
+        versionName ravenVersion
+        aaptOptions {
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (ravenKeystore) {
+            release {
+                storeFile file(ravenKeystore)
+                storePassword System.getenv('RAVEN_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RAVEN_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('RAVEN_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (ravenKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                jvmArgs '--add-opens=java.base/java.io=ALL-UNNAMED'
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation "androidx.work:work-runtime:$androidxWorkVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:$orgJsonVersion"
+    testImplementation "org.robolectric:robolectric:$robolectricVersion"
+    testImplementation "androidx.work:work-testing:$androidxWorkVersion"
+}
+
+apply from: 'capacitor.build.gradle'

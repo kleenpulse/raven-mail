@@ -41,6 +41,7 @@ import { ShareMenu } from "@/components/integrations/deliver-menu";
 import { replyOptions } from "@/lib/mail/reply";
 import { paneOf } from "@/lib/query-pane";
 import { useTheme } from "next-themes";
+import { useAndroidInfo } from "@/hooks/use-android";
 import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
 import { useMessage, useFolders, useSetFlags } from "@/hooks/use-mail";
 import { useAccount } from "@/components/providers/account-provider";
@@ -294,6 +295,7 @@ function MailReaderInner({
 	const summary = useThreadSummary(folder, uid);
 	const preview = useAttachmentPreview();
 	const { key: account } = useAccount();
+	const canPrint = useAndroidInfo() === null;
 	const [showDetails, setShowDetails] = React.useState(false);
 	const [loadRemote, setLoadRemote] = React.useState(false);
 	const remotePref = useRemoteImagesPref();
@@ -556,9 +558,11 @@ function MailReaderInner({
 							onUnblocked={() => onRestored?.(folder, uid)}
 							sent={role === "\\Sent"}
 						/>
-						<ToolCircle label="Print" className="hidden @lg/reader:inline-flex" onClick={() => window.print()}>
-							<Printer />
-						</ToolCircle>
+						{canPrint && (
+							<ToolCircle label="Print" className="hidden @lg/reader:inline-flex" onClick={() => window.print()}>
+								<Printer />
+							</ToolCircle>
+						)}
 					</div>
 
 					{!wrapped && replyActions}

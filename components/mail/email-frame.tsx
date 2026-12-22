@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { ravenAndroid } from "@/lib/android/bridge";
 import { isAbsoluteMailLink, mailtoDraft } from "@/lib/mail/headers";
 import { useComposeStore } from "@/lib/store/compose";
 
@@ -187,14 +188,20 @@ export function EmailFrame({
 		// dropped them still carry some), so it does nothing.
 		// The target lives in the frame's realm, so `instanceof Element` would fail.
 		function followLink(e: MouseEvent) {
-			const link = (e.target as Element | null)?.closest?.("a[href]");
+			const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
 			if (!link) return;
 			const href = link.getAttribute("href") ?? "";
 			if (!isAbsoluteMailLink(href)) return e.preventDefault();
 			const draft = e.type === "click" ? mailtoDraft(href) : undefined;
-			if (!draft) return;
+			if (draft) {
+				e.preventDefault();
+				useComposeStore.getState().openCompose("new", draft);
+				return;
+			}
+			const android = ravenAndroid();
+			if (!android) return;
 			e.preventDefault();
-			useComposeStore.getState().openCompose("new", draft);
+			if (e.type === "click") android.openOutside(link.href);
 		}
 
 		function setup() {

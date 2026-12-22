@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_raven_mark"
+        android:shortcutId="server"
+        android:shortcutShortLabel="@string/cover_change_server">
+        <intent
+            android:action="io.github.kleenpulse.raven.SERVER"
+            android:targetClass="io.github.kleenpulse.raven.MainActivity"
+            android:targetPackage="io.github.kleenpulse.raven" />
+    </shortcut>
+</shortcuts>

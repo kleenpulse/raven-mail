@@ -12,6 +12,7 @@ import { draftBody } from "@/lib/mail/reply";
 import { draftHtml } from "@/lib/mail/rich-text";
 import { fileAllowanceMb, pruneInline } from "@/lib/mail/inline-images";
 import { createSendQueue, pickOrphan, SendCancelled, type SendRecord } from "@/lib/mail/pending-send";
+import { onPageStop } from "@/lib/page-stop";
 import {
 	composeAutosaveKey,
 	composeOpenFor,
@@ -381,6 +382,7 @@ function listenOnce() {
 		e.preventDefault();
 		e.returnValue = "";
 	});
+	onPageStop(() => void queue.flush());
 	// One compose at a time: opening another sends the waiting one now, so
 	// Undo can never write over the new message.
 	useComposeStore.subscribe((state, prev) => {

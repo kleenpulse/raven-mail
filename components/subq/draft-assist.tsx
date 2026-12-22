@@ -35,7 +35,7 @@ export function DraftAssist({ source, onInsert }: { source: { folder: string; ui
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
 				render={
-					<Button variant="ghost" size="pill-sm" className="ml-1 text-signal-ink dark:text-signal" aria-label="Draft a reply with SubQ">
+					<Button variant="ghost" size="pill-sm" className="text-signal-ink max-sm:w-8 max-sm:px-0 sm:ml-1 dark:text-signal" aria-label="Draft a reply with SubQ">
 						<Sparkles className="[&>path:first-child]:fill-current" />
 						<span className="hidden sm:inline">Draft</span>
 					</Button>

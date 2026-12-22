@@ -9,6 +9,7 @@ const { AccountProvider } = await import("@/components/providers/account-provide
 const { LocalWeather } = await import("./local-weather");
 const { forgetWeatherPlace } = await import("@/hooks/use-local-weather");
 const { getPref, resetPrefs, setPref, usePrefsStore } = await import("@/lib/prefs/store");
+const { installShell } = await import("@/test/helpers/phone");
 
 const realFetch = globalThis.fetch;
 const urls: string[] = [];
@@ -23,6 +24,7 @@ function stubServer() {
 
 afterEach(() => {
 	cleanup();
+	delete window.Capacitor;
 	urls.length = 0;
 	forgetWeatherPlace();
 	resetPrefs();
@@ -91,6 +93,16 @@ describe("LocalWeather", () => {
 		Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition() {} }, configurable: true });
 		wrap();
 		await waitFor(() => expect(screen.getByRole("button", { name: /show local weather/i })).toBeTruthy());
+	});
+
+	test("in the Android app, which asks for no location, it asks for a city", async () => {
+		installShell();
+		reply = { located: false, place: null, weather: null };
+		stubServer();
+		Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition() {} }, configurable: true });
+		wrap();
+		await waitFor(() => expect(screen.getByRole("button", { name: /choose your city/i })).toBeTruthy());
+		expect(screen.queryByRole("button", { name: /show local weather/i }) === null).toBe(true);
 	});
 
 	test("a place shared earlier is what it asks about", async () => {

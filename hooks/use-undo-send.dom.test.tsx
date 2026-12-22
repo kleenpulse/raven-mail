@@ -32,6 +32,7 @@ const { ACCOUNT_HEADER } = await import("@/lib/account-request");
 const { resetPrefs, setPref } = await import("@/lib/prefs/store");
 const { useComposeStore } = await import("@/lib/store/compose");
 const { sendWaitingNow, useUndoSend } = await import("./use-undo-send");
+const { showPage, touchScreen } = await import("@/test/helpers/phone");
 
 const jev: Account["jev"] = { source: null, hint: null, kage: false, live: false, subq: { source: null, hint: null, live: false }, savant: false };
 const home: Account = { key: "k-home", email: "me@home.example", displayName: "Me", provider: "gmail", jev };
@@ -95,6 +96,8 @@ afterEach(async () => {
 	act(() => useComposeStore.getState().closeCompose());
 	cleanup();
 	globalThis.fetch = realFetch;
+	touchScreen(false);
+	showPage("visible");
 	resetPrefs();
 	setPick(null);
 	unbindAccount();
@@ -117,6 +120,31 @@ describe("the send toasts name the mailbox", () => {
 		await sendNow([home]);
 		expect(last()).toMatchObject({ kind: "loading", title: "Sending…" });
 		expect(last().description).toBeUndefined();
+	});
+});
+
+describe("leaving Raven inside the undo window", () => {
+	test("on a phone the mail goes at once, since the phone may stop the page", async () => {
+		touchScreen(true);
+		setPref("mail.undoSend", 30_000);
+		mount([home]);
+		await act(async () => send(message()));
+		expect(sends).toHaveLength(0);
+		act(() => showPage("hidden"));
+		await tick();
+		expect(sends).toHaveLength(1);
+		expect(last()).toMatchObject({ kind: "loading", title: "Sending…" });
+	});
+
+	test("on a computer a hidden tab keeps the undo window", async () => {
+		setPref("mail.undoSend", 30_000);
+		mount([home]);
+		await act(async () => send(message()));
+		act(() => showPage("hidden"));
+		await tick();
+		expect(sends).toHaveLength(0);
+		await act(async () => last().action!.onClick({ preventDefault: () => {} }));
+		expect(useComposeStore.getState()).toMatchObject({ open: true, draft: { subject: "Plan" } });
 	});
 });
 

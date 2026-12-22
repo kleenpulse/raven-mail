@@ -1,5 +1,6 @@
 import { requestSwitch } from "@/lib/account-pick";
 import type { DesktopMailbox, DesktopNewMail } from "@/lib/desktop/bridge";
+import { noticeText } from "@/lib/notify/text";
 
 export type WebNotifyState = "unsupported" | "default" | "granted" | "denied";
 
@@ -49,14 +50,7 @@ export function resetWebNotify(): void {
 	emit();
 }
 
-export function noticeText(items: readonly DesktopNewMail[], label?: string): { title: string; body: string } {
-	const lines = (first: string) => [first, label].filter(Boolean).join("\n");
-	if (items.length === 1) {
-		const [item] = items;
-		return { title: item!.from || "New message", body: lines(item!.subject || "(no subject)") };
-	}
-	return { title: `${items.length} new messages`, body: lines([...new Set(items.map((item) => item.from).filter(Boolean))].slice(0, 3).join(", ")) };
-}
+export { noticeText };
 
 export function noticePath(items: readonly DesktopNewMail[]): string {
 	return items.length === 1 ? `/mail?uid=${encodeURIComponent(items[0]!.uid)}` : "/mail";

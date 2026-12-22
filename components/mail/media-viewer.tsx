@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Download, ExternalLink, LoaderCircle, Minus, Plus, X } from "lucide-react";
 import { Tip } from "@/components/ui/tooltip";
+import { useOpenLabel } from "@/hooks/use-android";
 import { useMounted } from "@/hooks/use-mounted";
 import { useOverlayBackClose } from "@/hooks/use-overlay-back-close";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -146,6 +147,7 @@ export function MediaViewer({
 }) {
 	const mounted = useMounted();
 	const reduce = useReducedMotion();
+	const openLabel = useOpenLabel();
 	const active = items[index] ?? items[0]!;
 	const count = items.length;
 
@@ -718,8 +720,17 @@ export function MediaViewer({
 							<>
 								{/* The blob carries the previewType, so a new tab shows the same safe view. */}
 								<Tip
-									label="Open in new tab"
-									render={<a href={active.url} target="_blank" rel="noopener" aria-label="Open in new tab" className={CHROME} />}
+									label={openLabel}
+									render={
+										<a
+											href={active.url}
+											target="_blank"
+											rel="noopener"
+											data-filename={active.filename}
+											aria-label={openLabel}
+											className={CHROME}
+										/>
+									}
 								>
 									<ExternalLink aria-hidden className="size-4" />
 								</Tip>

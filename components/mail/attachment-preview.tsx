@@ -7,9 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { GrowDialog } from "@/components/motion-garden/grow-dialog";
 import { MediaViewer, type MediaItem } from "@/components/mail/media-viewer";
+import { useAndroidInfo, useOpenLabel } from "@/hooks/use-android";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { attachmentHref, base64ToBytes, isMediaType, previewType } from "@/lib/mail/attachment";
 import { loadPreview } from "@/lib/mail/preview-cache";
 import { formatBytes } from "@/lib/format";
+import { TOUCH_FIRST } from "@/lib/page-stop";
 
 /** Text past this isn't decoded: a 50 MB log would otherwise be read in full, then cut. */
 export const TEXT_PREVIEW_BYTES = 1_000_000;
@@ -33,16 +36,10 @@ type Shown = {
 	truncated?: boolean;
 };
 
-const COARSE = "(pointer: coarse)";
-function subscribeCoarse(onChange: () => void) {
-	const mql = window.matchMedia(COARSE);
-	mql.addEventListener("change", onChange);
-	return () => mql.removeEventListener("change", onChange);
-}
-
 /** Phones and tablets: their browsers show a PDF in a frame as blank or a download link. */
-function useCoarsePointer(): boolean {
-	return React.useSyncExternalStore(subscribeCoarse, () => window.matchMedia(COARSE).matches, () => false);
+function useNoPdfFrame(): boolean {
+	const android = useAndroidInfo();
+	return useMediaQuery(TOUCH_FIRST) || android !== null;
 }
 
 /**
@@ -354,6 +351,7 @@ function AttachmentPreviewDialog({
 	onOpenChange: (open: boolean) => void;
 	onAnimationComplete: () => void;
 }) {
+	const openLabel = useOpenLabel();
 	return (
 		<GrowDialog
 			open={Boolean(shown?.open)}
@@ -369,8 +367,17 @@ function AttachmentPreviewDialog({
 					<>
 						{/* The blob carries the previewType, so a new tab shows the same safe view: markup stays plain text. */}
 						<Tip
-							label="Open in new tab"
-							render={<a href={shown.url} target="_blank" rel="noopener" aria-label="Open in new tab" className={HEADER_ACTION} />}
+							label={openLabel}
+							render={
+								<a
+									href={shown.url}
+									target="_blank"
+									rel="noopener"
+									data-filename={shown.filename}
+									aria-label={openLabel}
+									className={HEADER_ACTION}
+								/>
+							}
 						>
 							<ExternalLink aria-hidden className="size-4" />
 						</Tip>
@@ -398,7 +405,8 @@ function AttachmentPreviewDialog({
 }
 
 function PreviewBody({ shown }: { shown: Shown }) {
-	const coarse = useCoarsePointer();
+	const noPdfFrame = useNoPdfFrame();
+	const openLabel = useOpenLabel();
 	const { url, type, filename } = shown;
 
 	if (!url) {
@@ -428,13 +436,18 @@ function PreviewBody({ shown }: { shown: Shown }) {
 	}
 
 	if (type === "application/pdf") {
-		if (coarse) {
+		if (noPdfFrame) {
 			return (
 				<div className="flex flex-col items-center gap-3 rounded-lg bg-card-nested px-5 py-8 text-center">
 					<p className="text-[13px] text-ink-2">This device can&apos;t show PDFs inside the page.</p>
-					<Button size="sm" variant="outline" onClick={() => window.open(url, "_blank", "noopener")}>
+					<Button
+						size="sm"
+						variant="outline"
+						nativeButton={false}
+						render={<a href={url} target="_blank" rel="noopener" data-filename={filename} />}
+					>
 						<ExternalLink aria-hidden />
-						Open in new tab
+						{openLabel}
 					</Button>
 				</div>
 			);

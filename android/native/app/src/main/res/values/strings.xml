@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Raven</string>
+    <string name="title_activity_main">Raven</string>
+    <string name="package_name">io.github.kleenpulse.raven</string>
+    <string name="custom_url_scheme">io.github.kleenpulse.raven</string>
+
+    <string name="channel_name">New mail</string>
+    <string name="channel_description">Mail that reached your Inbox</string>
+
+    <string name="cover_welcome">Raven reads your mail through a Raven server. Use the public one, or your own.</string>
+    <string name="cover_continue">Continue</string>
+    <string name="cover_own_server">Use my own server</string>
+    <string name="cover_offline">Raven can\'t reach its server. Check your connection, then try again.</string>
+    <string name="cover_retry">Try again</string>
+    <string name="cover_change_server">Change server</string>
+    <string name="cover_old_webview">Raven needs a newer Android System WebView. Update it, then open Raven again.</string>
+    <string name="cover_update">Update WebView</string>
+
+    <string name="server_title">Raven server</string>
+    <string name="server_message">Enter the address of your own Raven server. It must use HTTPS.</string>
+    <string name="server_hint">https://mail.example.com</string>
+    <string name="server_save">Use this server</string>
+    <string name="server_public">Use public Raven</string>
+    <string name="server_bad">That isn\'t an HTTPS address.</string>
+    <string name="server_not_raven">No Raven server answered at that address.</string>
+
+    <string name="download_started">Saving %1$s</string>
+    <string name="download_unsupported">Raven can\'t save that file here yet.</string>
+</resources>

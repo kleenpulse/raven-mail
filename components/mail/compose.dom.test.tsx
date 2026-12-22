@@ -52,6 +52,7 @@ const { render, screen, fireEvent, createEvent, cleanup, act } = await import("@
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { AccountProvider } = await import("@/components/providers/account-provider");
 const { ComposeDock } = await import("./compose");
+const { touchScreen } = await import("@/test/helpers/phone");
 
 const account = { key: "k", email: "me@home.example", displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
 const realFetch = globalThis.fetch;
@@ -101,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
 	act(() => compose().closeCompose());
 	cleanup();
+	touchScreen(false);
 	globalThis.fetch = realFetch;
 	(globalThis as { createImageBitmap?: unknown }).createImageBitmap = realBitmap;
 });
@@ -117,6 +119,64 @@ describe("the web build", () => {
 		expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Send later" })).toBeNull();
 		expect(asked.filter((url) => url.startsWith("/api/scheduled"))).toEqual([]);
+	});
+});
+
+describe("taking a photo", () => {
+	test("a phone can take one straight into the mail", async () => {
+		touchScreen(true);
+		mount();
+		await settle();
+		expect(screen.getByRole("button", { name: "Take a photo" })).toBeTruthy();
+		const camera = document.querySelector<HTMLInputElement>('input[type="file"][capture]')!;
+		expect(camera.getAttribute("capture")).toBe("environment");
+		expect(camera.accept).toBe("image/*");
+		Object.defineProperty(camera, "files", { value: [file("JPEG_20261222.jpg", "image/jpeg")], configurable: true });
+		fireEvent.change(camera);
+		await settle();
+		expect(chips()).toEqual(["JPEG_20261222.jpg1.2 KB"]);
+	});
+
+	test("a computer has only the file button", async () => {
+		mount();
+		await settle();
+		expect(screen.queryByRole("button", { name: "Take a photo" })).toBeNull();
+		expect(document.querySelector("input[capture]")).toBeNull();
+	});
+});
+
+describe("files another app shares into Raven", () => {
+	test("land as chips, photos too, and are taken only once", async () => {
+		mount();
+		act(() => compose().offerFiles([file("cat.jpg", "image/jpeg", 600), file("notes.pdf", "application/pdf", 300)]));
+		await settle();
+		expect(compose().attachments.map((a) => [a.filename, a.contentType, a.size, a.cid])).toEqual([
+			["cat.jpg", "image/jpeg", 600, undefined],
+			["notes.pdf", "application/pdf", 300, undefined],
+		]);
+		expect(compose().offered).toEqual([]);
+		expect(chips()).toHaveLength(2);
+		expect(errors).toEqual([]);
+	});
+
+	test("one that is too big for the message is turned away with a reason", async () => {
+		mount();
+		act(() => compose().offerFiles([file("huge.jpg", "image/jpeg", 4000)]));
+		await settle();
+		expect(compose().attachments).toEqual([]);
+		expect(errors.map((e) => e.message)).toEqual(['"huge.jpg" doesn\'t fit.']);
+	});
+
+	test("Send waits while they are on their way", async () => {
+		mount();
+		await settle();
+		const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+		act(() => compose().setAttachmentsLoading(true));
+		expect(send().disabled).toBe(true);
+		act(() => compose().offerFiles([file("cat.jpg", "image/jpeg", 600)]));
+		await settle();
+		expect(send().disabled).toBe(false);
+		expect(chips()).toHaveLength(1);
 	});
 });
 

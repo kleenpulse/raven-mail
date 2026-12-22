@@ -31,7 +31,9 @@
     "desktop:preview": "bun desktop/scripts/dev.ts --preview",
     "desktop:build": "bun desktop/scripts/build.ts",
     "desktop:forget-links": "bun desktop/scripts/forget-links.ts",
-    "desktop:typecheck": "tsc -p desktop --noEmit"
+    "desktop:typecheck": "tsc -p desktop --noEmit",
+    "android:setup": "bun install --cwd android --frozen-lockfile --ignore-scripts",
+    "android:sync": "cd android && bunx cap sync android"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
