@@ -1,5 +1,5 @@
 import { jsonResponse } from "@/test/dom";
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { ScheduledView } from "@/lib/scheduled/types";
 
 process.env.RAVEN_DESKTOP_BUILD = "1";
@@ -94,6 +94,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	setSystemTime();
 	cleanup();
 	globalThis.fetch = realFetch;
 	unbindAccount();
@@ -113,6 +114,7 @@ describe("the scheduled messages list", () => {
 	});
 
 	test("each row says when it goes, whether it went, and offers only what is possible", async () => {
+		setSystemTime(new Date("2026-12-23T12:00:00Z"));
 		server = [
 			item({ subject: "Waiting one", files: 2 }),
 			item({ subject: "Late one", state: "late", dueAt: new Date(Date.now() - 3 * HOUR).toISOString() }),
