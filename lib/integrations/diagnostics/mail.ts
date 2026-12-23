@@ -127,7 +127,8 @@ function realSteps(session: MailSession): Step<Ctx>[] {
 				try {
 					const folders = await client.list();
 					const inbox = await client.status("INBOX", { messages: true, unseen: true });
-					return `${count(folders.length)} folders · Inbox ${count(inbox.messages ?? 0)} (${count(inbox.unseen ?? 0)} unread)`;
+					const found = `${count(folders.length)} folders`;
+					return inbox ? `${found} · Inbox ${count(inbox.messages ?? 0)} (${count(inbox.unseen ?? 0)} unread)` : found;
 				} catch (err) {
 					throw classifyImapError(err, provider);
 				}

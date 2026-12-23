@@ -17,7 +17,7 @@ A srcdoc frame has two side effects:
 
 - The sanitizer keeps presentational markup (classes, inline styles, `<style>`) because the frame can't run scripts. It still strips scripts, event handlers, forms and embeds.
 - Links must name their own destination. `isAbsoluteMailLink` decides, and the sanitizer drops relative hrefs.
-- Small `cid:` images are inlined into the HTML as `data:` URLs, and they aren't listed as attachments. A cid-referenced image is part of the body. The dev mailbox does the same, so dev reads mail like production.
+- `cid:` images are inlined into the HTML as `data:` URLs, and they aren't listed as attachments. Raven does this itself and tells mailparser to leave the links alone (`keepCidLinks`), so one budget covers a whole mail: 20 MB of URLs, or the size of the mail if that is more. Without a budget, a 0.4 MB mail that names one image 200 times became 80 MB of HTML. The size of the mail is always enough to show each of its images once. A link past the budget stays a dead `cid:` link, and its image is not in the attachment list either if the sender marked it inline. The sender picks both the ids and the links, so each link is read once and looked up once, never compared with every id. A cid-referenced image is part of the body. The dev mailbox does the same, so dev reads mail like production.
 
 ## Consequences
 

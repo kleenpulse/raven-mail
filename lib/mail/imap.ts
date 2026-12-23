@@ -51,6 +51,7 @@ function createClient(session: MailSession): ImapFlow {
     },
     logger: false,
     disableAutoIdle: true,
+    clientInfo: { os: process.platform },
     tls: {
       rejectUnauthorized: process.env.IMAP_REJECT_UNAUTHORIZED !== "false",
     },
@@ -356,19 +357,27 @@ export async function listArrivals(
   );
 }
 
-const INLINE_IMAGE_LIMIT = 1_500_000;
+const INLINE_IMAGES_BUDGET = 20 * 1024 * 1024;
+const CID_LINK = /(["'])\s*cid:([^"'<>]{1,256})\1|\bcid:([^"'\s<>()&]{1,256})/g;
 
-function inlineCidImages(html: string, attachments: Attachment[]): string {
-  let out = html;
+function inlineCidImages(html: string, attachments: Attachment[], budget: number): string {
+  const images = new Map<string, Attachment>();
   for (const a of attachments) {
-    if (!a.cid || !a.contentType.startsWith("image/") || !a.content || a.content.length > INLINE_IMAGE_LIMIT) {
-      continue;
-    }
-    const dataUrl = `data:${a.contentType};base64,${a.content.toString("base64")}`;
-    const cid = a.cid.replace(/[<>]/g, "");
-    out = out.split(`cid:${cid}`).join(dataUrl);
+    if (a.cid && a.content && a.contentType.startsWith("image/") && !images.has(a.cid)) images.set(a.cid, a);
   }
-  return out;
+  if (images.size === 0) return html;
+  const urls = new Map<string, string>();
+  let left = budget;
+  return html.replace(CID_LINK, (link: string, quote = "", quoted?: string, bare?: string) => {
+    const cid = quoted?.trim() ?? bare ?? "";
+    const image = images.get(cid);
+    if (!image) return link;
+    const url = urls.get(cid) ?? `data:${image.contentType};base64,${image.content.toString("base64")}`;
+    urls.set(cid, url);
+    if (url.length > left) return link;
+    left -= url.length;
+    return quote + url + quote;
+  });
 }
 
 const MESSAGE_QUERY: FetchQueryObject = {
@@ -383,7 +392,8 @@ const MESSAGE_QUERY: FetchQueryObject = {
 
 function charsetOf(a: Attachment): string | undefined {
   const header = a.headers?.get("content-type");
-  const charset = header && typeof header === "object" && "params" in header ? header.params?.charset : undefined;
+  const params = header && typeof header === "object" && "params" in header ? header.params : undefined;
+  const charset = params && "charset" in params ? params.charset : undefined;
   return typeof charset === "string" ? charset : undefined;
 }
 
@@ -393,7 +403,7 @@ async function toMailMessage(
   folder: string,
   owner?: string,
 ): Promise<MailMessage> {
-  const parsed = await simpleParser(source);
+  const parsed = await simpleParser(source, { keepCidLinks: true });
   const envelope = msg.envelope;
   const parsedAttachments = parsed.attachments ?? [];
   const sections = attachmentSections(parsedAttachments, msg.bodyStructure);
@@ -420,7 +430,8 @@ async function toMailMessage(
   }));
 
   const rawHtml = typeof parsed.html === "string" ? parsed.html : "";
-  const html = rawHtml ? sanitizeBody(inlineCidImages(rawHtml, parsed.attachments ?? [])) : "";
+  const budget = Math.max(source.length, INLINE_IMAGES_BUDGET);
+  const html = rawHtml ? sanitizeBody(inlineCidImages(rawHtml, parsedAttachments, budget)) : "";
 
   const headers: Record<string, string> = {};
   for (const [key, value] of parsed.headers) {
