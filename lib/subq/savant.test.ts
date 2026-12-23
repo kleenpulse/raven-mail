@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { savantError, savantTextStream } from "@/lib/subq/savant";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { savantError, savantTextStream, streamSavant } from "@/lib/subq/savant";
 import { splitSavantError } from "@/lib/subq/writing";
 
 const chunk = (content: string | null, finish: string | null = null) =>
@@ -60,6 +60,76 @@ describe("savantError", () => {
 
   test("a context overflow says the conversation is too long", async () => {
     expect(await savantError(res(400, "context_length_exceeded: too many tokens"))).toMatchObject({ status: 413, code: "savant_too_long" });
+  });
+});
+
+describe("streamSavant and the model it asks for", () => {
+  const realFetch = globalThis.fetch;
+  const realModel = process.env.SUBQ_WRITER_MODEL;
+  beforeEach(() => {
+    delete process.env.SUBQ_WRITER_MODEL;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    if (realModel === undefined) delete process.env.SUBQ_WRITER_MODEL;
+    else process.env.SUBQ_WRITER_MODEL = realModel;
+  });
+
+  const problem = (status: number, code: string) => () => Response.json({ error: { message: "No.", type: "invalid_request_error", code } }, { status });
+  const answer = () => new Response(`${chunk("Hello", "stop")}data: [DONE]\n\n`);
+
+  function upstream(...replies: (() => Response)[]): string[] {
+    const asked: string[] = [];
+    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+      asked.push((JSON.parse(String(init?.body)) as { model: string }).model);
+      const reply = replies[asked.length - 1];
+      if (!reply) throw new Error("one request too many");
+      return reply();
+    }) as typeof fetch;
+    return asked;
+  }
+
+  const write = async () => new Response((await streamSavant("sk-user", { system: "s", user: "u" }, new AbortController().signal)).pipeThrough(new TextEncoderStream())).text();
+
+  test("1.5 answers, so 1.4 is never asked", async () => {
+    const asked = upstream(answer);
+    expect(await write()).toBe("Hello");
+    expect(asked).toEqual(["subq-savant-1.5"]);
+  });
+
+  test.each([
+    [404, "model_not_found"],
+    [403, "model_not_allowed"],
+  ])("a %i %s falls back to 1.4 once", async (status, code) => {
+    const asked = upstream(problem(status, code), answer);
+    expect(await write()).toBe("Hello");
+    expect(asked).toEqual(["subq-savant-1.5", "subq-savant-1.4"]);
+  });
+
+  test.each([
+    [401, "invalid_api_key", "savant_key_rejected"],
+    [402, "insufficient_credits", "savant_no_credits"],
+    [403, "org_suspended", "savant_key_rejected"],
+    [429, "rate_limit_exceeded", "savant_rate_limited"],
+    [400, "context_length_exceeded", "savant_too_long"],
+    [502, "model_backend_unavailable", "savant_unavailable"],
+  ])("a %i %s does not spend a second request", async (status, code, shown) => {
+    const asked = upstream(problem(status, code));
+    await expect(write()).rejects.toMatchObject({ code: shown });
+    expect(asked).toEqual(["subq-savant-1.5"]);
+  });
+
+  test("a key that may use neither model hears about the model, not that the key is wrong", async () => {
+    const asked = upstream(problem(403, "model_not_allowed"), problem(403, "model_not_allowed"));
+    await expect(write()).rejects.toMatchObject({ status: 409, code: "savant_no_model" });
+    expect(asked).toHaveLength(2);
+  });
+
+  test("a model the operator chose is never swapped for another", async () => {
+    process.env.SUBQ_WRITER_MODEL = "subq-savant-latest";
+    const asked = upstream(problem(404, "model_not_found"));
+    await expect(write()).rejects.toMatchObject({ code: "savant_no_model" });
+    expect(asked).toEqual(["subq-savant-latest"]);
   });
 });
 

@@ -19,7 +19,7 @@ as you work — it ships inside the app.
 
 ### Changed
 
-- Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key.
+- Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key. SubQ is still opening 1.5 to everyone, so if your key can't use it yet, Raven asks 1.4 instead.
 - Ask and Deep triage now ask for SubQ Snap 1.3 when SubQ answers them. SubQ has retired 1.2.
 - The home page now says that your mail rules use Jev too. It said before that Jev only runs when you ask, which left the rules out.
 
@@ -28,6 +28,7 @@ as you work — it ships inside the app.
 - On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
 - The mailbox check in Integrations no longer saves your mail address in Raven's database. Its line in the activity list now says "Mailbox". Lines from older versions keep the address until newer lines push them out.
 - The card of your own webhook no longer shows the secret part of a short link. Before, a link like `example.com/hook/<secret>` was shown whole, and saved that way next to the encrypted link. The same goes for Pipedream links, where the secret part is at the start. Links you connected before are hidden on the card too. To clean the saved copy as well, open the card's ⋯ menu, choose Replace URL and paste the same link.
+- When your SubQ key works but may not use the writing model, Raven now says that. Before, it told you to replace the key.
 - Signing out now also forgets which Overview cards you hid. Before, their tracking, order and flight numbers stayed on the device.
 
 ## [0.24.2] - 2026-12-21
