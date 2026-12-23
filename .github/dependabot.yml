@@ -18,6 +18,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The desktop code runs on the Node inside Electron, so its types follow Electron's Node (24 in Electron 45), not the newest one.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

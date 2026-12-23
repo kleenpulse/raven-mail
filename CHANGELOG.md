@@ -22,6 +22,7 @@ as you work — it ships inside the app.
 
 - Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key. SubQ is still opening 1.5 to everyone, so if your key can't use it yet, Raven asks 1.4 instead.
 - Ask and Deep triage now ask for SubQ Snap 1.3 when SubQ answers them. SubQ has retired 1.2.
+- The desktop app now runs on a newer Electron, with security fixes from Chromium.
 - The home page now says that your mail rules use Jev too. It said before that Jev only runs when you ask, which left the rules out.
 
 ### Fixed
