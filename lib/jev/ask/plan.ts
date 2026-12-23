@@ -1,9 +1,10 @@
 import "server-only";
-import { choice, noul, type Questions } from "@typesafe-ai/sdk";
+import { choice, noul } from "@typesafe-ai/sdk";
 import type { Jev } from "@/lib/jev/client";
 import { answeredBy } from "@/lib/kage";
 import { ARBITRATION, arbitrate, type ArbitrationThresholds } from "@/lib/kage/arbitrate";
 import { INTENT_POWER, sharpen } from "@/lib/kage/calibrate";
+import type { TextQuestions } from "@/lib/kage/engine";
 import { DEFAULT_TIMEFRAME, INTENT_META, TIMEFRAME_META } from "@/lib/jev/ask/catalog";
 import { forcePlan, heuristicPlan } from "@/lib/jev/ask/heuristic-plan";
 import { explicitTimeframe } from "@/lib/jev/ask/timeframe";
@@ -46,7 +47,7 @@ export async function planAsk(
   if (!jev) return heuristic;
 
   const pool = senders.slice(0, SENDER_POOL);
-  const questions: Questions = {
+  const questions: TextQuestions = {
     intent: choice(
       "What does the user want from their mailbox?",
       Object.fromEntries(INTENTS.map((i) => [i, INTENT_META[i].criteria])),

@@ -8,6 +8,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # A new minor can bring a new PostgreSQL (0.6 is 19), which opens neither the databases installed desktop apps have (18) nor their backups.
+      - dependency-name: "@electric-sql/pglite"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # The desktop shell has its own lockfile (Electron ships security fixes often).
   - package-ecosystem: bun

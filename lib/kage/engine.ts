@@ -2,7 +2,6 @@ import type {
   ChoiceQuestion,
   EntryType,
   NoulQuestion,
-  Questions,
   ScoreQuestion,
   SystemOneRequest,
   SystemOneResult,
@@ -10,6 +9,8 @@ import type {
 import { CONCEPT_SCALE } from "@/lib/kage/lexicon";
 import { shapeFeatures, shapeLinks } from "@/lib/kage/shape";
 import { conceptsOf, features, isConcept, merge, type Features } from "@/lib/kage/text";
+
+export type TextQuestions = Record<string, ChoiceQuestion | NoulQuestion | ScoreQuestion>;
 
 /**
  * Kage answers Jev's `systemOne` contract — `choice`, `score`, `noul` — with
@@ -355,7 +356,7 @@ function scaleEvidence(q: ScoreQuestion, state: Features): ScaleEvidence {
 }
 
 /** The evidence a rubric question would read from this request's state; for fitting `ScaleTuning`. */
-export function rubricEvidence(request: SystemOneRequest<Questions>, name: string, tuning: KageTuning = KAGE_TUNING): ScaleEvidence {
+export function rubricEvidence(request: SystemOneRequest<TextQuestions>, name: string, tuning: KageTuning = KAGE_TUNING): ScaleEvidence {
   const q = request.questions[name];
   if (q?.type !== "score") throw new Error(`${name} is not a score question`);
   return scaleEvidence(q, stateFeatures(request.state, tuning).features);
@@ -431,7 +432,7 @@ function aboutText(q: ScoreQuestion | NoulQuestion): string {
   return `${flatten(q.instructions)}. ${flatten(q.criteria?.true)}. ${flatten(q.criteria?.false)}`;
 }
 
-export function decide<const Q extends Questions>(
+export function decide<const Q extends TextQuestions>(
   request: SystemOneRequest<Q>,
   tuning: KageTuning = KAGE_TUNING,
 ): SystemOneResult<Q> {

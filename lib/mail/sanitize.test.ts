@@ -14,6 +14,11 @@ describe("sanitizeBody", () => {
 		expect(sanitizeBody(`<style></style><script>alert(1)</script></style>`)).toBe("<style></style>");
 	});
 
+	test("cuts a mail off after 1,000 open tags, so deep nesting can't keep the server busy", () => {
+		expect(sanitizeBody("<div>".repeat(20_000)).length).toBeLessThan(20_000);
+		expect(sanitizeBody(`${"<div>".repeat(900)}hello`)).toContain("hello");
+	});
+
 	test.each([
 		["iframe", `<iframe src="https://e.com">inner</iframe>`, "inner"],
 		["form + controls", `<form action="https://e"><input name=a><button>b</button></form>`, "b"],

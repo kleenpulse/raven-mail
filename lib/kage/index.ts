@@ -1,12 +1,12 @@
-import type { Questions, SystemOneRequest, SystemOneResult } from "@typesafe-ai/sdk";
-import { decide, KAGE_MODEL } from "@/lib/kage/engine";
+import type { SystemOneRequest, SystemOneResult } from "@typesafe-ai/sdk";
+import { decide, KAGE_MODEL, type TextQuestions } from "@/lib/kage/engine";
 import type { DecisionEngine } from "@/lib/jev/engines";
 
 export { KAGE_MODEL };
 
 /** The slice of a TypeSafe client that callers use; Kage and Jev both fit it. */
 export type DecisionClient = {
-  systemOne<const Q extends Questions>(
+  systemOne<const Q extends TextQuestions>(
     request: SystemOneRequest<Q>,
     options?: { signal?: AbortSignal },
   ): Promise<SystemOneResult<Q>>;

@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
     // Offline detection + HEAD polling behind `useOffline` (next/offline); bridged into TanStack in QueryProvider.
     useOffline: true,
     serverActions: { bodySizeLimit: sendLimits.body },
+    agentUpgrade: false,
   },
 };
 
