@@ -300,6 +300,10 @@ export function sendWaitingNow(): Promise<void> {
 	return queue.flush();
 }
 
+export function mailWaitsForUndo(): boolean {
+	return queue.anyWaiting();
+}
+
 function undoSend(id: string) {
 	const send = queue.undo(id);
 	if (send) backInCompose(send, id);

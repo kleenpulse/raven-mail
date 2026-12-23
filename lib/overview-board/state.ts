@@ -300,22 +300,39 @@ function flush() {
 
 let listening = false;
 
+function setOwner(next: string | null) {
+	owner = next;
+	epoch++;
+	busy = false;
+	held = null;
+	unsent.clear();
+	hasDb = null;
+	touched = false;
+	failing = false;
+	warned = false;
+	retryMs = 0;
+	pushTimer = stop(pushTimer);
+	retryTimer = stop(retryTimer);
+	gateTimer = stop(gateTimer);
+}
+
+export function stopBoardSync(account: string): () => void {
+	if (owner !== account) return () => {};
+	setOwner(null);
+	return () => initBoardState(account);
+}
+
+export function forgetBoardState(account: string) {
+	stopBoardSync(account);
+	try {
+		localStorage.removeItem(boardStorageKey(account));
+	} catch {}
+}
+
 /** Called by the Overview with the signed-in mailbox's opaque id. */
 export function initBoardState(nextOwner: string) {
 	if (owner !== nextOwner) {
-		owner = nextOwner;
-		epoch++;
-		busy = false;
-		held = null;
-		unsent.clear();
-		hasDb = null;
-		touched = false;
-		failing = false;
-		warned = false;
-		retryMs = 0;
-		pushTimer = stop(pushTimer);
-		retryTimer = stop(retryTimer);
-		gateTimer = stop(gateTimer);
+		setOwner(nextOwner);
 		const mine = readLocal();
 		useBoardStore.setState({ doc: mine ?? {}, ready: mine !== null, save: "idle" });
 		// A device with no copy of its own waits a moment for the account's board, so a returning user

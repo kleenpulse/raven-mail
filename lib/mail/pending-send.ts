@@ -91,6 +91,7 @@ export function createSendQueue<T>(options: PendingSendOptions<T>) {
       return true;
     },
     isWaiting: (id: string) => waiting.has(id),
+    anyWaiting: () => waiting.size > 0,
     pending: () => waiting.size + flying.size,
   };
 }

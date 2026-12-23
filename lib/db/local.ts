@@ -83,7 +83,7 @@ export function backupsDir(dataDir: string): string {
 	return `${dataDir}.backups`;
 }
 
-const KEEP_BACKUPS = 3;
+export const KEEP_BACKUPS = 3;
 
 /**
  * Saves a copy of the database before a new migration changes it, so a

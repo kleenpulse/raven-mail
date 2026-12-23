@@ -15,7 +15,7 @@ mock.module("drizzle-orm/neon-http", () => ({
 	drizzle: () => ({
 		batch: async (items: unknown[]) => {
 			batches.push(items);
-			return [];
+			return items.map((_, i) => [{ n: i }]);
 		},
 		insert: () => ({ values: () => ({ kind: "insert" }) }),
 	}),
@@ -106,7 +106,8 @@ describe("local database through withDb", () => {
 describe("Neon through withDbAtomic", () => {
 	test("sends every statement in one batch", async () => {
 		process.env.DATABASE_URL = "postgres://user:pass@example.neon.tech/db";
-		await withDbAtomic((q) => [q.insert(tourProgress).values(row("n1")), q.insert(tourProgress).values(row("n2"))]);
+		const results = await withDbAtomic((q) => [q.insert(tourProgress).values(row("n1")), q.insert(tourProgress).values(row("n2"))]);
 		expect(batches).toEqual([[{ kind: "insert" }, { kind: "insert" }]]);
+		expect(results).toEqual([[{ n: 0 }], [{ n: 1 }]]);
 	});
 });

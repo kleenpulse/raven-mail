@@ -172,7 +172,16 @@ export default function PrivacyPage() {
 						Your address is not stored next to any of this. Each line has a code made from your address and your mail server. Nobody can make that code again without this server’s secret. There is one exception. Up to version 0.24.2, a mailbox check in Integrations wrote your address into the list above. Those lines stay until {FACT.activityRows} newer ones push them out.
 					</p>
 					<p>
-						This stays when you sign out, so it is there when you come back. You can delete rules, blocked senders, reminders and connections in Raven. A rule takes its history with it. There is no button yet for the rest: ask the person who runs this server.
+						This stays when you sign out, so it is there when you come back. You can delete rules, blocked senders, reminders and connections one by one. A rule takes its history with it.
+					</p>
+					<p>
+						To delete all of it for a mailbox, open Settings, then Account, and choose “Delete Saved Data”. Raven shows you the list first, then deletes it and signs you out of that mailbox on this device. In the desktop app, mail you scheduled is deleted too and will not be sent, except a message that is being sent at that moment. Your mail stays at your mail provider.
+					</p>
+					<p>
+						On a server, two things can remain. Backups of the database can keep an old copy for a while. And another device that still uses that mailbox in Raven keeps its own copy of your Overview arrangement and your place in the tour, and can save them here again.
+					</p>
+					<p>
+						In the desktop app, Raven keeps up to {FACT.desktopCopies} older copies of the database on your computer, in the folder “db.backups”. They stay until newer copies replace them. You can delete that folder yourself. It is in %APPDATA%\Raven on Windows, in ~/Library/Application Support/Raven on a Mac, and in ~/.config/Raven on Linux. If the database ever fails to open, Raven offers to go back to the newest copy. What is in that copy then comes back, scheduled mail too. A database that failed to open stays in the same place, with a name that starts with “db.broken”.
 					</p>
 				</Section>
 

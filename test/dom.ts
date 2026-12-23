@@ -174,6 +174,8 @@ export const router = {
 	prefetch: mock<(href: string) => void>(() => {}),
 };
 
+const { unstable_rethrow } = await import("next/dist/client/components/unstable-rethrow");
+
 mock.module("next/navigation", () => ({
 	useRouter: () => router,
 	usePathname: () => "/",
@@ -185,6 +187,7 @@ mock.module("next/navigation", () => ({
 	notFound: () => {
 		throw new Error("notFound()");
 	},
+	unstable_rethrow,
 }));
 
 mock.module("next/link", async () => {

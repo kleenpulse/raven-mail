@@ -17,4 +17,5 @@ export const PRIVACY_FACTS = {
 	phoneMinutes: 15,
 	phoneCopyHours: 24,
 	updateHours: 6,
+	desktopCopies: 3,
 };

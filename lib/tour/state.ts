@@ -102,6 +102,22 @@ export async function syncTour(): Promise<void> {
 
 let listening = false;
 
+export function stopTourSync(account: string): () => void {
+	if (owner !== account) return () => {};
+	if (pushTimer) clearTimeout(pushTimer);
+	pushTimer = null;
+	owner = null;
+	return () => initTourState(account);
+}
+
+export function forgetTourState(account: string) {
+	stopTourSync(account);
+	try {
+		localStorage.removeItem(accountStorageKey(TOUR_STORAGE_KEY, account));
+		if (parseBlob(localStorage.getItem(TOUR_STORAGE_KEY), account)) localStorage.removeItem(TOUR_STORAGE_KEY);
+	} catch {}
+}
+
 /** Called once by TourMount with the signed-in mailbox's opaque id. */
 export function initTourState(nextOwner: string) {
 	if (owner !== nextOwner) {

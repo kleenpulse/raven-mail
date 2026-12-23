@@ -65,6 +65,7 @@ import { requestTourResume, requestTourRestart } from "@/components/tour/store";
 import { setTourVoice, useTourStateStore } from "@/lib/tour/state";
 import { DEFAULT_TOUR_STATE, TOUR_VOICES, VOICE_LABELS, type TourVoice } from "@/lib/tour/types";
 import { BlockedSendersRow } from "@/components/settings/blocked-senders-row";
+import { DeleteDataRow } from "@/components/settings/delete-data-row";
 import { SystemNotificationsRow } from "@/components/settings/system-notifications-row";
 import { UpdatesRow } from "@/components/settings/updates-row";
 import { ravenDesktop, type DesktopMailAppStatus } from "@/lib/desktop/bridge";
@@ -1069,6 +1070,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	"sign-out": SignOutRow,
 	"jev-key": () => <EngineKeyRow provider="typesafe" />,
 	"subq-key": () => <EngineKeyRow provider="subq" />,
+	"delete-data": DeleteDataRow,
 	build: BuildRow,
 	updates: UpdatesRow,
 	"whats-new": WhatsNewRow,

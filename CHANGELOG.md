@@ -15,6 +15,7 @@ as you work — it ships inside the app.
 
 - Groundwork for a Raven app for Android. The app is not out yet. When it is, a "Phone Notifications" switch in Settings will tell you about new mail while Raven is closed. It checks about every 15 minutes, never announces a sender you blocked, and a tap opens the message in the right mailbox. You will also be able to share photos, files and text from other apps into a new mail, to keep new mail off the lock screen, and to change the Raven server in Settings.
 - On a phone or tablet, compose has a camera button. It takes a photo and attaches it.
+- "Delete Saved Data" in Settings, under Account. It deletes everything Raven's database holds for that mailbox: rules, blocked senders, reminders, connections, the activity list, how you arranged your Overview and your place in the tour. In the desktop app it also cancels your scheduled mail. You see the list first, and then Raven signs you out of that mailbox. Your mail is not touched.
 - A privacy page. It says in plain words what Raven does with your password and your mail, what is kept and for how long, and which other companies get something. You find it at the bottom of the home page, under the sign-in button, and in Settings, About.
 
 ### Changed

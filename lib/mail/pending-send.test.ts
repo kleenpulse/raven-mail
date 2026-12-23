@@ -48,11 +48,13 @@ describe("createSendQueue", () => {
     const { id, until } = q.defer("hello");
     expect(until).toBeGreaterThan(Date.now());
     expect(q.isWaiting(id)).toBe(true);
+    expect(q.anyWaiting()).toBe(true);
     expect(q.pending()).toBe(1);
     await sleep(DELAY / 2);
     expect(sent).toEqual([]);
     await sleep(DELAY + 10);
     expect(sent).toEqual(["hello"]);
+    expect(q.anyWaiting()).toBe(false);
     expect(q.pending()).toBe(0);
     expect(log).toEqual(["save s1", "sending s1", "remove s1", "sent hello"]);
   });

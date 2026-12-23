@@ -4,6 +4,7 @@ import path from "node:path";
 import { CHECK_EVERY_MS } from "@/desktop/update-policy";
 import { MAX_MAILBOXES } from "@/lib/account-request";
 import { ANDROID_CHECK_MINUTES } from "@/lib/android/bridge";
+import { KEEP_BACKUPS } from "@/lib/db/local";
 import { EVENT_KEEP } from "@/lib/integrations/repo";
 import { PREVIEW_MAX } from "@/lib/integrations/types";
 import { SENDER_POOL } from "@/lib/jev/ask/plan";
@@ -39,6 +40,7 @@ describe("the privacy page", () => {
 			phoneMinutes: ANDROID_CHECK_MINUTES,
 			phoneCopyHours: 24,
 			updateHours: CHECK_EVERY_MS / 3_600_000,
+			desktopCopies: KEEP_BACKUPS,
 		});
 	});
 
