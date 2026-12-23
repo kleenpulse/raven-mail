@@ -29,6 +29,7 @@ export type SettingEntry = {
 	stack?: boolean;
 	/** Only the desktop app has this setting; the web hides the row. */
 	desktopOnly?: boolean;
+	androidBridge?: number;
 };
 
 const DESKTOP = Boolean(process.env.RAVEN_DESKTOP_BUILD);
@@ -312,6 +313,16 @@ export const SETTINGS: SettingEntry[] = [
 		prefs: ["notify.system"],
 	},
 	{
+		id: "hide-on-lock",
+		section: "notifications",
+		card: "New mail",
+		label: "Hide on Lock Screen",
+		description: "New mail does not show while your phone is locked. The notification is there when you unlock it. This needs a PIN, a pattern or a password on your phone.",
+		keywords: "private secret sender subject locked phone",
+		prefs: ["notify.hideOnLock"],
+		androidBridge: 2,
+	},
+	{
 		id: "focus-refetch",
 		section: "sync",
 		card: "Checking for mail",
@@ -449,6 +460,15 @@ export const SETTINGS: SettingEntry[] = [
 		stack: true,
 	},
 	{
+		id: "raven-server",
+		section: "about",
+		card: "Raven",
+		label: "Raven Server",
+		description: "The server this app reads your mail through. After a change, you sign in on the new one and choose your settings again. To remove your sign-in and saved mail for this one, sign out first. Then hold your finger on Raven's icon to change the server.",
+		keywords: "address host url own self-hosted change",
+		androidBridge: 2,
+	},
+	{
 		id: "privacy",
 		section: "about",
 		card: "Raven",
@@ -477,24 +497,24 @@ export const SETTINGS: SettingEntry[] = [
 export const SETTINGS_BY_ID = new Map(SETTINGS.map((s) => [s.id, s]));
 
 /** Whether this app shows the row: desktop-only rows are hidden on the web. */
-export function shown(entry: SettingEntry, desktop = DESKTOP): boolean {
-	return desktop || !entry.desktopOnly;
+export function shown(entry: SettingEntry, desktop = DESKTOP, bridge = 0): boolean {
+	return (desktop || !entry.desktopOnly) && bridge >= (entry.androidBridge ?? 0);
 }
 
-export function sectionEntries(section: SectionId): SettingEntry[] {
-	return SETTINGS.filter((s) => s.section === section && shown(s));
+export function sectionEntries(section: SectionId, bridge = 0): SettingEntry[] {
+	return SETTINGS.filter((s) => s.section === section && shown(s, DESKTOP, bridge));
 }
 
-export function sectionPrefs(section: SectionId): PrefKey[] {
-	return sectionEntries(section).flatMap((s) => s.prefs ?? []);
+export function sectionPrefs(section: SectionId, bridge = 0): PrefKey[] {
+	return sectionEntries(section, bridge).flatMap((s) => s.prefs ?? []);
 }
 
 /** Every word must appear somewhere in the row's label, description, keywords or section. */
-export function searchSettings(query: string): SettingEntry[] {
+export function searchSettings(query: string, bridge = 0): SettingEntry[] {
 	const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (terms.length === 0) return [];
 	return SETTINGS.filter((s) => {
-		if (!shown(s)) return false;
+		if (!shown(s, DESKTOP, bridge)) return false;
 		const hay = `${s.label} ${s.description ?? ""} ${s.keywords ?? ""} ${SECTIONS[s.section].label}`.toLowerCase();
 		return terms.every((t) => hay.includes(t));
 	});

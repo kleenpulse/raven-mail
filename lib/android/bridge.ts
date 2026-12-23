@@ -2,7 +2,7 @@ import type { AndroidNotice } from "@/lib/android/notice";
 import { MAX_FILES } from "@/lib/mail/send-limits";
 
 export const ANDROID_PLUGIN = "RavenShell";
-export const ANDROID_BRIDGE = 1;
+export const ANDROID_BRIDGE = 2;
 export const ANDROID_CHECK_MINUTES = 15;
 
 export type AndroidNotices = "granted" | "denied" | "prompt";
@@ -14,6 +14,7 @@ export type AndroidWatch = {
 	minutes: number;
 	kinds: readonly string[];
 	accounts: readonly string[];
+	hideOnLock: boolean;
 };
 
 export type AndroidTarget = { path: string } | { compose: string; files: readonly string[] };
@@ -58,6 +59,7 @@ export type RavenAndroid = {
 	theme(dark: boolean, color: string): void;
 	file(part: AndroidFilePart): Promise<AndroidFileResult>;
 	shared(id: string, index: number): Promise<AndroidSharedPart>;
+	changeServer(): void;
 	onOpen(callback: (target: AndroidTarget) => void): () => void;
 };
 
@@ -120,6 +122,7 @@ export function ravenAndroid(): RavenAndroid | undefined {
 		theme: (dark, color) => tell("theme", { dark, color }),
 		file: (part) => ask("file", part).then(parseFileResult),
 		shared: (id, index) => ask("shared", { id, index }).then(parseSharedPart),
+		changeServer: () => tell("changeServer"),
 		onOpen: (callback) => {
 			const listener = cap.addListener(ANDROID_PLUGIN, "open", (data) => {
 				const target = parseOpen(data);

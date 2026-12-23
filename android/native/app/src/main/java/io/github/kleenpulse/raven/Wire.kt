@@ -4,7 +4,7 @@ import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Watch(val enabled: Boolean, val minutes: Int, val kinds: List<String>, val accounts: List<String>)
+data class Watch(val enabled: Boolean, val minutes: Int, val kinds: List<String>, val accounts: List<String>, val hideOnLock: Boolean = false)
 
 data class Notice(
     val title: String,
@@ -18,7 +18,7 @@ data class Notice(
 data class Arrivals(val watermark: String?, val notice: Notice?)
 
 object Wire {
-    const val BRIDGE = 1
+    const val BRIDGE = 2
     const val MIN_MINUTES = 15
     const val MAX_MINUTES = 24 * 60
     const val MAX_MAILBOXES = 5
@@ -74,7 +74,7 @@ object Wire {
         val accounts = strings(json.optJSONArray("accounts"), MAX_MAILBOXES) ?: return null
         if (accounts.any { account(it) == null }) return null
         val minutes = json.optInt("minutes", MIN_MINUTES).coerceIn(MIN_MINUTES, MAX_MINUTES)
-        return Watch(json.optBoolean("enabled", false), minutes, kinds, accounts)
+        return Watch(json.optBoolean("enabled", false), minutes, kinds, accounts, json.optBoolean("hideOnLock", false))
     }
 
     fun watchJson(watch: Watch): JSONObject = JSONObject()
@@ -82,6 +82,7 @@ object Wire {
         .put("minutes", watch.minutes)
         .put("kinds", JSONArray(watch.kinds))
         .put("accounts", JSONArray(watch.accounts))
+        .put("hideOnLock", watch.hideOnLock)
 
     fun arrivals(body: String): Arrivals? {
         val json = try {

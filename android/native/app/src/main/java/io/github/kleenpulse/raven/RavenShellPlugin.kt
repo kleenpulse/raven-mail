@@ -96,6 +96,7 @@ class RavenShellPlugin : Plugin() {
             return
         }
         Store.setWatch(context, watch)
+        Notices.applyLock(context, watch.hideOnLock)
         MailCheck.sync(context)
         call.resolve()
     }
@@ -165,6 +166,17 @@ class RavenShellPlugin : Plugin() {
             return
         }
         shell.runOnUiThread { shell.applyTheme(dark, Color.parseColor(color)) }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun changeServer(call: PluginCall) {
+        val shell = activity as? MainActivity
+        if (shell == null) {
+            call.reject("Raven isn't open.")
+            return
+        }
+        shell.runOnUiThread { shell.askServer() }
         call.resolve()
     }
 

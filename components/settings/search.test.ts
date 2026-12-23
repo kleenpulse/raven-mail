@@ -52,9 +52,8 @@ describe("registry", () => {
 	test("every pref has a row, exactly once", () => {
 		const owned = SETTINGS.flatMap((s) => s.prefs ?? []);
 		expect([...owned].sort()).toEqual([...PREF_KEYS].sort());
-		// Tests run as the web build, which hides desktop-only rows.
-		const desktopOnly = SETTINGS.filter((s) => s.desktopOnly).flatMap((s) => s.prefs ?? []);
-		expect(SECTION_IDS.flatMap(sectionPrefs).length).toBe(PREF_KEYS.length - desktopOnly.length);
+		const hidden = SETTINGS.filter((s) => s.desktopOnly || s.androidBridge).flatMap((s) => s.prefs ?? []);
+		expect(SECTION_IDS.flatMap((id) => sectionPrefs(id)).length).toBe(PREF_KEYS.length - hidden.length);
 	});
 
 	test("desktop-only rows show in the desktop app and nowhere on the web", () => {
@@ -68,6 +67,20 @@ describe("registry", () => {
 		expect(SETTINGS.find((s) => s.id === "updates")?.desktopOnly).toBe(true);
 		expect(sectionEntries("about").map((s) => s.id)).not.toContain("updates");
 		expect(searchSettings("check for updates").map((s) => s.id)).not.toContain("updates");
+	});
+
+	test("rows for the Android app need a shell that knows them", () => {
+		for (const [id, section, query] of [["hide-on-lock", "notifications", "lock screen"], ["raven-server", "about", "self-hosted"]] as const) {
+			for (const bridge of [0, 1]) {
+				expect(sectionEntries(section, bridge).map((s) => s.id)).not.toContain(id);
+				expect(searchSettings(query, bridge).map((s) => s.id)).not.toContain(id);
+			}
+			expect(shown(SETTINGS.find((s) => s.id === id)!, true)).toBe(false);
+			expect(sectionEntries(section, 2).map((s) => s.id)).toContain(id);
+			expect(searchSettings(query, 2).map((s) => s.id)).toContain(id);
+		}
+		expect(sectionPrefs("notifications", 1)).not.toContain("notify.hideOnLock");
+		expect(sectionPrefs("notifications", 2)).toContain("notify.hideOnLock");
 	});
 
 	test("system notifications have a row on the web too", () => {

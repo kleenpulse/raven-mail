@@ -198,7 +198,8 @@ export default function PrivacyPage() {
 						<li>
 							While notifications are on, the phone asks the server for new mail about every {FACT.phoneMinutes} minutes while Raven is closed. It sends the same sealed cookie, and the server signs in to your mail provider to look. These checks also keep you signed in. You can turn notifications off in Settings.
 						</li>
-						<li>The notification shows the sender and the subject. Android keeps it until you dismiss it or read the mail in Raven.</li>
+						<li>The notification shows the sender and the subject. Android keeps it until you dismiss it or read the mail in Raven. “Hide on Lock Screen” in Settings keeps it off a locked phone.</li>
+						<li>If you change the server in Settings, your sign-in, saved mail and drafts from the old server stay on the phone. Sign out there first to remove them. They are not sent to the new server, unless both have the same host name. Your settings start fresh on the new server, “Hide on Lock Screen” too.</li>
 						<li>The app uses no Google push service and has no ads or analytics.</li>
 						<li>A file you open in another app is copied inside Raven first. Copies older than {FACT.phoneCopyHours} hours are deleted when Raven starts.</li>
 					</Points>

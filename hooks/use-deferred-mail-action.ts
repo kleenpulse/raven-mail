@@ -68,8 +68,8 @@ const queue = createDeferredQueue<OwnedMove>({
 	},
 });
 
-export function commitMovesNow(): void {
-	queue.flush({ keepalive: false });
+export function commitMovesNow({ keepalive = false }: { keepalive?: boolean } = {}): void {
+	queue.flush({ keepalive });
 }
 
 const DONE: Record<DeferredKind, [one: string, many: (n: number) => string]> = {

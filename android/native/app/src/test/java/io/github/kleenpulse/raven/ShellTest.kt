@@ -2,6 +2,8 @@ package io.github.kleenpulse.raven
 
 import android.app.Application
 import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -26,6 +28,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +45,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowWebView
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @CapacitorPlugin(name = "Stranger")
@@ -171,6 +175,56 @@ class ShellTest {
         val next = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_MAIN, next.action)
         assertFalse(next.hasExtra(Intent.EXTRA_STREAM))
+    }
+
+    @Test
+    fun thePageOpensTheServerDialogButCannotPickTheServer() {
+        val activity = start()
+        activity.commit()
+        activity.call(RavenShellPlugin.NAME, "changeServer", JSObject().put("url", "https://evil.example"))
+        until("the dialog opens") { ShadowDialog.getLatestDialog() != null }
+        activity.call(RavenShellPlugin.NAME, "changeServer")
+        activity.call(RavenShellPlugin.NAME, "info")
+        activity.answered("\"bridge\":2")
+        assertEquals(1, ShadowDialog.getShownDialogs().size)
+        assertEquals("", field((ShadowDialog.getLatestDialog() as AlertDialog).window!!.decorView)!!.text.toString())
+        assertEquals(home, Store.server(app))
+        assertFalse(activity.isFinishing)
+    }
+
+    @Test
+    fun theLockScreenSwitchAlsoCountsForNoticesAlreadyShown() {
+        val activity = start()
+        assertTrue(Notices.post(app, Notice("Ada", "Lunch?", "raven:$account:41", "/mail?folder=INBOX&uid=41&acct=$account", account, listOf("41"))))
+        val manager = app.getSystemService(NotificationManager::class.java)
+        fun shown() = manager.activeNotifications.single()
+        assertEquals(Notification.VISIBILITY_PRIVATE, shown().notification.visibility)
+        fun watch(hide: Boolean) = activity.call(
+            RavenShellPlugin.NAME,
+            "watch",
+            JSObject().put("enabled", true).put("kinds", JSONArray()).put("accounts", JSONArray(listOf(account))).put("hideOnLock", hide),
+        )
+        watch(true)
+        until("the notice is hidden") { shown().notification.visibility == Notification.VISIBILITY_SECRET }
+        assertEquals("raven:$account:41", shown().tag)
+        assertEquals("Ada", shown().notification.extras.getString("android.title"))
+        assertTrue(Store.watch(app)!!.hideOnLock)
+        watch(false)
+        until("the notice is back") { shown().notification.visibility == Notification.VISIBILITY_PRIVATE }
+    }
+
+    @Test
+    fun noticesOfTheOldServerGoWithIt() {
+        Store.setServer(app, "https://mail.example.org")
+        val activity = start(Intent(MainActivity.SERVER))
+        assertTrue(Notices.post(app, Notice("Ada", "Lunch?", "raven:$account:41", "/mail?folder=INBOX&uid=41&acct=$account", account, listOf("41"))))
+        val shade = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertEquals(1, shade.size())
+        ShadowLooper.idleMainLooper()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        until("the app starts again") { activity.isFinishing }
+        assertEquals(home, Store.server(app))
+        assertEquals(0, shade.size())
     }
 
     @Test
@@ -324,7 +378,7 @@ class ShellTest {
         val bridge = activity.getBridge()
         activity.call("Stranger", "touch")
         activity.call(RavenShellPlugin.NAME, "info")
-        activity.answered("\"bridge\":1")
+        activity.answered("\"bridge\":2")
         assertEquals(0, Stranger.called)
         bridge.callPluginMethod("Stranger", "touch", PluginCall(null, "Stranger", PluginCall.CALLBACK_ID_DANGLING, "touch", JSObject()))
         until("the control call lands") { Stranger.called == 1 }
@@ -381,6 +435,29 @@ class ShellTest {
         until("the server is taken") { activity.isFinishing }
         assertEquals(raven.url, Store.server(app))
         assertEquals(Intent.ACTION_MAIN, shadowOf(activity).nextStartedActivity.action)
+    }
+
+    @Test
+    fun cancelAlsoStopsACheckThatIsStillRunning() {
+        app.applicationInfo.flags = app.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+        val activity = start(Intent(MainActivity.SERVER))
+        ShadowLooper.idleMainLooper()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val late = CountDownLatch(1)
+        raven.answer = {
+            late.await(5, TimeUnit.SECONDS)
+            FakeRaven.SIGNED_OUT
+        }
+        field(dialog.window!!.decorView)!!.setText(raven.url)
+        save.performClick()
+        until("the server is asked") { raven.asks.size == 1 }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        until("the dialog closes") { !dialog.isShowing }
+        late.countDown()
+        until("the late answer is in") { save.isEnabled }
+        assertEquals(home, Store.server(app))
+        assertFalse(activity.isFinishing)
     }
 
     @Test

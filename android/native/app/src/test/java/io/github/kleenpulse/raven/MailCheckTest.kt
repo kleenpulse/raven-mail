@@ -1,6 +1,7 @@
 package io.github.kleenpulse.raven
 
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.webkit.CookieManager
@@ -40,8 +41,8 @@ class MailCheckTest {
         AppState.visible = false
     }
 
-    private fun watch(vararg accounts: String, enabled: Boolean = true) {
-        Store.setWatch(app, Watch(enabled, 15, listOf("important", "needs_reply"), accounts.toList()))
+    private fun watch(vararg accounts: String, enabled: Boolean = true, hideOnLock: Boolean = false) {
+        Store.setWatch(app, Watch(enabled, 15, listOf("important", "needs_reply"), accounts.toList(), hideOnLock))
         MailCheck.sync(app)
     }
 
@@ -65,6 +66,28 @@ class MailCheckTest {
         assertEquals("em_acct_$ada=fresh", second.headers["cookie"])
         assertEquals(1, shadowOf(manager).size())
         assertEquals("Ada", manager.activeNotifications.single().notification.extras.getString("android.title"))
+    }
+
+    private fun posted(): Notification = manager.activeNotifications.single().notification
+
+    @Test
+    fun theLockScreenNeverGetsTheSenderOrTheSubjectWhenThePhoneHidesThem() {
+        raven.answer = { FakeRaven.Answer(200, news(ada, "41")) }
+        watch(ada)
+        MailCheck.run(app)
+        assertEquals(Notification.VISIBILITY_PRIVATE, posted().visibility)
+        val extras = posted().publicVersion.extras
+        assertEquals("New mail", extras.getString("android.title"))
+        assertNull(extras.getCharSequence("android.text"))
+    }
+
+    @Test
+    fun theSwitchKeepsAClosedAppsNoticeOffTheLockScreen() {
+        raven.answer = { FakeRaven.Answer(200, news(ada, "41")) }
+        watch(ada, hideOnLock = true)
+        MailCheck.run(app)
+        assertEquals(Notification.VISIBILITY_SECRET, posted().visibility)
+        assertEquals("Ada", posted().extras.getString("android.title"))
     }
 
     @Test

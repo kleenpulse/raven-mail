@@ -57,13 +57,15 @@ Google is adding a check of who made an app. It is planned for more countries in
 1. Choose **Continue** for the public Raven server, or **Use my own server** and enter its address. It must start with `https://`.
 2. Sign in to your mailbox. The app and your browser don't share a sign-in, so do this even if you use Raven in Chrome.
 
-To pick another server later, hold your finger on Raven's icon and choose **Change server**.
+To pick another server later, open **Settings**, then **About**, and tap **Change server**. You can also hold your finger on Raven's icon and choose it there, which works even when the server doesn't answer. Your settings belong to one server, so choose them again after a change, **Hide on Lock Screen** too.
 
 ## 5. Turn on notifications
 
 In Raven, open **Settings**, then **Notifications**, and turn on **Phone Notifications**. On Android 13 and newer, Android asks you once to allow them. On older versions the switch may be on already.
 
 Raven looks for new mail about every 15 minutes while it is closed. Android may wait longer to save battery.
+
+The notification shows the sender and the subject. To keep it off a locked phone, turn on **Hide on Lock Screen** in the same place.
 
 ### If they come very late, or not at all
 

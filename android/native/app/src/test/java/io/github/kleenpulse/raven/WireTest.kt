@@ -59,7 +59,11 @@ class WireTest {
         val watch = Wire.watch(json)!!
         assertEquals(Wire.MIN_MINUTES, watch.minutes)
         assertEquals(listOf(account), watch.accounts)
+        assertFalse(watch.hideOnLock)
         assertEquals(watch, Wire.watch(Wire.watchJson(watch)))
+        val hidden = Wire.watch(json.put("hideOnLock", true))!!
+        assertTrue(hidden.hideOnLock)
+        assertEquals(hidden, Wire.watch(Wire.watchJson(hidden)))
     }
 
     @Test

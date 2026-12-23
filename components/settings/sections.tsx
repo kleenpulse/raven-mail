@@ -29,6 +29,8 @@ import { useAccount, useAccounts } from "@/components/providers/account-provider
 import { askName as answeringEngine, useAskName } from "@/components/jev/ask-name";
 import { centerOf, revealTheme, type ThemeChoice } from "@/components/shell/theme-toggle";
 import { sectionEntries, type SectionId, type SettingEntry } from "@/components/settings";
+import { RavenServerRow } from "@/components/settings/raven-server-row";
+import { useAndroidBridge } from "@/hooks/use-android";
 import {
 	PrefSegmentedRow,
 	PrefSwitchRow,
@@ -1043,6 +1045,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	"notify-kinds": NotifyKindsRow,
 	"banner-position": BannerPositionRow,
 	"system-notifications": SystemNotificationsRow,
+	"hide-on-lock": () => <PrefSwitchRow id="hide-on-lock" pref="notify.hideOnLock" />,
 	"focus-refetch": () => <PrefSwitchRow id="focus-refetch" pref="sync.focusRefetch" />,
 	freshness: () => (
 		<PrefSegmentedRow
@@ -1069,6 +1072,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	build: BuildRow,
 	updates: UpdatesRow,
 	"whats-new": WhatsNewRow,
+	"raven-server": RavenServerRow,
 	privacy: PrivacyRow,
 	source: SourceRow,
 	"reset-all": ResetAllRow,
@@ -1093,10 +1097,11 @@ export function SettingRows({ entries }: { entries: SettingEntry[] }) {
 }
 
 export function SectionBody({ section }: { section: SectionId }) {
+	const bridge = useAndroidBridge();
 	return (
 		<div className="space-y-4">
 			{section === "appearance" && <AppearancePreview />}
-			{byCard(sectionEntries(section)).map((card) => (
+			{byCard(sectionEntries(section, bridge)).map((card) => (
 				<SettingsCard key={card.title} title={card.title}>
 					<SettingRows entries={card.entries} />
 				</SettingsCard>

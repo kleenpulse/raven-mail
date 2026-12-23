@@ -53,6 +53,7 @@ class MainActivity : BridgeActivity() {
     private var shown = false
     private var failed = false
     private var bars: Pair<Boolean, Int>? = null
+    private var asking: AlertDialog? = null
     private val main = Handler(Looper.getMainLooper())
     private val tooSlow = Runnable { if (cover?.state == Cover.State.BOOT) cover?.show(Cover.State.OFFLINE) }
 
@@ -242,7 +243,8 @@ class MainActivity : BridgeActivity() {
         }
     }
 
-    private fun askServer() {
+    fun askServer() {
+        if (asking?.isShowing == true || isFinishing) return
         val field = EditText(this)
         field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         field.setHint(R.string.server_hint)
@@ -270,6 +272,7 @@ class MainActivity : BridgeActivity() {
                     save.isEnabled = false
                     checkServer(url) { raven ->
                         save.isEnabled = true
+                        if (!dialog.isShowing) return@checkServer
                         if (raven) {
                             dialog.dismiss()
                             useServer(url)
@@ -280,6 +283,7 @@ class MainActivity : BridgeActivity() {
                 }
             }
         }
+        asking = dialog
         dialog.show()
     }
 
@@ -294,6 +298,7 @@ class MainActivity : BridgeActivity() {
         val waiting = if (Store.welcomed(this)) null else target(intent)
         Store.setWelcomed(this)
         if (url != server) {
+            Notices.clear(this)
             Store.setServer(this, url)
             MailCheck.sync(this)
         }

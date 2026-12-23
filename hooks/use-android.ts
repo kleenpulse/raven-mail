@@ -8,6 +8,10 @@ export function useAndroidInfo(): AndroidInfo | null {
 	return React.useSyncExternalStore(subscribeAndroid, androidInfo, noAndroid);
 }
 
+export function useAndroidBridge(): number {
+	return useAndroidInfo()?.bridge ?? 0;
+}
+
 export function useOpenLabel(): string {
 	return useAndroidInfo() ? "Open in another app" : "Open in new tab";
 }

@@ -55,7 +55,7 @@ All the Kotlin is in `native/app/src/main/java/io/github/kleenpulse/raven/`.
 
 - `MainActivity.kt` builds the Capacitor config when the app starts, from the saved server address. `capacitor.config.json` only names the app and the folders. The activity also owns the cover screens, Back, downloads and the links that open Raven. Before the first choice of a server it loads nothing.
 - `Cover.kt` is the screen that sits over the web page: loading, first run, "can't reach the server" with Retry, and "update Android System WebView". So the user never sees a blank page or a browser error page.
-- `RavenShellPlugin.kt` is the only plugin the page can call. Its calls are `info`, `askNotices`, `showNotice`, `read`, `watch`, `seen`, `openOutside`, `file`, `shared` and `theme`, and it sends one event, `open`. The page's side of it is `lib/android/bridge.ts`. Calls to any other Capacitor plugin are dropped.
+- `RavenShellPlugin.kt` is the only plugin the page can call. Its calls are `info`, `askNotices`, `showNotice`, `read`, `watch`, `seen`, `openOutside`, `file`, `shared`, `theme` and `changeServer`, and it sends one event, `open`. The page's side of it is `lib/android/bridge.ts`. Calls to any other Capacitor plugin are dropped.
 - `Links.kt` decides where a link goes. A link on the Raven server stays in the app. `mailto:` opens compose. Other web links open in the phone's browser. Everything else is blocked. A link inside a mail takes another way: a WebView does not let the mail's frame open anything, so the page sends the address through `openOutside`. The file also turns `raven://open/...` into a page path, and `mailto:` links and shared text into a compose link.
 - `Files.kt` takes a file from the page in parts. It saves it in Downloads, or opens it in another app from a copy in the cache.
 - `Shared.kt` goes the other way. It holds the addresses of the files another app shares into Raven, and gives the page one file at a time, in parts, by its id. It takes up to 20 files of 64 MB each, and refuses Raven's own files.
@@ -67,7 +67,7 @@ All the Kotlin is in `native/app/src/main/java/io/github/kleenpulse/raven/`.
 ## What the phone stores
 
 - The sign-in cookies, in the WebView's cookie store. Each one holds a mail password sealed by the server. The phone cannot open it.
-- The server address, the list of mailboxes to watch (account keys, never an address), and the last mail seen for each.
+- The server address, the list of mailboxes to watch (account keys, never an address), the last mail seen for each, and whether notices stay off the lock screen.
 - Files the user saved, and a copy of each file opened in another app. The copies are deleted after a day. A file shared into Raven is not copied.
 
 Android backup and device-to-device transfer are off for the app (`allowBackup="false"` and `res/xml/data_extraction_rules.xml`), so the cookies do not leave the phone that way.
