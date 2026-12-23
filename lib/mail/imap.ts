@@ -24,6 +24,7 @@ import { hasRemoteContent, sanitizeBody } from "@/lib/mail/sanitize";
 import { attachmentSections, hasAttachments } from "@/lib/mail/mime";
 import { listHeaders, parseHeaderBlock, parseReferences } from "@/lib/mail/headers";
 import { fetchPreviews } from "@/lib/mail/preview";
+import { detectArrivals } from "@/lib/mail/arrivals";
 import { planPreload, type PreloadResult } from "@/lib/mail/preload";
 import { isLoopbackHost } from "@/lib/auth/ip";
 import { sessionKey } from "@/lib/server/session-key";
@@ -320,6 +321,36 @@ export async function listMessages(
         .map((m) => toSummary(m, folder, previews.get(m.uid) ?? ""))
         .sort((a, b) => +new Date(b.date) - +new Date(a.date) || Number(b.uid) - Number(a.uid));
       return { messages, count };
+    },
+    { readOnly: true },
+  );
+}
+
+export const ARRIVALS_LIMIT = 10;
+
+export async function listArrivals(
+  session: MailSession,
+  since: number | null,
+  { limit = ARRIVALS_LIMIT, previews = false }: { limit?: number; previews?: boolean } = {},
+): Promise<{ arrivals: MailSummary[]; watermark: number | null }> {
+  return withMailbox(
+    session,
+    "INBOX",
+    async (client) => {
+      const { exists = 0, uidNext, uidValidity = 0 } = client.mailbox || {};
+      const last = uidNext ? uidNext - 1 : 0;
+      if (last && last === since) return { arrivals: [], watermark: last };
+
+      const range = `${Math.max(1, exists - limit + 1)}:${exists}`;
+      const fetched = exists > 0 ? await timePhase("fetch", () => client.fetchAll(range, SUMMARY_QUERY)) : [];
+      const { arrivals } = detectArrivals(since, fetched.map((m) => toSummary(m, "INBOX", "")));
+      const watermark = Math.max(last, ...fetched.map((m) => m.uid)) || since;
+      if (!previews || !arrivals.length) return { arrivals, watermark };
+
+      const wanted = new Set(arrivals.map((m) => m.uid));
+      const scope = `${sessionKey(session)}:INBOX:${uidValidity}`;
+      const texts = await timePhase("previews", () => fetchPreviews(client, scope, fetched.filter((m) => wanted.has(String(m.uid)))));
+      return { arrivals: arrivals.map((m) => ({ ...m, preview: texts.get(Number(m.uid)) ?? "" })), watermark };
     },
     { readOnly: true },
   );
