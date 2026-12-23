@@ -74,7 +74,7 @@ cp .env.example .env.local
 bun run dev
 ```
 
-Integrations need a Postgres database (everything else runs without one). With Neon: `neon env pull` (or paste `DATABASE_URL` / `DATABASE_URL_UNPOOLED` from the console), then:
+Integrations need a Postgres database (everything else runs without one). With Neon: paste `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from the console (or run `bunx neon env pull`), then:
 
 ```bash
 bun run db:migrate   # applies lib/db/migrations using the direct (unpooled) URL
