@@ -794,11 +794,6 @@
       "count": 4
     }
   },
-  "components/settings/search.test.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "components/settings/sections.tsx": {
     "local/no-comments": {
       "count": 23

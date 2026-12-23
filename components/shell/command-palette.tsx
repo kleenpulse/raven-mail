@@ -46,6 +46,7 @@ import { revealTheme } from "@/components/shell/theme-toggle";
 import { useAskStore } from "@/components/jev/ask-store";
 import { useAsk } from "@/components/jev/use-ask";
 import { useAskName } from "@/components/jev/ask-name";
+import { useAndroidBridge } from "@/hooks/use-android";
 import { useRuleActions } from "@/hooks/use-rules";
 import { SECTION_IDS, SECTIONS, searchSettings } from "@/components/settings";
 import { useFolders } from "@/hooks/use-mail";
@@ -98,6 +99,7 @@ export function CommandPalette() {
 	const message = usePaletteStore((s) => s.message);
 	const [query, setQuery] = React.useState("");
 	const { data: folders } = useFolders();
+	const bridge = useAndroidBridge();
 	const { resolvedTheme, setTheme } = useTheme();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -115,7 +117,7 @@ export function CommandPalette() {
 		folders: folders ?? [],
 		message,
 		sections: SECTIONS_LIST,
-		settingsHits: query.trim() ? [...new Set(searchSettings(query).map((s) => s.section))] : [],
+		settingsHits: query.trim() ? [...new Set(searchSettings(query, bridge).map((s) => s.section))] : [],
 		askName,
 		mailboxes: accounts.map((a) => ({ key: a.key, email: a.email, displayName: a.displayName, current: a.key === account.key })),
 		canAddMailbox: accounts.length < MAX_MAILBOXES,

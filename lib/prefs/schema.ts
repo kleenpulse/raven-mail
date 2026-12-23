@@ -46,6 +46,7 @@ export const PREF_SCHEMAS = {
 	"notify.system": z.boolean(),
 	/** Kinds of new mail that get the pop-up and the desktop notification, in no particular order. */
 	"notify.kinds": z.array(z.enum(HOME_TABS)).max(HOME_TABS.length),
+	"notify.hideOnLock": z.boolean(),
 	/** Spoken tour narration on this device. The accent itself follows the account (lib/tour). */
 	"tour.narration": z.boolean(),
 } as const;
@@ -85,6 +86,7 @@ export const DEFAULTS: Prefs = {
 	"notify.bannerPosition": "bottom-right",
 	"notify.system": true,
 	"notify.kinds": [...HOME_TABS],
+	"notify.hideOnLock": false,
 	"tour.narration": true,
 };
 

@@ -19,6 +19,7 @@ export function AndroidShell() {
 	const info = useAndroidInfo();
 	const enabled = usePref("notify.system");
 	const kinds = usePref("notify.kinds");
+	const hideOnLock = usePref("notify.hideOnLock");
 	const openCompose = useComposeStore((s) => s.openCompose);
 
 	React.useEffect(() => {
@@ -73,8 +74,9 @@ export function AndroidShell() {
 			minutes: ANDROID_CHECK_MINUTES,
 			kinds,
 			accounts: accounts.map((account) => account.key),
+			hideOnLock,
 		});
-	}, [info, enabled, granted, kinds, accounts]);
+	}, [info, enabled, granted, kinds, accounts, hideOnLock]);
 
 	return null;
 }

@@ -33,6 +33,7 @@ import {
 } from "@/components/settings";
 import { SectionBody, SettingRows } from "@/components/settings/sections";
 import { resetWithUndo, SettingsCard, SettingsQuery, useAnyModified } from "@/components/settings/setting-row";
+import { useAndroidBridge } from "@/hooks/use-android";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { allowSingleKey } from "@/lib/keyboard";
 import { TAB_SPRING } from "@/lib/motion";
@@ -97,7 +98,7 @@ function RailItem({
 	onSelect: (id: SectionId) => void;
 }) {
 	const Icon = ICONS[id];
-	const modified = useAnyModified(sectionPrefs(id));
+	const modified = useAnyModified(sectionPrefs(id, useAndroidBridge()));
 	return (
 		<button
 			type="button"
@@ -218,7 +219,7 @@ function SectionList({ onOpen }: { onOpen: (id: SectionId) => void }) {
 }
 
 function SectionHeader({ section, onBack }: { section: SectionId; onBack: () => void }) {
-	const prefs = sectionPrefs(section);
+	const prefs = sectionPrefs(section, useAndroidBridge());
 	const modified = useAnyModified(prefs);
 	const { label, blurb } = SECTIONS[section];
 	return (
@@ -289,7 +290,8 @@ export function SettingsBoard() {
 	const section: SectionId = raw ?? "appearance";
 	const [query, setQuery] = React.useState("");
 	const deferredQuery = React.useDeferredValue(query);
-	const results = deferredQuery.trim() ? searchSettings(deferredQuery) : null;
+	const bridge = useAndroidBridge();
+	const results = deferredQuery.trim() ? searchSettings(deferredQuery, bridge) : null;
 	const searchRef = React.useRef<HTMLInputElement>(null);
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const panelRef = React.useRef<HTMLDivElement>(null);
@@ -372,7 +374,7 @@ export function SettingsBoard() {
 									setQuery("");
 									e.currentTarget.blur();
 								} else if (e.key === "Enter") {
-									const first = searchSettings(query)[0];
+									const first = searchSettings(query, bridge)[0];
 									if (first) jump(first);
 								}
 							}}

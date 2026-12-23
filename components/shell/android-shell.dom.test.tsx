@@ -39,7 +39,7 @@ function mount(accounts: Account[] = [home, work]) {
 }
 
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 20)));
-const watches = () => calls.filter((call) => call.method === "watch").map((call) => call.options as { enabled: boolean; minutes: number; accounts: string[] });
+const watches = () => calls.filter((call) => call.method === "watch").map((call) => call.options as { enabled: boolean; minutes: number; accounts: string[]; hideOnLock: boolean });
 
 beforeEach(() => {
 	calls = [];
@@ -70,6 +70,16 @@ describe("AndroidShell", () => {
 		expect(last.enabled).toBe(true);
 		expect(last.minutes).toBe(15);
 		expect(last.accounts).toEqual([home.key, work.key]);
+	});
+
+	test("the shell hears at once that mail must stay off the lock screen", async () => {
+		installShell();
+		mount();
+		await settle();
+		expect(watches().at(-1)!.hideOnLock).toBe(false);
+		act(() => setPref("notify.hideOnLock", true));
+		await settle();
+		expect(watches().at(-1)!).toMatchObject({ enabled: true, hideOnLock: true });
 	});
 
 	test("the shell stops watching when the switch is off or Android says no", async () => {

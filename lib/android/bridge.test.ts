@@ -92,10 +92,13 @@ describe("ravenAndroid", () => {
 		android.seen("acct", "41");
 		android.read("acct", ["40", "41"]);
 		android.openOutside("https://example.com/");
-		android.watch({ enabled: true, minutes: 15, kinds: ["important"], accounts: ["acct"] });
+		android.watch({ enabled: true, minutes: 15, kinds: ["important"], accounts: ["acct"], hideOnLock: true });
+		android.changeServer();
 		expect(shell.calls.every((call) => call.plugin === ANDROID_PLUGIN)).toBe(true);
-		expect(shell.calls.map((call) => call.method)).toEqual(["info", "askNotices", "seen", "read", "openOutside", "watch"]);
+		expect(shell.calls.map((call) => call.method)).toEqual(["info", "askNotices", "seen", "read", "openOutside", "watch", "changeServer"]);
 		expect(shell.calls[3]!.options).toEqual({ account: "acct", uids: ["40", "41"] });
+		expect(shell.calls[5]!.options).toEqual({ enabled: true, minutes: 15, kinds: ["important"], accounts: ["acct"], hideOnLock: true });
+		expect(shell.calls[6]!.options).toBeUndefined();
 	});
 
 	test("a shared file is asked for by its id, one piece at a time", async () => {

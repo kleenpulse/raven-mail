@@ -27,21 +27,21 @@ Two facts about Raven shape every choice here.
 
 - The default server is the public one. The first-run screen has "Use my own server". The app contacts no server until the user has chosen on that screen.
 - A typed address must answer like a Raven server before the app takes it. The shell asks it for new mail without a sign-in, and expects the "Not signed in" answer. Without this check, a typing mistake would lock the user into some other website.
-- "Change server" is on the screen shown when the server cannot be reached, and in the menu of a long press on the app's icon. The second one works even when the server is broken.
+- "Change server" is on the screen shown when the server cannot be reached, in the menu of a long press on the app's icon, and in Settings. The menu works even when the server is broken. The page can only open the shell's own dialog. The user types the address there, and the call from the page takes none, so a page can never move the app to another server.
 - A release build accepts an HTTPS address only, with no path, no user name and no password in it. A debug build also accepts `http://`, so a developer can load a server on the same network.
 - The app is built against Android 17 but targets Android 16 (`targetSdk` 36). An app that targets 17 cannot reach a computer on the home network until the user grants a permission, and a Raven server at home is one of the reasons to have an address field. When Google Play asks for 37, the server dialog has to ask for that permission first.
-- Changing the server clears the list of mailboxes to watch and the last mail seen. Those belonged to the old server.
+- Changing the server clears the list of mailboxes to watch and the last mail seen, and removes the notices that are still shown. Those belonged to the old server. The sign-in at the old server stays on the phone until it runs out or the user signs out there. It is a cookie for that host name, so another host never gets it. Two servers on one host name with different ports do share it, but only the server that sealed it can open it. The page's settings belong to the address as well, the lock screen switch included, so they start fresh on the new server. Saved mail and drafts belong to the address too, and stay. Before the dialog opens from Settings, the page sends what waits for Undo, because the page ends when the server changes.
 - `MainActivity` builds the Capacitor config in code from the saved address. A config made that way does not read `capacitor.config.json`, so that file only names the app and the folders.
 
 **The page can call one plugin, and nothing else.**
 
 - With a server address set, Capacitor adds its bridge to pages from that address, and takes calls from the main frame only. A mail body is shown in a frame, so a mail cannot call the bridge.
 - Capacitor registers four plugins of its own (cookies, HTTP, WebView, system bars). The shell puts a filter in front of the bridge that passes calls for `RavenShell` and drops the rest. So a script on the page cannot read cookies or make requests through native code.
-- `RavenShell` has ten small calls: `info`, `askNotices`, `showNotice`, `read`, `watch`, `seen`, `openOutside`, `file`, `shared` and `theme`. It sends one event, `open`, with a page path, or with a compose link and the ids of the files shared with it.
+- `RavenShell` has eleven small calls: `info`, `askNotices`, `showNotice`, `read`, `watch`, `seen`, `openOutside`, `file`, `shared`, `theme` and `changeServer`. It sends one event, `open`, with a page path, or with a compose link and the ids of the files shared with it.
 - Capacitor also hooks into service workers, so that it can hand them files from inside an app. Raven has no service worker and the shell holds no pages, so that is off.
 - Capacitor writes every call to the system log unless told not to. The shell turns that off in release builds, since a call can hold a sender and a subject.
 - Kotlin checks every value that comes from the page (`Wire.kt`). An account key and a message number have a fixed shape. A notice must carry a tag made from its own mailbox and newest message, and a path that the shell's own link rules accept.
-- The bridge has a version number. The page reads it with `info`. Every call from the page that does not need an answer ignores a failure, so a page that is newer than the shell still works, and so does a shell that is newer than the page. The page finds the shell by the bridge, not by the user agent.
+- The bridge has a version number. The page reads it with `info`. Every call from the page that does not need an answer ignores a failure, so a page that is newer than the shell still works, and so does a shell that is newer than the page. The page finds the shell by the bridge, not by the user agent. Version 2 added `changeServer` and the lock screen switch. The page shows those two settings only when the shell says 2 or more, so an older app does not get a switch that does nothing.
 
 **New mail while the app is closed: the phone asks the server.**
 
@@ -65,6 +65,8 @@ Two facts about Raven shape every choice here.
 - The tag is the mailbox plus its newest message. The same mail seen by the page and by the job makes one notice, not two.
 - A tap opens that message in the right mailbox. If the page is loaded and listening, the shell sends it the path. If not, the shell loads the path.
 - When the user reads a mail in the app, the page tells the shell (`read`) and its notice is removed.
+- Every notice has a second version for a locked phone that says only "New mail". Android shows that one when the phone itself is set to hide private content.
+- "Hide on Lock Screen" in Settings keeps notices off a locked phone completely (`VISIBILITY_SECRET`). An app can't ask Android to hide only the words when the phone is set to show everything, and only the system may change that rule for a channel. The choice travels with `watch` and is saved on the phone, so it also holds for mail found while the app is closed. Notices that are already shown follow it at once.
 
 **Links.**
 
