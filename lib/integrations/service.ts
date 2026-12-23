@@ -355,7 +355,7 @@ async function* builtinCheckFlow(session: MailSession, target: "mail" | "jev", s
 		target,
 		action: "check",
 		outcome,
-		label: target === "mail" ? session.email : "Jev",
+		label: target === "mail" ? "Mailbox" : "Jev",
 		summary: end.ok ? end.result.summary : end.error.message,
 		errorCode: end.ok ? null : end.error.code,
 		latencyMs: Math.round(performance.now() - started),
