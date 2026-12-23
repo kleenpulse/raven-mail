@@ -15,11 +15,13 @@ as you work — it ships inside the app.
 
 - Groundwork for a Raven app for Android. The app is not out yet. When it is, a "Phone Notifications" switch in Settings will tell you about new mail while Raven is closed. It checks about every 15 minutes, never announces a sender you blocked, and a tap opens the message in the right mailbox. You will also be able to share photos, files and text from other apps into a new mail.
 - On a phone or tablet, compose has a camera button. It takes a photo and attaches it.
+- A privacy page. It says in plain words what Raven does with your password and your mail, what is kept and for how long, and which other companies get something. You find it at the bottom of the home page, under the sign-in button, and in Settings, About.
 
 ### Changed
 
 - Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key.
 - Ask and Deep triage now ask for SubQ Snap 1.3 when SubQ answers them. SubQ has retired 1.2.
+- The home page now says that your mail rules use Jev too. It said before that Jev only runs when you ask, which left the rules out.
 
 ### Fixed
 

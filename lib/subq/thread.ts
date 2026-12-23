@@ -8,7 +8,7 @@ import type { MailSession } from "@/lib/session";
 import type { ThreadEntry } from "@/lib/subq/writing";
 
 const THREAD_TIMEOUT_MS = 8_000;
-const MAX_MESSAGES = 8;
+export const MAX_MESSAGES = 8;
 
 function entry(message: MailMessage): ThreadEntry {
   const body = message.text.trim() ? message.text : htmlToText(message.html);

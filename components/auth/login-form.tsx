@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useActionState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CircleAlert, Eye, EyeOff, LoaderCircle, Server, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -313,8 +314,12 @@ export function LoginForm() {
         </Button>
         <p className="flex items-start gap-2 text-[12px] leading-relaxed text-ink-2">
           <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          Credentials are encrypted into an http-only session cookie on this device — never
-          stored in a database.
+          <span>
+            Credentials are encrypted into an http-only session cookie on this device, never stored in a database.{" "}
+            <Link href="/privacy" className="text-foreground underline underline-offset-4">
+              What Raven does with your mail
+            </Link>
+          </span>
         </p>
       </div>
     </form>

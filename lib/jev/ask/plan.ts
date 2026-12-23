@@ -17,7 +17,7 @@ type LooseAnswer = {
   noul?: number;
 };
 
-const SENDER_POOL = 60;
+export const SENDER_POOL = 60;
 /** Intents too generic to survive a named contact when Kage answered. */
 const YIELDS_TO_SENDER = new Set<Intent>(["other", "find_topic", "unread_summary"]);
 

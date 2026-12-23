@@ -5,7 +5,6 @@ import { SOURCE_URL } from "@/lib/site";
 const LINKS = [
 	{ href: "#overview", label: "Overview" },
 	{ href: "#ask", label: "Ask Jev" },
-	{ href: "#privacy", label: "Privacy" },
 ];
 
 export function LandingFooter() {
@@ -28,6 +27,11 @@ export function LandingFooter() {
 								</a>
 							</li>
 						))}
+						<li>
+							<Link href="/privacy" className="transition-colors hover:text-foreground">
+								Privacy
+							</Link>
+						</li>
 						<li>
 							<a href={SOURCE_URL} target="_blank" rel="noreferrer" className="transition-colors hover:text-foreground">
 								Source code
