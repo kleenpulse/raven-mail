@@ -54,7 +54,7 @@ Two facts about Raven shape every choice here.
 
 **The server decides what a notice says.**
 
-- `/api/mail/arrivals` reads the newest 10 Inbox messages, finds the ones after the given point with the same `detectArrivals` the page uses, and drops blocked senders and the kinds of mail the user turned off. It returns the finished notice: title, body, tag, the path to open, and the message numbers.
+- `/api/mail/arrivals` first asks the mail server if anything came in (see [0038](0038-a-phone-check-asks-for-the-next-message-number-first.md)). If so, it reads the newest 10 Inbox messages, finds the ones after the given point with the same `detectArrivals` the page uses, and drops blocked senders and the kinds of mail the user turned off. It returns the finished notice: title, body, tag, the path to open, and the message numbers.
 - The words come from `noticeText` in `lib/notify/text.ts`. The web notice and the desktop notice use the same words, and a test compares them. Kotlin has no copy of those rules.
 - If the blocked-senders table cannot be read, the route answers 503 and the phone shows nothing. A late notice is better than one from a blocked sender.
 - The route is limited to 12 calls a minute for each mailbox.
@@ -122,7 +122,7 @@ Two facts about Raven shape every choice here.
 
 - With no connection the app shows its own "can't reach the server" screen. It cannot show mail offline. The page's own saved data still helps once it has loaded.
 - A notice can be 15 minutes late, or later when Android saves battery. An app the user force-stopped does not check at all until it is opened again.
-- Each check costs the server one small Inbox read per mailbox. 12 a minute is far above what one phone asks for.
+- Each check costs the server one sign-in to the mail server per mailbox, and reads mail only when something came in. 12 a minute is far above what one phone asks for.
 - Rules do not run on mail that arrives while the app is closed. They run when the page next sees that mail, the same as a closed browser tab.
 - A user who points the app at their own server trusts that server with their mail password, as they do in a browser.
 - The shell and the web app are released apart. The bridge version and the ignore-a-failure rule are what keep an old shell working with a new page.
