@@ -25,6 +25,7 @@ as you work — it ships inside the app.
 
 - On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
 - The mailbox check in Integrations no longer saves your mail address in Raven's database. Its line in the activity list now says "Mailbox". Lines from older versions keep the address until newer lines push them out.
+- Signing out now also forgets which Overview cards you hid. Before, their tracking, order and flight numbers stayed on the device.
 
 ## [0.24.2] - 2026-12-21
 

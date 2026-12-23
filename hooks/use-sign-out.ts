@@ -11,6 +11,7 @@ import { commitMovesNow } from "@/hooks/use-deferred-mail-action";
 import { sendWaitingNow } from "@/hooks/use-undo-send";
 import { forgetPersistedQueries } from "@/lib/query-persist";
 import { forgetPreviews } from "@/lib/mail/preview-cache";
+import { forgetHiddenLife, showAllLifeCards } from "@/lib/life/hidden";
 import { forgetAskTurns } from "@/components/jev/ask-store";
 import { forgetOtherMail, resumeWatching, stopWatching } from "@/lib/mail/other-mail";
 import { useAccounts, type Account } from "@/components/providers/account-provider";
@@ -38,6 +39,7 @@ export function useSignOut() {
 		await forgetPersistedQueries();
 		useComposeStore.getState().closeCompose();
 		forgetCompose();
+		showAllLifeCards();
 		forgetOtherMail();
 		try {
 			sessionStorage.clear();
@@ -73,6 +75,7 @@ export function useSignOutMailbox() {
 		forgetPreviews();
 		forgetCompose(leaving.key);
 		forgetAskTurns(leaving.key);
+		forgetHiddenLife(leaving.key);
 		forgetOtherMail(leaving.key);
 		toast(`Signed out of ${leaving.email}`, waiting ? { description: signOutNote(waiting), duration: 20_000 } : undefined);
 	};
