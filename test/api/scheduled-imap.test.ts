@@ -21,6 +21,7 @@ let verifyFails: SmtpError | null = null;
 let sendFails: SmtpError | null = null;
 let sendHangs = false;
 let appendHangs = false;
+let copyHangs = false;
 let savesSentCopy = false;
 let inSent: (messageId: string) => boolean = () => false;
 let searchFails = false;
@@ -34,7 +35,10 @@ mock.module(imap, () => ({
 	...realImap,
 	resolveSpecial: async (_s: unknown, role: string) => (role === "\\Drafts" ? draftsFolder : role === "\\Sent" ? "Sent" : "INBOX"),
 	appendRaw: async (_s: unknown, mailbox: string, raw: Buffer, flags: string[]) => {
-		if (appendHangs) return never();
+		if (appendHangs) {
+			copyHangs = true;
+			return never();
+		}
 		appends.push({ mailbox, raw: raw.toString(), flags });
 		return { uid: String(900 + appends.length) };
 	},
@@ -106,6 +110,14 @@ const remove = (id: string, session = me) => call(DELETE, req(`/api/scheduled?id
 const header = (raw: string, name: string) => new RegExp(`^${name}: (.*)$`, "mi").exec(raw)?.[1]?.trim();
 const statuses = async () => (await withDb((db) => db.select().from(scheduledSends))).map((r) => [r.status, r.problem]);
 
+async function stopsAt(count: number, status: "sending" | "sent", stuck = () => sends.length >= count) {
+	const rows = [[status, null]];
+	const deadline = Bun.nanoseconds() + 4e9;
+	while (Bun.nanoseconds() < deadline && !(stuck() && Bun.deepEquals(await statuses(), rows))) await Bun.sleep(5);
+	expect(sends).toHaveLength(count);
+	expect(await statuses()).toEqual(rows);
+}
+
 beforeEach(async () => {
 	clock(0);
 	process.env.RAVEN_DESKTOP_BUILD = "1";
@@ -116,6 +128,7 @@ beforeEach(async () => {
 	sendFails = null;
 	sendHangs = false;
 	appendHangs = false;
+	copyHangs = false;
 	savesSentCopy = false;
 	searchFails = false;
 	inSent = () => false;
@@ -287,9 +300,7 @@ describe("Raven stops between the server taking the mail and Raven writing that 
 		sendHangs = true;
 		clock(HOUR);
 		void run();
-		await Bun.sleep(150);
-		expect(sends).toHaveLength(1);
-		expect(await statuses()).toEqual([["sending", null]]);
+		await stopsAt(1, "sending");
 		sendHangs = false;
 		return view;
 	}
@@ -349,9 +360,7 @@ describe("Raven stops between the server taking the mail and Raven writing that 
 		clock(HOUR);
 		sendSteps = [() => clock(HOUR + CLAIM_STALE_MS + MINUTE), never];
 		void run();
-		await Bun.sleep(200);
-		expect(sends).toHaveLength(2);
-		expect(await statuses()).toEqual([["sending", null]]);
+		await stopsAt(2, "sending");
 		const during = await run();
 		expect(during.items).toHaveLength(1);
 		expect(during.items[0]).toMatchObject({ state: "sending", problem: null });
@@ -379,9 +388,7 @@ describe("Raven stops after writing down the send, before the Sent copy is saved
 		appendHangs = true;
 		clock(HOUR);
 		void run();
-		await Bun.sleep(150);
-		expect(sends).toHaveLength(1);
-		expect(await statuses()).toEqual([["sent", null]]);
+		await stopsAt(1, "sent", () => copyHangs);
 		appendHangs = false;
 		return view;
 	}
