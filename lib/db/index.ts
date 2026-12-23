@@ -94,16 +94,17 @@ type Step = BatchItem<"pg"> & PromiseLike<unknown>;
  * given; statements built on another handle would wait forever on PGlite's
  * transaction lock.
  */
-export async function withDbAtomic(build: (q: Db) => readonly [Step, ...Step[]]): Promise<void> {
+export async function withDbAtomic(build: (q: Db) => readonly [Step, ...Step[]]): Promise<readonly unknown[]> {
 	const h = await handle();
 	try {
 		if (h.kind === "neon") {
-			await h.db.batch(build(h.db));
-		} else {
-			await h.db.transaction(async (tx) => {
-				for (const step of build(tx)) await step;
-			});
+			return await h.db.batch(build(h.db));
 		}
+		return await h.db.transaction(async (tx) => {
+			const results: unknown[] = [];
+			for (const step of build(tx)) results.push(await step);
+			return results;
+		});
 	} catch (err) {
 		throw dbError(err);
 	}

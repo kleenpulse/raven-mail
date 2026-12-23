@@ -435,6 +435,14 @@ export const SETTINGS: SettingEntry[] = [
 		stack: true,
 	},
 	{
+		id: "delete-data",
+		section: "account",
+		card: "Saved data",
+		label: "Delete Saved Data",
+		description: "Delete what Raven's database holds for this mailbox: rules, blocked senders, reminders, connections and more. You see the list first. It also signs you out of this mailbox. Your mail stays.",
+		keywords: "erase remove forget wipe database everything account gdpr personal privacy",
+	},
+	{
 		id: "build",
 		section: "about",
 		card: "Raven",
