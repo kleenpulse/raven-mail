@@ -7,6 +7,7 @@ import { resolveSpecialFolder } from "@/lib/mail/folders";
 import { attachmentBytes, hasAttachments, hasCalendarInvite } from "@/lib/mail/mime";
 import { parseDateHeader, parseHeaderBlock, parseReferences } from "@/lib/mail/headers";
 import { fetchPreviews } from "@/lib/mail/preview";
+import { storageUse } from "@/lib/mail/quota";
 import { isDevSession } from "@/lib/mail/dev-store";
 import { devSnapshot } from "@/lib/mail/dev-snapshot";
 import { sessionKey } from "@/lib/server/session-key";
@@ -91,11 +92,7 @@ async function fetchSnapshot(session: MailSession, days: number): Promise<Snapsh
     const sentPath = resolveSpecialFolder(folders, "\\Sent");
 
     const status = await client.status(inboxPath, { messages: true, unseen: true }).catch(() => null);
-    const quotaRes = await client.getQuota(inboxPath).catch(() => false as const);
-    const quota =
-      quotaRes && quotaRes.storage?.limit
-        ? { usedBytes: quotaRes.storage.used ?? 0, limitBytes: quotaRes.storage.limit }
-        : undefined;
+    const quota = await storageUse(client, inboxPath);
 
     const rows: EnvelopeRow[] = [];
     let truncated = false;

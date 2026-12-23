@@ -7,6 +7,7 @@ import { assertPublicMailHost } from "@/lib/auth/host-guard";
 import { isLoopbackHost } from "@/lib/auth/ip";
 import { devListFolders, isDevSession } from "@/lib/mail/dev-store";
 import { acquireClient } from "@/lib/mail/imap";
+import { storageUse } from "@/lib/mail/quota";
 import { verifySmtp } from "@/lib/mail/smtp";
 import type { MailSession } from "@/lib/session";
 import { sleep } from "../deliver";
@@ -142,11 +143,10 @@ function realSteps(session: MailSession): Step<Ctx>[] {
 				let quota = "";
 				let full = false;
 				if (caps.has("QUOTA")) {
-					const q = await client.getQuota().catch(() => false as const);
-					if (q && q.storage?.limit) {
-						const used = q.storage.used ?? 0;
-						full = used / q.storage.limit >= QUOTA_WARN;
-						quota = ` · ${gb(used)} of ${gb(q.storage.limit)} used`;
+					const storage = await storageUse(client);
+					if (storage) {
+						full = storage.usedBytes / storage.limitBytes >= QUOTA_WARN;
+						quota = ` · ${gb(storage.usedBytes)} of ${gb(storage.limitBytes)} used`;
 					}
 				}
 				ctx.held!.release();

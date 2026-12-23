@@ -29,6 +29,7 @@ as you work — it ships inside the app.
 - On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
 - The mailbox check in Integrations no longer saves your mail address in Raven's database. Its line in the activity list now says "Mailbox". Lines from older versions keep the address until newer lines push them out.
 - The card of your own webhook no longer shows the secret part of a short link. Before, a link like `example.com/hook/<secret>` was shown whole, and saved that way next to the encrypted link. The same goes for Pipedream links, where the secret part is at the start. Links you connected before are hidden on the card too. To clean the saved copy as well, open the card's ⋯ menu, choose Replace URL and paste the same link.
+- The mailbox check in Integrations now shows how much of your mailbox is full, and warns when it is nearly full. Before, it always showed 0.
 - When your SubQ key works but may not use the writing model, Raven now says that. Before, it told you to replace the key.
 - Signing out now also forgets which Overview cards you hid. Before, their tracking, order and flight numbers stayed on the device.
 
