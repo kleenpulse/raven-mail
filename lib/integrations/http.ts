@@ -78,10 +78,18 @@ export function truncate(text: string, max: number): string {
 	return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** First path segments only, secrets masked: `hooks.zapier.com/hooks/catch/••••`. */
-export function maskUrl(url: URL, keepSegments = 2): string {
-	const segments = url.pathname.split("/").filter(Boolean);
-	const shown = segments.slice(0, keepSegments).join("/");
-	const masked = segments.length > keepSegments ? "/••••" : "";
-	return `${url.host}${shown ? `/${shown}` : ""}${masked}`;
+const ROUTE_WORD = /^(?:api|catch|hooks?|incoming|integrations?|services|triggers?|webhooks?|webhook-test|workflows|v\d{1,2})$/;
+const MAX_ROUTE_WORDS = 2;
+const SECRET_IN_HOST = /^.+?(?=(?:\.m)?\.pipedream\.net(?::\d+)?$)/i;
+
+export function maskLink(link: string): string {
+	const [rawHost = "", ...path] = link.split("/").filter(Boolean);
+	const host = rawHost.replace(SECRET_IN_HOST, "••••");
+	if (!path.length) return host;
+	const secretAt = path.findIndex((segment, i) => i === MAX_ROUTE_WORDS || i === path.length - 1 || !ROUTE_WORD.test(segment));
+	return [host, ...path.slice(0, secretAt), "••••"].join("/");
+}
+
+export function maskUrl(url: URL): string {
+	return maskLink(`${url.host}${url.pathname}`);
 }
