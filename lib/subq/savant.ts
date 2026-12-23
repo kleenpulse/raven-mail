@@ -9,8 +9,12 @@ export type SavantPrompt = { system: string; user: string; maxTokens?: number };
 const DEFAULT_MAX_TOKENS = 16_000;
 const CONNECT_TIMEOUT_MS = 60_000;
 
-export function savantModel(): string {
-  return process.env.SUBQ_WRITER_MODEL?.trim() || "subq-savant-1.5";
+const WRITER_MODELS = ["subq-savant-1.5", "subq-savant-1.4"];
+const MODEL_DENIED = new Set(["model_not_found", "model_not_allowed"]);
+
+function savantModels(): string[] {
+  const chosen = process.env.SUBQ_WRITER_MODEL?.trim();
+  return chosen ? [chosen] : WRITER_MODELS;
 }
 
 export function savantKey(session: Pick<MailSession, "subqKey">): string {
@@ -20,23 +24,29 @@ export function savantKey(session: Pick<MailSession, "subqKey">): string {
   return session.subqKey;
 }
 
-async function upstreamMessage(res: Response): Promise<string | undefined> {
+async function upstreamProblem(res: Response): Promise<{ message?: string; code?: string }> {
   try {
-    const body = (await res.json()) as { error?: { message?: unknown } };
-    return typeof body.error?.message === "string" ? body.error.message : undefined;
+    const { error } = (await res.json()) as { error?: { message?: unknown; code?: unknown } };
+    return {
+      message: typeof error?.message === "string" ? error.message : undefined,
+      code: typeof error?.code === "string" ? error.code : undefined,
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 export async function savantError(res: Response): Promise<HttpError> {
-  const detail = await upstreamMessage(res);
+  const { message: detail, code = "" } = await upstreamProblem(res);
+  if (MODEL_DENIED.has(code)) {
+    return new HttpError(409, "Your SubQ key can't use SubQ's writing model. Check your key's models at console.subq.ai.", "savant_no_model");
+  }
   if (res.status === 401 || res.status === 403) {
     return new HttpError(409, "SubQ didn't accept your key. Replace it in Settings → Account.", "savant_key_rejected");
   }
   if (res.status === 402) return new HttpError(402, "Your SubQ account is out of credits. Add credits at console.subq.ai.", "savant_no_credits");
   if (res.status === 429) return new HttpError(429, "SubQ is busy or rate limiting your key. Try again in a minute.", "savant_rate_limited");
-  if (res.status === 400 && detail && /context/i.test(detail)) {
+  if (code === "context_length_exceeded" || (res.status === 400 && detail && /context/i.test(detail))) {
     return new HttpError(413, "This conversation is too long for SubQ to read at once.", "savant_too_long");
   }
   if (res.status >= 500) return new HttpError(502, "SubQ had a problem answering. Try again.", "savant_unavailable");
@@ -93,12 +103,12 @@ export async function streamSavant(apiKey: string, prompt: SavantPrompt, signal:
   let res: Response;
   const connect = new AbortController();
   const timer = setTimeout(() => connect.abort(new DOMException("SubQ took too long", "TimeoutError")), CONNECT_TIMEOUT_MS);
-  try {
-    res = await fetch(`${SUBQ_API_URL}/v1/chat/completions`, {
+  const ask = (model: string) =>
+    fetch(`${SUBQ_API_URL}/v1/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: savantModel(),
+        model,
         stream: true,
         reasoning_effort: "low",
         max_tokens: prompt.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -109,6 +119,10 @@ export async function streamSavant(apiKey: string, prompt: SavantPrompt, signal:
       }),
       signal: AbortSignal.any([signal, connect.signal]),
     });
+  try {
+    const [model, older] = savantModels();
+    res = await ask(model);
+    if (older && !res.ok && MODEL_DENIED.has((await upstreamProblem(res.clone())).code ?? "")) res = await ask(older);
   } catch (err) {
     if (signal.aborted) throw err;
     if (connect.signal.aborted) throw new HttpError(504, "SubQ took too long to start answering. Try again.", "savant_timeout");
