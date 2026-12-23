@@ -449,6 +449,14 @@ export const SETTINGS: SettingEntry[] = [
 		stack: true,
 	},
 	{
+		id: "privacy",
+		section: "about",
+		card: "Raven",
+		label: "Privacy",
+		description: "What Raven does with your password and your mail, and who else gets something.",
+		keywords: "policy data password personal companies",
+	},
+	{
 		id: "source",
 		section: "about",
 		card: "Raven",

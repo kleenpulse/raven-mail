@@ -7,7 +7,7 @@ import type { CheckSummary, ConnectionDTO, EventsPage, EventTarget, IntegrationE
 
 // Every query is scoped by `accountKey` first — no row is reachable across mailboxes.
 
-const EVENT_KEEP = 500;
+export const EVENT_KEEP = 500;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 

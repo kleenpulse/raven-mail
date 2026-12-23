@@ -44,6 +44,10 @@ export function showLifeCard(account: string, key: string): void {
 	);
 }
 
+export function forgetHiddenLife(account: string): void {
+	write(account, EMPTY);
+}
+
 export function showAllLifeCards(): void {
 	try {
 		for (const key of Object.keys(localStorage)) {

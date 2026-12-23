@@ -5,7 +5,7 @@ import { formatAge } from "@/lib/jev/ask/format";
 import type { EnrichedRow } from "@/lib/insights/metrics";
 import type { Ranked } from "@/lib/jev/ask/retrieve";
 
-const POOL = 120;
+export const RANK_POOL = 120;
 
 function describe(row: EnrichedRow, now: number): string {
   const who = row.from.name || row.from.address;
@@ -27,7 +27,7 @@ export async function jevRank(
   signal?: AbortSignal,
 ): Promise<Ranked[] | null> {
   if (!jev || rows.length === 0) return null;
-  const pool = rows.slice(0, POOL);
+  const pool = rows.slice(0, RANK_POOL);
   const criteria: Record<string, string> = Object.fromEntries(pool.map((r, i) => [`m${i}`, describe(r, now)]));
   criteria.none = "None of these emails answer the question";
 

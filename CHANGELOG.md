@@ -15,15 +15,19 @@ as you work — it ships inside the app.
 
 - Groundwork for a Raven app for Android. The app is not out yet. When it is, a "Phone Notifications" switch in Settings will tell you about new mail while Raven is closed. It checks about every 15 minutes, never announces a sender you blocked, and a tap opens the message in the right mailbox. You will also be able to share photos, files and text from other apps into a new mail.
 - On a phone or tablet, compose has a camera button. It takes a photo and attaches it.
+- A privacy page. It says in plain words what Raven does with your password and your mail, what is kept and for how long, and which other companies get something. You find it at the bottom of the home page, under the sign-in button, and in Settings, About.
 
 ### Changed
 
 - Writing help (summaries, reply drafts and the written brief) now uses SubQ Savant 1.5, the newer version of the model. It costs the same as 1.4 on your SubQ key.
 - Ask and Deep triage now ask for SubQ Snap 1.3 when SubQ answers them. SubQ has retired 1.2.
+- The home page now says that your mail rules use Jev too. It said before that Jev only runs when you ask, which left the rules out.
 
 ### Fixed
 
 - On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
+- The mailbox check in Integrations no longer saves your mail address in Raven's database. Its line in the activity list now says "Mailbox". Lines from older versions keep the address until newer lines push them out.
+- Signing out now also forgets which Overview cards you hid. Before, their tracking, order and flight numbers stayed on the device.
 
 ## [0.24.2] - 2026-12-21
 

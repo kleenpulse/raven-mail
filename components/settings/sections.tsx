@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { ExternalLink, KeyRound, LogOut, Paperclip } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -879,6 +880,18 @@ function WhatsNewRow() {
 	);
 }
 
+function PrivacyRow() {
+	return (
+		<SettingRow id="privacy">
+			{(labelId) => (
+				<Button variant="surface" size="pill-sm" aria-describedby={labelId} nativeButton={false} render={<Link href="/privacy" />}>
+					Read it
+				</Button>
+			)}
+		</SettingRow>
+	);
+}
+
 function SourceRow() {
 	return (
 		<SettingRow id="source">
@@ -1056,6 +1069,7 @@ const ROWS: Record<string, React.ComponentType> = {
 	build: BuildRow,
 	updates: UpdatesRow,
 	"whats-new": WhatsNewRow,
+	privacy: PrivacyRow,
 	source: SourceRow,
 	"reset-all": ResetAllRow,
 };

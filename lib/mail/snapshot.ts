@@ -27,7 +27,8 @@ export const SNAPSHOT_QUERY: FetchQueryObject = {
   headers: ["list-id", "list-unsubscribe", "auto-submitted", "precedence", "references", "date"],
 };
 
-const snapshots = createTtlCache<Snapshot>({ ttlMs: 90_000, maxEntries: 20 });
+export const SNAPSHOT_TTL_MS = 90_000;
+const snapshots = createTtlCache<Snapshot>({ ttlMs: SNAPSHOT_TTL_MS, maxEntries: 20 });
 
 export function invalidateSnapshot(session: MailSession): void {
   const key = sessionKey(session);

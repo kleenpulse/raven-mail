@@ -35,6 +35,7 @@ const { useSignOut, useSignOutMailbox } = await import("./use-sign-out");
 const { unbindAccount } = await import("@/lib/account-bind");
 const { requestSwitch, setPick } = await import("@/lib/account-pick");
 const { forgetOtherMail, useOtherMail } = await import("@/lib/mail/other-mail");
+const { hideLifeCard, showAllLifeCards } = await import("@/lib/life/hidden");
 
 const jev: Account["jev"] = { source: null, hint: null, kage: false, live: false, subq: { source: null, hint: null, live: false }, savant: false };
 const home: Account = { key: "k-home", email: "me@home.example", displayName: "Me", provider: "gmail", jev };
@@ -57,6 +58,7 @@ afterEach(() => {
 	setPick(null);
 	unbindAccount();
 	forgetOtherMail();
+	showAllLifeCards();
 	sessionStorage.clear();
 });
 
@@ -88,7 +90,20 @@ function mount() {
 	);
 }
 
+const hidden = () => Object.keys(localStorage).filter((key) => key.startsWith("raven-life-hidden"));
+
 describe("signing out with several mailboxes", () => {
+	test("parcel and booking numbers of hidden cards leave with their mailbox", async () => {
+		hideLifeCard(home.key, "package:shop.example:1Z999");
+		hideLifeCard(work.key, "flight:air.example:NW417");
+		mount();
+		fireEvent.click(screen.getByText("this one"));
+		await waitFor(() => expect(hidden()).toEqual([`raven-life-hidden:v1:${work.key}`]));
+		fireEvent.click(screen.getByText("all"));
+		await waitFor(() => expect(loggedOut).toBe(1));
+		expect(hidden()).toEqual([]);
+	});
+
 	test("signing out of all never shows another mailbox on the way out", async () => {
 		mount();
 		act(() => requestSwitch(work.key));

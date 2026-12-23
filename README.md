@@ -10,7 +10,7 @@ A self-hosted mail client for Gmail, Outlook, Yahoo, iCloud, Fastmail, Proton (B
 
 ## Why Raven
 
-- **No password database.** Your mail credentials live only in an encrypted cookie in your browser. Raven never stores them on a server.
+- **No password database.** Your mail credentials live only in an encrypted cookie in your browser. Raven never stores them on a server. The server does open that cookie each time it reads your mail, so use a server you trust, or run your own.
 - **Jev can't make things up.** Jev is a decision model, not a text generator. It picks from fixed options and every answer cites the emails it came from. See [Jev, honestly](#jev-honestly).
 - **Trackers are blocked.** Remote images stay blocked until you click, and emails render in a sandboxed iframe with no scripts.
 
@@ -173,12 +173,25 @@ bun run desktop:preview   # Electron on a production build, no installer
 
 [`desktop/README.md`](desktop/README.md) explains how it works and why. Installers for other people are only built by CI. [`desktop/RELEASING.md`](desktop/RELEASING.md) covers releases, updates and code signing.
 
+## Android
+
+Raven for Android is still being tested. There is no release yet. It is a small app that shows a Raven server: the public one, or your own. It tells you about new mail while it is closed (it checks about every 15 minutes), opens mail links, and takes photos and files from other apps.
+
+It is not like the desktop app. The server does not run on your phone, so **your mail password passes through the server you choose**.
+
+- [Install guide](android/INSTALL.md), for the first release
+- [How it is built](android/README.md), and [why it is built that way](docs/adr/0037-the-android-app-is-a-thin-shell-that-asks-the-server-for-new-mail.md)
+
 ## Privacy & security model
 
+The same things in plain words, for the people who use your server, are on Raven's own `/privacy` page (`app/privacy/page.tsx`).
+
 - **Mail credentials never touch the database.** They live only in an AES-256-GCM encrypted, `httpOnly` cookie; `SESSION_SECRET` is mandatory in production.
+- **On a server that someone else runs, your mail password passes through that server.** It opens the cookie for each request to sign in to your mail provider, so the person who runs it could read the password. This is also true for the Android app.
+- **Words from your mail go to Jev or SubQ only when there is a key for them**, yours or the server's. Ask and Deep triage send them when you use them. A mail rule sends the sender, subject and preview of each new Inbox mail by itself while Raven is open. Without a key, Kage answers on the server and nothing is sent.
 - **The database holds integrations, mail rules, blocked senders and follow-up reminders.** A rule's wording, a blocked address and a reminder's subject and recipient are sealed with AES-256-GCM per row, like integration secrets, so no address is stored in the clear. Rotating the secret they're keyed by makes them unreadable, as it does integrations.
 - **Integrations**: webhook URLs and signing secrets **sealed with AES-256-GCM** (bound to their row, keyed by `INTEGRATIONS_SECRET` or `SESSION_SECRET`), plus an activity log (the newest 500 events per mailbox) whose summaries include the subject of emails you chose to share. Rows are keyed by an HMAC of the mailbox identity — no email addresses are stored.
-- **Nothing is sent anywhere unless you ask** — Share, Send brief and tests are explicit clicks. Shares carry subject, sender, date and a 280-character preview; never full bodies or attachments. Discord deliveries can't ping anyone; Slack text is escaped.
+- **Integrations send nothing unless you ask.** Share, Send brief and tests are explicit clicks. Shares carry subject, sender, date and a 280-character preview; never full bodies or attachments. Discord deliveries can't ping anyone; Slack text is escaped.
 - Outbound webhooks can't reach private networks (checked when the socket connects, so DNS rebinding doesn't help), don't follow redirects, and time out after 8s. Generic webhooks are signed per [Standard Webhooks](https://www.standardwebhooks.com).
 - Analytics come from a **live 30-day window** of message headers (one IMAP connection, cached ~90s in memory). Nothing is written to disk.
 - Email bodies render in a **sandboxed iframe** (no scripts) with a strict CSP; **remote images are blocked** until you click "Load images".

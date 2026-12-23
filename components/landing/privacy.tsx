@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ImageOff, KeyRound, Send, Server } from "lucide-react";
 import { Reveal } from "@/components/motion-garden/reveal";
 import { RavenMark } from "@/components/shell/raven-mark";
@@ -16,8 +17,8 @@ const POINTS = [
 	},
 	{
 		icon: Send,
-		title: "Nothing leaves on its own",
-		body: "Briefs reach Slack, Discord or a webhook only when you press send. Paid Jev calls run only when you ask.",
+		title: "You decide what leaves",
+		body: "Briefs reach Slack, Discord or a webhook only when you press send. Paid Jev calls run when you ask, and for mail rules you made.",
 	},
 	{
 		icon: Server,
@@ -51,8 +52,11 @@ export function Privacy() {
 							</>
 						}
 					>
-						Raven reads live from your mailbox over IMAP and keeps nothing it doesn’t need. What it does keep
-						stays with you.
+						Raven reads live from your mailbox over IMAP and keeps nothing it doesn’t need.{" "}
+						<Link href="/privacy" className="text-foreground underline underline-offset-4 hover:text-signal">
+							Read what it keeps, and where
+						</Link>
+						.
 					</SectionHeading>
 				</Reveal>
 
