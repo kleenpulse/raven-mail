@@ -144,7 +144,7 @@ describe("generic webhook", () => {
 		const hook = createWebhookProvider();
 		expect(code(() => hook.parse(SLACK_URL, prod))).toBe("wrong_provider_url");
 		expect(code(() => hook.parse(DISCORD_URL, prod))).toBe("wrong_provider_url");
-		expect(hook.parse("https://hooks.slack.com/triggers/T1/123/abc", prod).hint).toBe("hooks.slack.com/triggers/T1/••••");
+		expect(hook.parse("https://hooks.slack.com/triggers/T1/123/abc", prod).hint).toBe("hooks.slack.com/triggers/••••");
 	});
 
 	test("recognises automation services", () => {

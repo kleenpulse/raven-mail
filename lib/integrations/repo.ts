@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { withDb, withDbAtomic } from "@/lib/db";
 import { integrationEvents, integrations, type IntegrationEventRow, type IntegrationRow } from "@/lib/db/schema";
 import { IntegrationError } from "./errors";
+import { maskLink } from "./http";
 import type { CheckSummary, ConnectionDTO, EventsPage, EventTarget, IntegrationEventDTO } from "./types";
 
 // Every query is scoped by `accountKey` first — no row is reachable across mailboxes.
@@ -17,7 +18,7 @@ export function toConnectionDTO(row: IntegrationRow): ConnectionDTO {
 		kind: row.kind,
 		label: row.label,
 		status: row.status,
-		hint: row.hint,
+		hint: row.kind === "webhook" ? maskLink(row.hint) : row.hint,
 		meta: row.meta,
 		failureStreak: row.failureStreak,
 		lastOkAt: iso(row.lastOkAt),

@@ -22,6 +22,38 @@ afterAll(async () => {
 	rmSync(tmp, { recursive: true, force: true });
 });
 
+describe("toConnectionDTO", () => {
+	const row = (kind: "webhook" | "slack", hint: string) => ({
+		id: "1",
+		accountKey: "a",
+		kind,
+		label: "Hook",
+		status: "active" as const,
+		secret: "sealed",
+		fingerprint: "f",
+		hint,
+		meta: {},
+		failureStreak: 0,
+		lastOkAt: null,
+		lastErrorAt: null,
+		lastError: null,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+	});
+
+	test("a webhook link saved whole by an older version is masked before it leaves the server", async () => {
+		const { toConnectionDTO } = await import("@/lib/integrations/repo");
+		expect(toConnectionDTO(row("webhook", "hook.example.com/SECRET")).hint).toBe("hook.example.com/••••");
+		expect(toConnectionDTO(row("webhook", "hook.example.com/hook/SECRET")).hint).toBe("hook.example.com/hook/••••");
+		expect(toConnectionDTO(row("webhook", "eosecret.m.pipedream.net")).hint).toBe("••••.m.pipedream.net");
+	});
+
+	test("the Slack and Discord hints keep their own form", async () => {
+		const { toConnectionDTO } = await import("@/lib/integrations/repo");
+		expect(toConnectionDTO(row("slack", "hooks.slack.com/services/T0/B0/••••")).hint).toBe("hooks.slack.com/services/T0/B0/••••");
+	});
+});
+
 describe("recordEvent", () => {
 	test("keeps the newest 500 per account and leaves other accounts alone", async () => {
 		const { listEvents, recordEvent } = await import("@/lib/integrations/repo");

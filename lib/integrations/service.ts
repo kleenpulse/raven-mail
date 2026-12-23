@@ -291,7 +291,7 @@ async function* testConnectionFlow(session: MailSession, id: string, signal?: Ab
 				c.row = await repo.getConnection(accountKey, id);
 				kind = c.row.kind;
 				c.target = await unlock(accountKey, c.row);
-				return c.row.hint;
+				return repo.toConnectionDTO(c.row).hint;
 			},
 		},
 		{

@@ -1781,7 +1781,7 @@
   },
   "lib/integrations/http.ts": {
     "local/no-comments": {
-      "count": 5
+      "count": 4
     }
   },
   "lib/integrations/net-errors.ts": {

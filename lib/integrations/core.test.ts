@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { deliver } from "@/lib/integrations/deliver";
 import { IntegrationError } from "@/lib/integrations/errors";
-import { maskUrl, parseHttpUrl, parseRetryAfter, type HttpResult } from "@/lib/integrations/http";
+import { maskLink, maskUrl, parseHttpUrl, parseRetryAfter, type HttpResult } from "@/lib/integrations/http";
 import { classifyImapError, classifySmtpError } from "@/lib/integrations/diagnostics/classify";
 import { netErrorCode } from "@/lib/integrations/net-errors";
 import { FAILURE_LIMIT, nextHealth, type ConnectionHealth } from "@/lib/integrations/status";
@@ -138,6 +138,24 @@ describe("http helpers", () => {
 		expect(parseRetryAfter(new Date(10_000).toUTCString(), 4_000)).toBe(6_000);
 		expect(parseRetryAfter("soon")).toBeUndefined();
 		expect(maskUrl(new URL("https://hooks.zapier.com/hooks/catch/123/abc/?x=1"))).toBe("hooks.zapier.com/hooks/catch/••••");
+	});
+
+	test.each([
+		["https://hook.example.com/SECRET", "hook.example.com/••••"],
+		["https://hook.example.com/hook/SECRET", "hook.example.com/hook/••••"],
+		["https://hook.example.com/hook/SECRET/?token=SECRET", "hook.example.com/hook/••••"],
+		["https://api.example.com/botSECRET/sendMessage", "api.example.com/••••"],
+		["https://api.example.com/hooks/SECRET/run/now", "api.example.com/hooks/••••"],
+		["https://user:SECRET@api.example.com/api/v1/SECRET", "api.example.com/api/v1/••••"],
+		["https://api.example.com/", "api.example.com"],
+		["https://eoSECRET.m.pipedream.net/", "••••.m.pipedream.net"],
+		["https://eoSECRET.m.pipedream.net:8443/hooks/SECRET", "••••.m.pipedream.net:8443/hooks/••••"],
+		["https://SECRET.pipedream.net/", "••••.pipedream.net"],
+	])("a secret in %s never reaches the shown link", (url, shown) => {
+		const masked = maskUrl(new URL(url));
+		expect(masked).toBe(shown);
+		expect(masked.toUpperCase()).not.toContain("SECRET");
+		expect(maskLink(masked)).toBe(masked);
 	});
 });
 
