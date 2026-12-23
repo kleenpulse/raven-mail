@@ -48,6 +48,11 @@ describe("local database", () => {
 		expect(await tables(db)).toEqual(TABLES);
 	}, 60_000);
 
+	test("the folder is still PostgreSQL 18, the version installed apps have on disk", async () => {
+		await openLocalDb();
+		expect(readFileSync(path.join(process.env.RAVEN_PGLITE_DIR!, "PG_VERSION"), "utf8").trim()).toBe("18");
+	}, 60_000);
+
 	test("rows survive a restart and nothing is applied twice", async () => {
 		await (await openLocalDb()).insert(tourProgress).values(row);
 		await closeLocalDb();

@@ -34,6 +34,11 @@ as you work — it ships inside the app.
 - When your SubQ key works but may not use the writing model, Raven now says that. Before, it told you to replace the key.
 - Signing out now also forgets which Overview cards you hid. Before, their tracking, order and flight numbers stayed on the device.
 
+### Security
+
+- A mail with a huge number of HTML tags inside each other can no longer keep Raven's server busy for many seconds. Raven now stops at 1,000 of them, so the rest of such a mail is not shown.
+- Raven now runs on Next.js 16.5.3, which fixes eight security issues in older versions. If you host Raven yourself, update and redeploy.
+
 ## [0.24.2] - 2026-12-21
 
 ### Fixed
