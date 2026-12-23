@@ -19,7 +19,7 @@ Open http://localhost:3000/login and click **Continue in dev mode**. It opens a 
 
 ### Integrations (optional)
 
-Slack, Discord, webhooks and mailbox export store their data in Postgres. Everything else runs with no database. To work on integrations, create a [Neon](https://neon.tech) database (the free tier works), put `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in `.env.local` (`neon env pull` writes both), then run:
+Slack, Discord, webhooks and mailbox export store their data in Postgres. Everything else runs with no database. To work on integrations, create a [Neon](https://neon.tech) database (the free tier works), paste `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from its console into `.env.local` (or run `bunx neon env pull`), then run:
 
 ```bash
 bun run db:migrate
