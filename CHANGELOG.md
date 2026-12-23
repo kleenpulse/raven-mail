@@ -37,6 +37,9 @@ as you work — it ships inside the app.
 ### Security
 
 - A mail with a huge number of HTML tags inside each other can no longer keep Raven's server busy for many seconds. Raven now stops at 1,000 of them, so the rest of such a mail is not shown.
+- A small mail that shows the same picture hundreds of times can no longer fill up Raven's memory. Raven stops at 20 MB of pictures, or at the size of the mail if that is more, so a normal mail still shows all of its pictures.
+- A mail whose header is broken into many thousands of lines can no longer keep Raven busy for many seconds. Raven does not open such a mail.
+- Newer versions of the parts that talk to mail servers. They read a mail server's answers more carefully, so a bad server has fewer ways to slow Raven down.
 - Raven now runs on Next.js 16.5.3, which fixes eight security issues in older versions. If you host Raven yourself, update and redeploy.
 
 ## [0.24.2] - 2026-12-21

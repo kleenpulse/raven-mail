@@ -91,7 +91,7 @@ async function fetchSnapshot(session: MailSession, days: number): Promise<Snapsh
     const inboxPath = resolveSpecialFolder(folders, "\\Inbox") ?? "INBOX";
     const sentPath = resolveSpecialFolder(folders, "\\Sent");
 
-    const status = await client.status(inboxPath, { messages: true, unseen: true }).catch(() => null);
+    const status = (await client.status(inboxPath, { messages: true, unseen: true }).catch(() => null)) || null;
     const quota = await storageUse(client, inboxPath);
 
     const rows: EnvelopeRow[] = [];
