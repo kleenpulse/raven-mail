@@ -160,8 +160,12 @@ export async function runRules(
 		}
 	}
 
-	const applied = await applyAll(session, key, folder, winners);
-	if (applied && !isDevSession(session)) invalidateSnapshot(session);
+	let applied = 0;
+	try {
+		applied = await applyAll(session, key, folder, winners);
+	} finally {
+		if (winners.length && !isDevSession(session)) invalidateSnapshot(session);
+	}
 	await pruneEvents(key).catch((err) => console.error("[rules] prune failed", err));
 	return { checked: messages.length, judged: results.size, applied, engine };
 }

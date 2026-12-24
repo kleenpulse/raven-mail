@@ -7,6 +7,7 @@ const downloadOptions: unknown[] = [];
 let connected = 0;
 
 class FakeImapFlow {
+  on() {}
   usable = true;
   capabilities = new Map();
   async connect() {

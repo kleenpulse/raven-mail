@@ -12,6 +12,7 @@ let logins = 0;
 const TEXT = { part: "1", type: "text/plain", parameters: { charset: "utf-8" } };
 
 class FakeImapFlow {
+	on() {}
 	usable = true;
 	mailbox: { path: string; uidValidity: bigint; exists: number; uidNext?: number } | false = false;
 	async connect() {

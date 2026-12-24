@@ -4,6 +4,7 @@ import { makeSession } from "@/test/helpers/session";
 let source = Buffer.alloc(0);
 
 class FakeImapFlow {
+  on() {}
   usable = true;
   capabilities = new Map();
   mailbox: { path: string; uidValidity: bigint } | null = null;

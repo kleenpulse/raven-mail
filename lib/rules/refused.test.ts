@@ -4,6 +4,7 @@ import { startImapServer } from "@/test/helpers/imap-server";
 import { answers, fakeJev } from "@/test/helpers/jev";
 
 const rows = new Map<string, RuleEventRow>();
+let notesFail = false;
 
 const realRepo = await import("@/lib/rules/events-repo");
 mock.module("@/lib/rules/events-repo", () => ({
@@ -13,7 +14,10 @@ mock.module("@/lib/rules/events-repo", () => ({
 		rows.set(values.id, { ...values, applied: false, undone: false, createdAt: new Date() });
 		return values.id;
 	},
-	settleEvent: async (_key: string, id: string, patch: Partial<RuleEventRow>) => void rows.set(id, { ...rows.get(id)!, ...patch }),
+	settleEvent: async (_key: string, id: string, patch: Partial<RuleEventRow>) => {
+		if (notesFail) throw new Error("database is away");
+		rows.set(id, { ...rows.get(id)!, ...patch });
+	},
 	listEvents: async () => [...rows.values()],
 	getEvent: async (_key: string, id: string) => rows.get(id)!,
 	claimUndo: async (_key: string, id: string) => {
@@ -42,6 +46,7 @@ mock.module("@/lib/mail/imap", () => ({
 
 const { runRules } = await import("@/lib/rules/run");
 const { getActivity, undoActivity } = await import("@/lib/rules/activity");
+const { getSnapshot } = await import("@/lib/mail/snapshot");
 
 const server = await startImapServer({ capabilities: "IMAP4rev1 UIDPLUS SPECIAL-USE" });
 const session = server.session();
@@ -50,6 +55,7 @@ afterAll(() => server.close());
 
 beforeEach(() => {
 	rows.clear();
+	notesFail = false;
 	server.reset();
 	fakeJev.enabled = true;
 	fakeJev.systemOne.mockResolvedValue(answers({ rules: { choice: "r0", confidence: 0.99, probabilities: { r0: 0.99, none: 0.01 } } }));
@@ -94,6 +100,30 @@ describe("a rule whose connection drops during the move", () => {
 		expect(event).toMatchObject({ applied: false, undoable: false });
 		expect(event!.why).toContain("it may not have been done: The connection to your mail server dropped");
 		expect(event!.why).not.toContain("refused");
+	});
+
+	const asked = async () => {
+		server.lines.length = 0;
+		await getSnapshot(session, { days: 7 });
+		return server.lines.length;
+	};
+
+	test("the numbers on the Overview are counted again, since the mail may have moved", async () => {
+		await asked();
+		expect(await asked()).toBe(0);
+		server.hangUp.add("UID COPY");
+		expect(await runRules(session)).toMatchObject({ applied: 0 });
+		server.hangUp.clear();
+		expect(await asked()).toBeGreaterThan(0);
+	});
+
+	test("they are counted again too when the mail moved but its note could not be saved", async () => {
+		await asked();
+		expect(await asked()).toBe(0);
+		notesFail = true;
+		await expect(runRules(session)).rejects.toThrow("database is away");
+		expect(server.changes()).toContain("UID COPY 7 Trash");
+		expect(await asked()).toBeGreaterThan(0);
 	});
 
 	test("an undo that is cut off doesn't blame a full mailbox and can be tried again", async () => {
