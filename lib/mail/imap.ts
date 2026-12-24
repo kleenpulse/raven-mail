@@ -24,6 +24,7 @@ import { hasRemoteContent, sanitizeBody } from "@/lib/mail/sanitize";
 import { attachmentSections, hasAttachments } from "@/lib/mail/mime";
 import { listHeaders, parseHeaderBlock, parseReferences } from "@/lib/mail/headers";
 import { fetchPreviews } from "@/lib/mail/preview";
+import { accepted } from "@/lib/mail/refused";
 import { detectArrivals } from "@/lib/mail/arrivals";
 import { planPreload, type PreloadResult } from "@/lib/mail/preload";
 import { isLoopbackHost } from "@/lib/auth/ip";
@@ -749,6 +750,19 @@ export async function rulesBatch(
   );
 }
 
+const MOVE = {
+  refused: "Your mail server refused to move that. It is still in its old folder.",
+  dropped: "The connection to your mail server dropped, so this may or may not have gone through. Check both folders.",
+};
+const DELETE = {
+  refused: "Your mail server refused to delete that. It is still there.",
+  dropped: "The connection to your mail server dropped, so this may or may not be deleted. Check the folder.",
+};
+const FLAG = {
+  refused: "Your mail server refused that change.",
+  dropped: "The connection to your mail server dropped, so that change may not be saved.",
+};
+
 export async function moveWithUids(
   session: MailSession,
   folder: string,
@@ -758,17 +772,8 @@ export async function moveWithUids(
   const moved = new Map<string, string>();
   if (uids.length === 0) return moved;
   await withMailbox(session, folder, async (client) => {
-    const set = uids.join(",");
-    let result;
-    if (client.capabilities.has("MOVE")) {
-      result = await client.messageMove(set, destination, { uid: true });
-    } else {
-      result = await client.messageCopy(set, destination, { uid: true });
-      await client.messageFlagsAdd(set, ["\\Deleted"], { uid: true });
-      await client.messageDelete(set, { uid: true });
-    }
-    const map = result && typeof result === "object" ? result.uidMap : undefined;
-    for (const [from, to] of map ?? []) moved.set(String(from), String(to));
+    const { uidMap } = accepted(client, await client.messageMove(uids.join(","), destination, { uid: true }), MOVE);
+    for (const [from, to] of uidMap ?? []) moved.set(String(from), String(to));
   });
   return moved;
 }
@@ -842,10 +847,10 @@ export async function setFlags(
   if (uids.length === 0) return;
   await withMailbox(session, folder, async (client) => {
     if (changes.add?.length) {
-      await client.messageFlagsAdd(uids.join(","), changes.add, { uid: true });
+      accepted(client, await client.messageFlagsAdd(uids.join(","), changes.add, { uid: true }), FLAG);
     }
     if (changes.remove?.length) {
-      await client.messageFlagsRemove(uids.join(","), changes.remove, { uid: true });
+      accepted(client, await client.messageFlagsRemove(uids.join(","), changes.remove, { uid: true }), FLAG);
     }
   });
 }
@@ -860,13 +865,7 @@ export async function moveMessages(
   if (uids.length === 0) return;
   await withMailbox(session, folder, async (client) => {
     if (notJunk) await reportNotJunk(client, uids.join(","));
-    if (client.capabilities.has("MOVE")) {
-      await client.messageMove(uids.join(","), destination, { uid: true });
-    } else {
-      await client.messageCopy(uids.join(","), destination, { uid: true });
-      await client.messageFlagsAdd(uids.join(","), ["\\Deleted"], { uid: true });
-      await client.messageDelete(uids.join(","), { uid: true });
-    }
+    accepted(client, await client.messageMove(uids.join(","), destination, { uid: true }), MOVE);
   });
 }
 
@@ -890,8 +889,7 @@ export async function deleteMessages(
     return;
   }
   await withMailbox(session, folder, async (client) => {
-    await client.messageFlagsAdd(uids.join(","), ["\\Deleted"], { uid: true });
-    await client.messageDelete(uids.join(","), { uid: true });
+    accepted(client, await client.messageDelete(uids.join(","), { uid: true }), DELETE);
   });
 }
 

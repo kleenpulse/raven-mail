@@ -1,7 +1,9 @@
 import { jsonResponse } from "@/test/dom";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Account } from "@/components/providers/account-provider";
+import type { MessagesCache } from "@/lib/mail/cache-pages";
 import type { DeferredMove } from "@/lib/mail/deferred-actions";
+import { qk } from "@/lib/query-keys";
 
 const errors: string[] = [];
 mock.module("sonner", () => ({
@@ -33,11 +35,12 @@ function Probe() {
 	return null;
 }
 
+let client = new QueryClient();
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 20)));
 
 async function archive() {
 	render(
-		<QueryClientProvider client={new QueryClient()}>
+		<QueryClientProvider client={client}>
 			<AccountProvider account={account}>
 				<Probe />
 			</AccountProvider>
@@ -49,6 +52,7 @@ async function archive() {
 beforeEach(() => {
 	posts = [];
 	errors.length = 0;
+	client = new QueryClient();
 	answer = () => jsonResponse({ ok: true, data: null });
 	globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
 		if (init.method !== "POST") return jsonResponse({ ok: true, data: null });
@@ -83,6 +87,25 @@ describe("leaving Raven inside the undo window", () => {
 		act(() => showPage("hidden"));
 		await settle();
 		expect(errors).toEqual(["That folder is gone."]);
+	});
+
+	test("after a failure the row is back, and both folders, the counts and the Overview load again", async () => {
+		touchScreen(true);
+		answer = () => jsonResponse({ ok: false, error: "The connection dropped.", code: "bad_request" }, 400);
+		const inbox = qk.messages(account.email, "INBOX", "");
+		const reloaded = [inbox, qk.messages(account.email, "Archive", ""), qk.folders(account.email), [...qk.all(account.email), "overview", 7]];
+		for (const key of reloaded) client.setQueryData(key, { pages: [{ messages: [{ uid: "41" }], count: 1 }], pageParams: [null] });
+		const other = qk.messages(account.email, "Sent", "");
+		client.setQueryData(other, { pages: [], pageParams: [] });
+
+		await archive();
+		expect(client.getQueryData<MessagesCache>(inbox)!.pages[0]!.messages).toEqual([]);
+		expect(client.getQueryState(inbox)!.isInvalidated).toBe(false);
+		act(() => showPage("hidden"));
+		await settle();
+		expect(client.getQueryData<MessagesCache>(inbox)!.pages[0]!.messages).toHaveLength(1);
+		expect(reloaded.map((key) => client.getQueryState(key)!.isInvalidated)).toEqual([true, true, true, true]);
+		expect(client.getQueryState(other)!.isInvalidated).toBe(false);
 	});
 
 	test("on a computer the undo window stays open", async () => {

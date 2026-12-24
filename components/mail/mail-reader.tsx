@@ -44,6 +44,7 @@ import { useTheme } from "next-themes";
 import { useAndroidInfo } from "@/hooks/use-android";
 import { useDeferredMailAction } from "@/hooks/use-deferred-mail-action";
 import { useMessage, useFolders, useSetFlags } from "@/hooks/use-mail";
+import { useReadOnOpen } from "@/hooks/use-read-on-open";
 import { useAccount } from "@/components/providers/account-provider";
 import type { DeferredKind } from "@/lib/mail/deferred-actions";
 import { messageKeyAction, type MessageKeyAction } from "@/lib/keyboard";
@@ -322,7 +323,7 @@ function MailReaderInner({
 		{ subject: message?.subject ?? "", snippet: message?.text.slice(0, 400), from: message?.from.address },
 		{ folder, uid },
 	);
-	const markedRef = React.useRef<string | null>(null);
+	useReadOnOpen(folder, message);
 
 	const role = folderSpecialUse(folders, folder);
 	const isTrash = role === "\\Trash";
@@ -340,12 +341,6 @@ function MailReaderInner({
 	const canReplyAll = Boolean(replyAll?.extra.length);
 	const leadAll = Boolean(replyAll?.preferReplyAll);
 	const { rowRef, tools, actions, controls, wrapped } = useWrapActions();
-
-	React.useEffect(() => {
-		if (!message || message.flags.seen || markedRef.current === message.uid) return;
-		markedRef.current = message.uid;
-		mutateFlags({ folder, uids: [message.uid], seen: true });
-	}, [message, folder, mutateFlags]);
 
 	/** Leaves the reader now; the server call waits out the undo window. */
 	function move(kind: DeferredKind, destination?: string | null) {

@@ -27,6 +27,9 @@ as you work — it ships inside the app.
 
 ### Fixed
 
+- Moving or deleting a mail no longer loses it when your mail server refuses. Some mail servers have no "move" command, so the mail is copied first and then removed from its old folder. If such a server refused the copy, for example because the mailbox was full, Raven removed the mail anyway and said it worked. Now it stays where it is.
+- When your mail server refuses a move, a delete, a star or a read mark, Raven now tells you and puts the mail back as it was. Before, it looked as if it had worked. The same goes for mail rules and their Undo.
+- When the connection to your mail server drops in the middle of a move, a delete, a star or a read mark, Raven now says that it can't know whether it went through, and loads the folder again.
 - On a phone, a mail you just sent now goes out the moment you leave Raven. Before, it waited for the undo time to run out, and the phone could stop Raven before that. The same goes for a message you just archived or deleted.
 - The mailbox check in Integrations no longer saves your mail address in Raven's database. Its line in the activity list now says "Mailbox". Lines from older versions keep the address until newer lines push them out.
 - The card of your own webhook no longer shows the secret part of a short link. Before, a link like `example.com/hook/<secret>` was shown whole, and saved that way next to the encrypted link. The same goes for Pipedream links, where the secret part is at the start. Links you connected before are hidden on the card too. To clean the saved copy as well, open the card's ⋯ menu, choose Replace URL and paste the same link.

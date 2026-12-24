@@ -96,10 +96,11 @@ export async function setFlagsAction(account: string, input: z.input<typeof setF
     if (flagged === true) add.push("\\Flagged");
     if (flagged === false) remove.push("\\Flagged");
     await setFlags(session, folder, uids, { add, remove });
-    invalidateSnapshot(session);
     return { ok: true, data: null };
   } catch (err) {
     return fail(err);
+  } finally {
+    invalidateSnapshot(session);
   }
 }
 
@@ -118,10 +119,11 @@ export async function moveMessagesAction(account: string, input: z.input<typeof 
     const [junk, inbox] = await Promise.all([resolveSpecial(session, "\\Junk"), resolveSpecial(session, "\\Inbox")]);
     const notJunk = Boolean(junk) && folder === junk && destination === inbox;
     await moveMessages(session, folder, uids, destination, { notJunk });
-    invalidateSnapshot(session);
     return { ok: true, data: null };
   } catch (err) {
     return fail(err);
+  } finally {
+    invalidateSnapshot(session);
   }
 }
 
@@ -137,10 +139,11 @@ export async function deleteMessagesAction(account: string, input: z.input<typeo
       return { ok: true, data: null };
     }
     await deleteMessages(session, folder, uids, await resolveSpecial(session, "\\Trash"));
-    invalidateSnapshot(session);
     return { ok: true, data: null };
   } catch (err) {
     return fail(err);
+  } finally {
+    invalidateSnapshot(session);
   }
 }
 

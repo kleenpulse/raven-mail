@@ -51,20 +51,23 @@ async function commitMove(owned: OwnedMove, { keepalive }: { keepalive: boolean 
 	if (!res.ok) throw new Error(res.error);
 }
 
+function reload(move: OwnedMove) {
+	if (!shared.qc) return;
+	const mail = mailInvalidator(shared.qc, move.email);
+	void mail.invalidateMessages(move.folder);
+	if (move.destination) void mail.invalidateMessages(move.destination);
+	void mail.invalidateFolders();
+}
+
 const queue = createDeferredQueue<OwnedMove>({
 	client: () => shared.qc,
 	listRoot: (folder, move) => [...qk.messagesRoot(move.email), folder],
 	commit: commitMove,
 	delayMs: () => getPref("mail.undoMs"),
-	onCommitted: (move) => {
-		if (!shared.qc) return;
-		const mail = mailInvalidator(shared.qc, move.email);
-		void mail.invalidateMessages(move.folder);
-		if (move.destination) void mail.invalidateMessages(move.destination);
-		void mail.invalidateFolders();
-	},
-	onFailed: (_move, err) => {
+	onCommitted: reload,
+	onFailed: (move, err) => {
 		toast.error(err instanceof Error ? err.message : "That didn't go through. The messages are back.");
+		reload(move);
 	},
 });
 

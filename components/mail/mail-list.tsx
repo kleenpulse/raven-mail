@@ -329,11 +329,11 @@ function MailListInner({
 			toast.success(kind === "read" ? "Marked read" : "Marked unread");
 			setChecked(new Set());
 			if (selectedUid && uids.includes(selectedUid)) onSelectUid(null);
-			invalidate.invalidateMessages(folder);
-			invalidate.invalidateFolders();
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : "Action failed");
 		} finally {
+			invalidate.invalidateMessages(folder);
+			invalidate.invalidateFolders();
 			setBusy(false);
 		}
 	}

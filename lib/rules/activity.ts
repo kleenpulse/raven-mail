@@ -5,6 +5,7 @@ import { tenantKey } from "@/lib/integrations/crypto";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { devMoveWithUids, isDevSession } from "@/lib/mail/dev-store";
 import { moveWithUids } from "@/lib/mail/imap";
+import { MailInterruptedError, MailRefusedError } from "@/lib/mail/refused";
 import type { MailSession } from "@/lib/session";
 import { claimUndo, getEvent, listEvents, releaseUndo } from "./events-repo";
 import type { EventDetails } from "./run";
@@ -61,6 +62,12 @@ export async function undoActivity(session: MailSession, id: string): Promise<Ru
 		}
 	} catch (err) {
 		await releaseUndo(key, id);
+		if (err instanceof MailRefusedError) {
+			throw new IntegrationError("mailbox_unavailable", { message: err.message, hint: "The mailbox may be full. Free some space, then try again.", cause: err });
+		}
+		if (err instanceof MailInterruptedError) {
+			throw new IntegrationError("mailbox_unavailable", { message: err.message, hint: "You can try Undo again.", cause: err });
+		}
 		if (err instanceof Error && /not found/i.test(err.message)) {
 			throw new IntegrationError("not_found", { message: "That message isn't there anymore.", hint: "It may have been moved again." });
 		}

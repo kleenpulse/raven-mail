@@ -237,7 +237,7 @@ function showsFlags(data: MessagesCache | undefined, ids: Set<string>, patch: Fl
 }
 
 /** Optimistic flag changes across every cached list + the open message. */
-export function useSetFlags() {
+export function useSetFlags({ quiet = false }: { quiet?: boolean } = {}) {
   const client = useQueryClient();
   const { email, key: account } = useAccount();
   const invalidate = useInvalidateMail();
@@ -291,7 +291,7 @@ export function useSetFlags() {
     },
     onError: (err, _vars, context) => {
       for (const [key, data] of context?.previous ?? []) client.setQueryData(key, data);
-      toast.error(err instanceof Error ? err.message : "Could not update message");
+      if (!quiet) toast.error(err instanceof Error ? err.message : "Could not update message");
     },
     onSettled: (_data, err, { folder, uids, ...patch }, context) => {
       const listRoot = [...qk.messagesRoot(email), folder];
