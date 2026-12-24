@@ -2,15 +2,21 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import path from "node:path";
 import { sessionKey } from "@/lib/server/session-key";
 import type { ComposeDraft } from "@/lib/mail/types";
+import type { MailSession } from "@/lib/session";
+import { postMail, sendMail } from "@/test/helpers/send";
 import { makeSession, signIn } from "@/test/helpers/session";
+import { afterQueue } from "@/test/state";
 
-// The real-server path of saveDraftAction / sendMessageAction, with the IMAP layer recorded.
+// The real-server path of saving and sending, with the IMAP layer recorded.
 
 const calls: string[] = [];
 let appendUid: string | undefined;
 let searchUid: string | null;
 let appendFails = false;
 let rawSaved = "";
+let rawSent = "";
+let sendFails: Error | null = null;
+let sendHolds: Promise<void> | null = null;
 
 const imap = path.resolve(import.meta.dir, "../mail/imap.ts");
 const realImap = await import(imap);
@@ -43,17 +49,30 @@ const smtp = path.resolve(import.meta.dir, "../mail/smtp.ts");
 const realSmtp = await import(smtp);
 mock.module(smtp, () => ({
 	...realSmtp,
-	sendRaw: async () => {
+	sendRaw: async (_s: unknown, raw: Buffer) => {
+		await sendHolds;
+		if (sendFails) throw sendFails;
 		calls.push("smtp send");
-		return "<sent@x>";
+		rawSent = raw.toString();
 	},
 	serverSavesSentCopy: () => true,
 }));
 
-const { moveMessagesAction, saveDraftAction, sendMessageAction } = await import("@/lib/actions/mail");
+const snapshot = path.resolve(import.meta.dir, "../mail/snapshot.ts");
+const realSnapshot = { ...(await import(snapshot)) };
+let snapshotFails = false;
+mock.module(snapshot, () => ({
+	...realSnapshot,
+	invalidateSnapshot: () => {
+		if (snapshotFails) throw new Error("cache trouble");
+	},
+}));
+
+const { moveMessagesAction, saveDraftAction } = await import("@/lib/actions/mail");
 
 const draft: ComposeDraft = { to: "a@x.com", bcc: "secret@x.com", subject: "Plan", text: "hello" };
 let account = "";
+let me: MailSession;
 
 beforeEach(() => {
 	calls.length = 0;
@@ -61,7 +80,12 @@ beforeEach(() => {
 	searchUid = null;
 	appendFails = false;
 	rawSaved = "";
-	account = sessionKey(signIn(makeSession({ dev: false })));
+	rawSent = "";
+	sendFails = null;
+	sendHolds = null;
+	snapshotFails = false;
+	me = signIn(makeSession({ dev: false }));
+	account = sessionKey(me);
 });
 
 describe("saveDraftAction over IMAP", () => {
@@ -99,34 +123,76 @@ describe("saveDraftAction over IMAP", () => {
 	});
 });
 
-describe("sendMessageAction over IMAP", () => {
+describe("sending over IMAP", () => {
 	test("sent mail never carries the Bcc header", async () => {
 		const realBuild = realSmtp.buildRawMessage as typeof import("@/lib/mail/smtp").buildRawMessage;
 		const { raw } = await realBuild(makeSession({ dev: false }), draft);
 		expect(raw.toString()).not.toMatch(/^Bcc:/im);
 	});
 
+	test("answers with the Message-ID that is in the mail, so a reminder can find its replies", async () => {
+		const res = await sendMail(me, { draft });
+		if (!res.ok) throw new Error(res.error);
+		expect(/^Message-ID: (.*)$/im.exec(rawSent)?.[1]?.trim()).toBe(res.data.messageId);
+	});
+
+	test("the mail server says no: not sent, in its own words", async () => {
+		sendFails = new Error("550 No such user");
+		expect(await sendMail(me, { draft, draftUid: "41" })).toEqual({ ok: false, error: "550 No such user", code: "not_sent" });
+		expect(calls).toEqual([]);
+	});
+
+	test("trouble after the mail server took it is not a failed send", async () => {
+		snapshotFails = true;
+		const res = await sendMail(me, { draft });
+		if (!res.ok) throw new Error(res.error);
+		expect(/^Message-ID: (.*)$/im.exec(rawSent)?.[1]?.trim()).toBe(res.data.messageId);
+	});
+
+	test("the mail server never answers: unsure, and the draft copy stays", async () => {
+		sendFails = new realSmtp.SendUnsureError(new Error("closed"));
+		expect(await sendMail(me, { draft, draftUid: "41" })).toMatchObject({ ok: false, code: "unsure" });
+		expect(calls).toEqual([]);
+	});
+
+	test("the first byte goes out before the mail does, and the server finishes without the page", async () => {
+		const gate = Promise.withResolvers<void>();
+		sendHolds = gate.promise;
+		afterQueue.length = 0;
+		const res = await postMail(me, { draft });
+		const reader = res.body!.getReader();
+		expect(new TextDecoder().decode((await reader.read()).value)).toBe(" ");
+		expect(res.headers.get("cache-control")).toBe("private, no-store, no-transform");
+		expect(calls).toEqual([]);
+		await reader.cancel();
+		expect(afterQueue).toHaveLength(1);
+		const finished = afterQueue[0]!() as Promise<unknown>;
+		gate.resolve();
+		expect(await finished).toMatchObject({ ok: true });
+		expect(calls).toEqual(["smtp send"]);
+	});
+
 	test("removes the draft copy only after the message is sent", async () => {
-		const res = await sendMessageAction(account, { draft, draftUid: "41" });
+		const res = await sendMail(me, { draft, draftUid: "41" });
 		expect(res.ok).toBe(true);
 		expect(calls).toEqual(["smtp send", "delete Drafts 41 trash=null"]);
 	});
 });
 
-describe("sendMessageAction over IMAP: \\Answered", () => {
+describe("sending over IMAP: \\Answered", () => {
 	test("with a source, flags it directly", async () => {
-		await sendMessageAction(account, { draft: { ...draft, source: { folder: "Work", uid: "9" } } });
+		await sendMail(me, { draft: { ...draft, source: { folder: "Work", uid: "9" } } });
 		expect(calls).toContain("flag Work 9 \\Answered");
 	});
 
 	test("without one, finds the original in INBOX by In-Reply-To", async () => {
 		searchUid = "55";
-		await sendMessageAction(account, { draft: { ...draft, inReplyTo: "<orig@x>" } });
+		await sendMail(me, { draft: { ...draft, inReplyTo: "<orig@x>" } });
 		expect(calls).toEqual(["smtp send", "search INBOX <mid>", "flag INBOX 55 \\Answered"]);
 	});
 
 	test("nothing found, nothing flagged", async () => {
-		await sendMessageAction(account, { draft: { ...draft, inReplyTo: "<orig@x>" } });
+		await sendMail(me, { draft: { ...draft, inReplyTo: "<orig@x>" } });
 		expect(calls.some((c) => c.startsWith("flag"))).toBe(false);
 	});
 });

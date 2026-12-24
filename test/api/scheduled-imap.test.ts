@@ -68,7 +68,6 @@ mock.module(smtp, () => ({
 		sends.push({ from: session.email, to: envelope.to, raw: raw.toString() });
 		await sendSteps.shift()?.();
 		if (sendHangs) return never();
-		return "<accepted@server>";
 	},
 	serverSavesSentCopy: () => savesSentCopy,
 }));
@@ -97,7 +96,7 @@ const letter = (over: Partial<ComposeDraft> = {}): ComposeDraft => ({
 });
 
 async function schedule(draft: ComposeDraft = letter(), sendAt = at(HOUR), session = me) {
-	const res = await scheduleSendAction(sessionKey(signIn(session)), { draft, sendAt, mode: "new" });
+	const res = await scheduleSendAction(sessionKey(signIn(session)), { id: crypto.randomUUID(), draft, sendAt, mode: "new" });
 	if (!res.ok) throw new Error(res.error);
 	return res.data;
 }

@@ -27,6 +27,9 @@ as you work — it ships inside the app.
 
 ### Fixed
 
+- A mail no longer goes out twice when your connection drops while it is being sent. Before, Raven sent it again by itself when the first answer got lost. Now it asks once. If the answer never comes, Raven says that the message may have been sent and puts it back in compose, so you can check Sent first. The same goes for Send Later in the desktop app, where the mail could be scheduled twice.
+- When you press Send while you are offline, Raven now says that it is waiting for a connection. The mail goes when you are back online, and Cancel gives it back at once.
+- "Remind me if no reply" now notices the reply. Before, a reminder you set while writing a mail looked for the wrong message, so it came up even when the person had answered. Reminders you set before this update still have the problem. To fix one, press Done on it and set it again on the mail in Sent.
 - Moving or deleting a mail no longer loses it when your mail server refuses. Some mail servers have no "move" command, so the mail is copied first and then removed from its old folder. If such a server refused the copy, for example because the mailbox was full, Raven removed the mail anyway and said it worked. Now it stays where it is.
 - When your mail server refuses a move, a delete, a star or a read mark, Raven now tells you and puts the mail back as it was. Before, it looked as if it had worked. The same goes for mail rules and their Undo.
 - When the connection to your mail server drops in the middle of a move, a delete, a star or a read mark, Raven now says that it can't know whether it went through, and loads the folder again.

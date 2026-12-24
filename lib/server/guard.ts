@@ -70,15 +70,40 @@ export function assertSameOrigin(request: Request): void {
 	if (!host || originHost !== host) throw new HttpError(403, "Cross-origin request blocked.", "forbidden");
 }
 
-export async function readJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+async function readText(request: Request, maxBytes: number): Promise<string> {
+	const tooBig = () => new HttpError(413, "This request is too big.", "too_big");
+	if (Number(request.headers.get("content-length")) > maxBytes) throw tooBig();
+	const reader = request.body?.getReader();
+	if (!reader) return "";
+	const decoder = new TextDecoder();
+	let text = "";
+	let bytes = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) return text + decoder.decode();
+		bytes += value.byteLength;
+		if (bytes > maxBytes) {
+			void reader.cancel().catch(() => undefined);
+			throw tooBig();
+		}
+		text += decoder.decode(value, { stream: true });
+	}
+}
+
+export async function readJson<T>(
+	request: Request,
+	schema: z.ZodType<T>,
+	{ maxBytes }: { maxBytes?: number } = {},
+): Promise<T> {
 	const type = request.headers.get("content-type") ?? "";
 	if (!type.toLowerCase().includes("application/json")) {
 		throw new HttpError(415, "Expected application/json.", "unsupported_media_type");
 	}
 	let body: unknown;
 	try {
-		body = await request.json();
-	} catch {
+		body = maxBytes === undefined ? await request.json() : JSON.parse(await readText(request, maxBytes));
+	} catch (err) {
+		if (err instanceof HttpError) throw err;
 		throw new HttpError(400, "Malformed JSON.", "bad_request");
 	}
 	return parseWith(schema, body);

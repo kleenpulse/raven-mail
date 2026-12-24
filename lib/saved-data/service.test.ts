@@ -120,7 +120,7 @@ describe("deleting the saved data of a mailbox", () => {
 
 	test("a mail that was mid-send cannot come back to the queue when the send then fails", async () => {
 		const draft = { to: "bob@shop.example", subject: "Hi", text: "Hello" } as Parameters<typeof scheduleSend>[1]["draft"];
-		await scheduleSend(me, { draft, mode: "new" }, new Date(Date.now() - 1000));
+		await scheduleSend(me, { id: crypto.randomUUID(), draft, mode: "new" }, new Date(Date.now() - 1000));
 		const started = Promise.withResolvers<void>();
 		const fail = Promise.withResolvers<never>();
 		delivering = () => {

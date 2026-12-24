@@ -34,9 +34,9 @@ export async function countScheduled(accountKey: string): Promise<number> {
 	return row?.n ?? 0;
 }
 
-export async function insertScheduled(values: typeof scheduledSends.$inferInsert): Promise<ScheduledMeta> {
-	const [row] = await withStore((db) => db.insert(scheduledSends).values(values).returning(meta));
-	return row!;
+export async function insertScheduled(values: typeof scheduledSends.$inferInsert): Promise<ScheduledMeta | null> {
+	const [row] = await withStore((db) => db.insert(scheduledSends).values(values).onConflictDoNothing().returning(meta));
+	return row ?? null;
 }
 
 export async function readScheduled(accountKey: string, id: string): Promise<ScheduledSendRow | null> {

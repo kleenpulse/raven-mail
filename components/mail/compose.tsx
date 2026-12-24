@@ -339,7 +339,7 @@ export function ComposeDock() {
   function handleSend() {
     const draft = draftToSend();
     if (!draft) return;
-    send({ mode, draft, draftUid, attachments });
+    send({ mode, draft, draftUid, attachments, resendOf: useComposeStore.getState().resendOf });
     closeCompose();
   }
 
@@ -350,6 +350,7 @@ export function ComposeDock() {
     try {
       const res = await scheduleSendAction(account, {
         ...toOutgoing({ draft, draftUid, attachments }),
+        id: crypto.randomUUID(),
         mode,
         sendAt: at.toISOString(),
       }).catch((err: unknown) => ({ ok: false as const, error: plainSizeError(err).message }));

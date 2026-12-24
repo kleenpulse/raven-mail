@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, mock, setSystemTime, test } from "bun:tes
 import path from "node:path";
 import type { FollowUpDTO, FollowUpView } from "@/lib/follow-ups/types";
 import type { MailSession } from "@/lib/session";
-import { sessionKey } from "@/lib/server/session-key";
-import { makeSession, signIn as signInAs } from "../helpers/session";
+import { makeSession } from "../helpers/session";
 import { call, readJson, req } from "../helpers/request";
+import { sendMail } from "../helpers/send";
 
 // /api/follow-ups over an in-memory repo and the dev mailbox. The no-database path is in follow-ups-nodb.test.ts.
 
@@ -47,7 +47,6 @@ mock.module(path.resolve(import.meta.dir, "../../lib/follow-ups/repo.ts"), () =>
 }));
 
 const { GET, POST, PATCH, DELETE } = await import("@/app/api/follow-ups/route");
-const { sendMessageAction } = await import("@/lib/actions/mail");
 const { getOpenFollowUps } = await import("@/lib/follow-ups/service");
 const { devAllMessages, devSendMessage } = await import("@/lib/mail/dev-store");
 
@@ -185,14 +184,8 @@ describe("/api/follow-ups", () => {
 });
 
 describe("Remind me if no reply, from compose", () => {
-	let account = "";
-	function signIn() {
-		account = sessionKey(signInAs(me));
-	}
-
 	test("sending sets the reminder on the message that went, and finds its Sent copy when due", async () => {
-		signIn();
-		const res = await sendMessageAction(account, { draft: { to: "Maya <maya@acme.example>", subject: "Q3 plan", text: "Thoughts?", remind: { days: 3 } } });
+		const res = await sendMail(me, { draft: { to: "Maya <maya@acme.example>", subject: "Q3 plan", text: "Thoughts?", remind: { days: 3 } } });
 		if (!res.ok) throw new Error(res.error);
 		expect(res.data.reminder).toEqual({ ok: true, dueAt: new Date(start.getTime() + 3 * DAY).toISOString() });
 
@@ -207,8 +200,7 @@ describe("Remind me if no reply, from compose", () => {
 	});
 
 	test("no reminder asked, none set", async () => {
-		signIn();
-		const res = await sendMessageAction(account, { draft: { to: "maya@acme.example", subject: "Hi", text: "x" } });
+		const res = await sendMail(me, { draft: { to: "maya@acme.example", subject: "Hi", text: "x" } });
 		if (!res.ok) throw new Error(res.error);
 		expect(res.data.reminder).toBeUndefined();
 		expect(rows).toEqual([]);

@@ -36,7 +36,7 @@ function mail(over: Partial<ComposeDraft> = {}): ComposeDraft {
 
 async function schedule(draft: ComposeDraft, sendAt: string, extra: { draftUid?: string; mode?: string; session?: MailSession } = {}) {
 	const session = extra.session ?? me;
-	const res = await scheduleSendAction(sessionKey(signIn(session)), { draft, sendAt, mode: extra.mode ?? "new", draftUid: extra.draftUid });
+	const res = await scheduleSendAction(sessionKey(signIn(session)), { id: crypto.randomUUID(), draft, sendAt, mode: extra.mode ?? "new", draftUid: extra.draftUid });
 	if (!res.ok) throw new Error(res.error);
 	return res.data;
 }
@@ -89,17 +89,17 @@ describe("scheduling", () => {
 		["this very moment", 0],
 		["more than a year out", 366 * DAY],
 	])("refuses %s", async (_label, ms) => {
-		const res = await scheduleSendAction(sessionKey(signIn(me)), { draft: mail(), sendAt: at(ms), mode: "new" });
+		const res = await scheduleSendAction(sessionKey(signIn(me)), { id: crypto.randomUUID(), draft: mail(), sendAt: at(ms), mode: "new" });
 		expect(res).toEqual({ ok: false, error: "Pick a time in the future, within a year. To send now, use Send." });
 		expect(await rawRows()).toHaveLength(0);
 	});
 
 	test("refuses a time with no zone, a bad mode, a bad draft uid and no recipient", async () => {
 		const account = sessionKey(signIn(me));
-		expect((await scheduleSendAction(account, { draft: mail(), sendAt: "2026-12-19T09:00:00", mode: "new" })).ok).toBe(false);
-		expect((await scheduleSendAction(account, { draft: mail(), sendAt: at(HOUR), mode: "later" })).ok).toBe(false);
-		expect((await scheduleSendAction(account, { draft: mail(), sendAt: at(HOUR), mode: "new", draftUid: "1:*" })).ok).toBe(false);
-		expect(await scheduleSendAction(account, { draft: mail({ to: " " }), sendAt: at(HOUR), mode: "new" })).toEqual({
+		expect((await scheduleSendAction(account, { id: crypto.randomUUID(), draft: mail(), sendAt: "2026-12-19T09:00:00", mode: "new" })).ok).toBe(false);
+		expect((await scheduleSendAction(account, { id: crypto.randomUUID(), draft: mail(), sendAt: at(HOUR), mode: "later" })).ok).toBe(false);
+		expect((await scheduleSendAction(account, { id: crypto.randomUUID(), draft: mail(), sendAt: at(HOUR), mode: "new", draftUid: "1:*" })).ok).toBe(false);
+		expect(await scheduleSendAction(account, { id: crypto.randomUUID(), draft: mail({ to: " " }), sendAt: at(HOUR), mode: "new" })).toEqual({
 			ok: false,
 			error: "Add at least one recipient.",
 		});
@@ -108,8 +108,50 @@ describe("scheduling", () => {
 
 	test("stops at the limit, and says how to make room", async () => {
 		for (let i = 0; i < SCHEDULED_LIMIT; i++) await schedule(mail(), at(HOUR + i * MINUTE));
-		const res = await scheduleSendAction(sessionKey(signIn(me)), { draft: mail(), sendAt: at(HOUR), mode: "new" });
+		const res = await scheduleSendAction(sessionKey(signIn(me)), { id: crypto.randomUUID(), draft: mail(), sendAt: at(HOUR), mode: "new" });
 		expect(res).toEqual({ ok: false, error: `You have ${SCHEDULED_LIMIT} scheduled messages. Send or cancel some first.` });
+	});
+});
+
+describe("the same request twice", () => {
+	const ask = (id: string, draft: ComposeDraft, session = me) =>
+		scheduleSendAction(sessionKey(signIn(session)), { id, draft, sendAt: at(HOUR), mode: "new" });
+
+	test("at once, and again later: one scheduled mail, the same answer", async () => {
+		const id = crypto.randomUUID();
+		const draft = mail();
+		const both = await Promise.all([ask(id, draft), ask(id, draft)]);
+		expect(await rawRows()).toHaveLength(1);
+		expect(both[0]).toMatchObject({ ok: true, data: { id, subject: draft.subject } });
+		expect(both[1]).toEqual(both[0]);
+		expect(await ask(id, draft)).toEqual(both[0]);
+
+		setSystemTime(new Date(start.getTime() + HOUR));
+		expect((await run()).sent).toHaveLength(1);
+		expect(inFolder("Sent", draft.subject)).toHaveLength(1);
+	});
+
+	test("the last free place taken by the first try is not a full list for the second", async () => {
+		for (let i = 1; i < SCHEDULED_LIMIT; i++) await schedule(mail(), at(HOUR));
+		const id = crypto.randomUUID();
+		const draft = mail();
+		expect((await ask(id, draft)).ok).toBe(true);
+		expect((await ask(id, draft)).ok).toBe(true);
+		expect((await ask(crypto.randomUUID(), mail())).ok).toBe(false);
+	});
+
+	test("an id that belongs to another mailbox shows nothing of its mail", async () => {
+		const id = crypto.randomUUID();
+		const theirs = mail();
+		await ask(id, theirs, makeSession());
+		const res = await ask(id, mail());
+		expect(res.ok).toBe(false);
+		expect(JSON.stringify(res)).not.toContain(theirs.subject);
+		expect((await list()).items).toEqual([]);
+	});
+
+	test("refuses an id that is not a UUID", async () => {
+		expect(await ask("1; drop", mail())).toEqual({ ok: false, error: "Invalid message id." });
 	});
 });
 
@@ -117,7 +159,7 @@ describe("the web build", () => {
 	test("has no Send later: the action refuses and every route is a 404", async () => {
 		const view = await schedule(mail(), at(HOUR));
 		delete process.env.RAVEN_DESKTOP_BUILD;
-		const res = await scheduleSendAction(sessionKey(signIn(me)), { draft: mail(), sendAt: at(HOUR), mode: "new" });
+		const res = await scheduleSendAction(sessionKey(signIn(me)), { id: crypto.randomUUID(), draft: mail(), sendAt: at(HOUR), mode: "new" });
 		expect(res).toEqual({ ok: false, error: "Send later works in the Raven desktop app." });
 		expect((await call(GET, req("/api/scheduled", { session: me }))).status).toBe(404);
 		expect((await call(POST, req("/api/scheduled", { method: "POST", session: me }))).status).toBe(404);

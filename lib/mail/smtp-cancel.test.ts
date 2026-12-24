@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import net from "node:net";
-import { buildRawMessage, sendRaw } from "@/lib/mail/smtp";
+import { buildRawMessage, sendRaw, SendUnsureError } from "@/lib/mail/smtp";
 import { SendCancelledError } from "@/lib/mail/send-cancel";
 import { makeSession } from "@/test/helpers/session";
 
-type Inbox = { accepted: string[]; commands: string[]; onCommand?: (line: string) => void | Promise<void> };
+type Inbox = {
+	accepted: string[];
+	commands: string[];
+	onCommand?: (line: string) => void | Promise<void>;
+	onMail?: string | "hang up";
+	auth?: string;
+};
 
 const servers: net.Server[] = [];
 
@@ -19,7 +25,7 @@ async function smtpServer(inbox: Inbox): Promise<number> {
 			inbox.commands.push(line.split(" ")[0]!.toUpperCase());
 			await inbox.onCommand?.(line);
 			if (/^EHLO/i.test(line)) socket.write("250-test\r\n250 AUTH PLAIN LOGIN\r\n");
-			else if (/^AUTH/i.test(line)) socket.write("235 ok\r\n");
+			else if (/^AUTH/i.test(line)) socket.write(`${inbox.auth ?? "235 ok"}\r\n`);
 			else if (/^DATA/i.test(line)) {
 				inData = true;
 				socket.write("354 go\r\n");
@@ -34,7 +40,8 @@ async function smtpServer(inbox: Inbox): Promise<number> {
 					inbox.accepted.push(buffer.slice(0, end + 2));
 					buffer = buffer.slice(end + 5);
 					inData = false;
-					socket.write("250 queued\r\n");
+					if (inbox.onMail === "hang up") return void socket.destroy();
+					socket.write(`${inbox.onMail ?? "250 queued"}\r\n`);
 					continue;
 				}
 				const eol = buffer.indexOf("\r\n");
@@ -63,6 +70,44 @@ const settle = () => new Promise((r) => setTimeout(r, 50));
 
 afterEach(async () => {
 	await Promise.all(servers.splice(0).map((s) => new Promise((r) => s.close(r))));
+});
+
+describe("sendRaw: did the mail server take it?", () => {
+	async function failing(inbox: Partial<Inbox>, port?: number) {
+		const box: Inbox = { accepted: [], commands: [], ...inbox };
+		const session = sessionOn(port ?? (await smtpServer(box)));
+		const { raw, envelope } = await buildRawMessage(session, draft());
+		const err = await sendRaw(session, raw, envelope, new AbortController().signal).then(
+			() => null,
+			(e: unknown) => e as Error,
+		);
+		return { err, accepted: box.accepted.length };
+	}
+
+	test("the line drops right after it had the whole mail: nobody can know", async () => {
+		const { err, accepted } = await failing({ onMail: "hang up" });
+		expect(err).toBeInstanceOf(SendUnsureError);
+		expect(accepted).toBe(1);
+	});
+
+	test("it answers no to the whole mail: not sent", async () => {
+		const { err } = await failing({ onMail: "552 mailbox full" });
+		expect(err).not.toBeInstanceOf(SendUnsureError);
+		expect(err!.message).toContain("552 mailbox full");
+	});
+
+	test("a wrong password, or nobody there: not sent", async () => {
+		const password = await failing({ auth: "535 wrong password" });
+		expect(password.err).not.toBeInstanceOf(SendUnsureError);
+		expect(password.err).toMatchObject({ code: "EAUTH" });
+		const empty = net.createServer();
+		await new Promise<void>((resolve) => empty.listen(0, "127.0.0.1", resolve));
+		const { port } = empty.address() as net.AddressInfo;
+		await new Promise((resolve) => empty.close(resolve));
+		const nobody = await failing({}, port);
+		expect(nobody.err).toBeInstanceOf(Error);
+		expect(nobody.err).not.toBeInstanceOf(SendUnsureError);
+	});
 });
 
 describe("sendRaw with a cancel signal", () => {
@@ -140,7 +185,7 @@ describe("sendRaw with a cancel signal", () => {
 		const session = sessionOn(await smtpServer(inbox));
 		const { raw, envelope } = await buildRawMessage(session, draft());
 		const sending = sendRaw(session, raw, envelope, controller.signal);
-		await expect(sending).resolves.toBeString();
+		await sending;
 		expect(inbox.accepted).toHaveLength(1);
 	});
 });
