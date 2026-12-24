@@ -9,7 +9,7 @@ import { deliver, removeDraftCopy, saveDraftCopy, saveSentCopy } from "@/lib/mai
 import { devAllMessages, isDevSession } from "@/lib/mail/dev-store";
 import type { Draft } from "@/lib/mail/draft-schema";
 import { findUidByMessageId, resolveSpecial } from "@/lib/mail/imap";
-import { buildRawMessage, serverSavesSentCopy, verifySmtp } from "@/lib/mail/smtp";
+import { buildRawMessage, messageIdFor, serverSavesSentCopy, verifySmtp } from "@/lib/mail/smtp";
 import type { MailSession } from "@/lib/session";
 import { connectFailure, failureOf } from "./outcome";
 import {
@@ -66,11 +66,6 @@ function toView(row: ScheduledMeta, key: string, now: Date): ScheduledView {
 	};
 }
 
-function newMessageId(email: string): string {
-	const domain = email.slice(email.lastIndexOf("@") + 1).replace(/[^A-Za-z0-9.-]/g, "");
-	return `<${randomUUID()}@${domain || "localhost"}>`;
-}
-
 async function inSent(session: MailSession, messageId: string): Promise<boolean> {
 	if (isDevSession(session)) return devAllMessages().some((m) => m.folder === "Sent" && m.messageId === messageId);
 	const sent = await resolveSpecial(session, "\\Sent");
@@ -85,31 +80,35 @@ export async function listScheduledSends(session: MailSession): Promise<Schedule
 
 export async function scheduleSend(
 	session: MailSession,
-	input: { draft: Draft; mode: ScheduledMode; draftUid?: string },
+	input: { id: string; draft: Draft; mode: ScheduledMode; draftUid?: string },
 	dueAt: Date,
 ): Promise<ScheduledView> {
 	const key = tenantKey(session);
+	const { id } = input;
+	const already = await readScheduled(key, id);
+	if (already) return toView(already, key, new Date());
 	if ((await countScheduled(key)) >= SCHEDULED_LIMIT) {
 		throw new IntegrationError("limit_reached", {
 			message: `You have ${SCHEDULED_LIMIT} scheduled messages.`,
 			hint: "Send or cancel some first.",
 		});
 	}
-	const id = randomUUID();
 	const summary: ScheduledSummary = {
-		messageId: newMessageId(session.email),
+		messageId: messageIdFor(session.email, randomUUID()),
 		subject: input.draft.subject,
 		to: recipientLine(input.draft.to),
 		files: (input.draft.attachments ?? []).filter((file) => !file.cid).length,
 		mode: input.mode,
 	};
-	const row = await insertScheduled({
+	const added = await insertScheduled({
 		id,
 		accountKey: key,
 		sealed: sealRow("scheduled", summary, key, id),
 		body: sealRow("scheduled", input.draft, key, bodyId(id)),
 		dueAt,
 	});
+	const row = added ?? (await readScheduled(key, id));
+	if (!row) throw gone();
 	if (input.draftUid) await removeDraftCopy(session, input.draftUid).catch(() => {});
 	return toView(row, key, new Date());
 }

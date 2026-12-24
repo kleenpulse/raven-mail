@@ -24,6 +24,7 @@ Raven has no server of its own that holds mail passwords. The password of a mail
 - Rows belong to one mailbox (`tenantKey`). Every read and write is fenced by it. The send uses the session of the request, and that request can only reach rows of its own mailbox. So a mail is never sent from another account.
 - Signing out does not delete the rows and does not send them. The sign-out notice says how many are left behind. After the next sign-in to that mailbox they are in the list again, as late if their time has passed.
 - At most 50 scheduled mails per mailbox.
+- The page makes the row id (added 2026-12-24). Next repeats a Server Action when its answer is lost ([0041](0041-a-send-is-asked-once-and-a-lost-answer-is-its-own-result.md)), so the same request can come twice. The second one finds the row and returns it: one scheduled mail, and a true "Scheduled". This check comes before the limit of 50, or the last free place would look like a full list the second time.
 - Nothing about a scheduled mail is logged. The list is kept in page memory only: `scheduled` is not in the set of queries that `lib/query-persist.ts` saves to IndexedDB.
 
 **Who sends it.**
@@ -64,7 +65,7 @@ What happens when something breaks:
 
 **One send path.**
 
-- `lib/mail/deliver.ts` now holds the send itself, moved out of `sendMessageAction` unchanged. Send and Send later both call `deliver`. The scheduled path passes two extras: the fixed Message-ID and a callback for step 4. The draft checks moved to `lib/mail/draft-schema.ts` the same way.
+- `lib/mail/deliver.ts` now holds the send itself, moved out of `sendMessageAction` unchanged. Send and Send later both call `deliver`. The scheduled path passes two extras: the fixed Message-ID and a callback for step 4. (Since [0041](0041-a-send-is-asked-once-and-a-lost-answer-is-its-own-result.md) Send is the route `app/api/mail/send/route.ts` and passes both too.) The draft checks moved to `lib/mail/draft-schema.ts` the same way.
 - A scheduled mail never enters the undo-send queue (`lib/mail/pending-send.ts`). It is not written to `em-compose-pending`, so `pickOrphan` cannot find it and send it early.
 - "Remind me if no reply" is worked out when the mail is sent, so "in 3 days" counts from the send.
 

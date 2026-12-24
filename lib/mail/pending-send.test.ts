@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { createSendQueue, pickOrphan, SendCancelled } from "@/lib/mail/pending-send";
+import { createSendQueue, pickOrphan, SendCancelled, SendUnsure } from "@/lib/mail/pending-send";
 
 const DELAY = 30;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -9,11 +9,13 @@ let log: string[];
 let failNext: boolean;
 let delay: number;
 
-function makeQueue(send?: (p: string, id: string) => Promise<void>) {
+function makeQueue(send?: (p: string, id: string) => Promise<void>, leaving?: () => boolean) {
   let n = 0;
   return createSendQueue<string>({
     delayMs: () => delay,
     newId: () => `s${++n}`,
+    forgetUnsureAfterMs: DELAY,
+    leaving,
     send:
       send ??
       (async (p) => {
@@ -109,6 +111,35 @@ describe("createSendQueue", () => {
     expect(sent).toEqual([]);
     expect(log).toEqual(["save s1", "sending s1", "remove s1", "failed oops"]);
     expect(q.pending()).toBe(0);
+  });
+});
+
+describe("createSendQueue: no answer", () => {
+  test("the record outlives the report, so a page that is going away leaves it behind", async () => {
+    const q = makeQueue(() => Promise.reject(new SendUnsure()));
+    q.defer("hello");
+    await q.flush();
+    expect(log).toEqual(["save s1", "sending s1", "failed hello"]);
+    expect(q.pending()).toBe(0);
+    await sleep(DELAY + 20);
+    expect(log).toEqual(["save s1", "sending s1", "failed hello", "remove s1"]);
+  });
+});
+
+describe("createSendQueue: no answer, while the user leaves", () => {
+  test("the record stays as long as the page is on its way out, and goes when it stays after all", async () => {
+    let leaving = true;
+    const q = makeQueue(
+      () => Promise.reject(new SendUnsure()),
+      () => leaving,
+    );
+    q.defer("hello");
+    await q.flush();
+    await sleep(DELAY * 4);
+    expect(log).not.toContain("remove s1");
+    leaving = false;
+    await sleep(DELAY * 2);
+    expect(log.filter((line) => line === "remove s1")).toHaveLength(1);
   });
 });
 

@@ -11,7 +11,7 @@ mock.module("sonner", () => ({
 	toast: Object.assign(push("plain"), { error: push("error"), success: push("success"), loading: push("loading"), dismiss: () => {} }),
 }));
 
-type Scheduled = { account: string; input: { draft: { to: string; subject: string; text: string }; draftUid?: string; mode: string; sendAt: string } };
+type Scheduled = { account: string; input: { id: string; draft: { to: string; subject: string; text: string }; draftUid?: string; mode: string; sendAt: string } };
 const scheduled: Scheduled[] = [];
 let refuse: string | null = null;
 mock.module("@/lib/actions/scheduled", () => ({
@@ -22,14 +22,9 @@ mock.module("@/lib/actions/scheduled", () => ({
 	},
 }));
 
-const sentNow: unknown[] = [];
 const realActions = { ...(await import("@/lib/actions/mail")) };
 mock.module("@/lib/actions/mail", () => ({
 	...realActions,
-	sendMessageAction: async (...args: unknown[]) => {
-		sentNow.push(args);
-		return { ok: true, data: { messageId: "<now@x>" } };
-	},
 	saveDraftAction: async () => ({ ok: true, data: { uid: "9" } }),
 	discardDraftAction: async () => ({ ok: true, data: null }),
 }));
@@ -96,7 +91,6 @@ async function pick(label: RegExp) {
 beforeEach(() => {
 	toasts.length = 0;
 	scheduled.length = 0;
-	sentNow.length = 0;
 	calls.length = 0;
 	refuse = null;
 	localStorage.clear();
@@ -137,8 +131,9 @@ describe("Send later in compose (desktop)", () => {
 		await waitFor(() => expect(scheduled).toHaveLength(1));
 		expect(scheduled[0]!.account).toBe("k");
 		expect(scheduled[0]!.input).toMatchObject({ mode: "new", sendAt: tomorrow.toISOString(), draft: { to: "ada@example.com", subject: "Plan", text: "See you there." } });
+		expect(scheduled[0]!.input.id).toMatch(/^[0-9a-f-]{36}$/);
 		await waitFor(() => expect(compose().open).toBe(false));
-		expect(sentNow).toEqual([]);
+		expect(calls.filter((c) => c.url === "/api/mail/send")).toEqual([]);
 		expect(localStorage.getItem("em-compose-pending")).toBeNull();
 		expect(toasts.filter((t) => t.kind === "loading" || /Sending in/.test(t.title))).toEqual([]);
 		const done = toasts.find((t) => t.kind === "success")!;
@@ -203,6 +198,14 @@ describe("Send later in compose (desktop)", () => {
 		});
 		await waitFor(() => expect(scheduled).toHaveLength(1));
 		expect(scheduled[0]!.input.sendAt).toBe(new Date(year, 2, 2, 8, 15).toISOString());
+	});
+
+	test("pressing it again after a no is a new request, never a repeat of the old one", async () => {
+		refuse = "The message could not be scheduled.";
+		mount();
+		await pick(/^In 1 hour/);
+		await pick(/^In 1 hour/);
+		expect(new Set(scheduled.map((s) => s.input.id)).size).toBe(2);
 	});
 
 	test("Send still sends now, through the undo-send queue", async () => {

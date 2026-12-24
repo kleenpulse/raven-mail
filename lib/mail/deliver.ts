@@ -104,8 +104,8 @@ export async function deliver(session: MailSession, draft: Draft, options: Deliv
 		return { messageId, reminder: await remindAfterSend(session, draft, messageId) };
 	}
 
-	const { raw, envelope } = await buildRawMessage(session, draft, { messageId: options.messageId });
-	const messageId = await sendRaw(session, raw, envelope, options.signal);
+	const { raw, envelope, messageId } = await buildRawMessage(session, draft, { messageId: options.messageId });
+	await sendRaw(session, raw, envelope, options.signal);
 	await options.onAccepted?.(messageId);
 
 	await Promise.allSettled([

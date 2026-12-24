@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAccount, useAccounts } from "@/components/providers/account-provider";
 import { qk } from "@/lib/query-keys";
-import { sendMessageAction } from "@/lib/actions/mail";
 import { mailInvalidator } from "@/hooks/use-mail";
 import { getPref } from "@/lib/prefs/store";
 import { draftBody } from "@/lib/mail/reply";
 import { draftHtml } from "@/lib/mail/rich-text";
-import { fileAllowanceMb, pruneInline } from "@/lib/mail/inline-images";
-import { createSendQueue, pickOrphan, SendCancelled, type SendRecord } from "@/lib/mail/pending-send";
+import { pruneInline } from "@/lib/mail/inline-images";
+import { createSendQueue, pickOrphan, SendUnsure, type SendRecord } from "@/lib/mail/pending-send";
+import { postSend, tooBigToSend, untilReachable, waitsForConnection } from "@/lib/mail/post-send";
 import { onPageStop } from "@/lib/page-stop";
 import {
 	composeAutosaveKey,
@@ -38,6 +38,7 @@ export type OutgoingSend = {
 	draft: ComposeDraft;
 	draftUid?: string;
 	attachments: ComposeAttachment[];
+	resendOf?: string;
 	/** Set once sent, when the draft asked for "Remind me if no reply". */
 	reminder?: SendReminder;
 };
@@ -50,7 +51,14 @@ type QueuedSend = OutgoingSend & {
 };
 
 // Files stay out: base64 would blow the localStorage quota.
-type StoredSend = SendRecord & { mode: ComposeMode; draft: ComposeDraft; draftUid?: string; files: number; account?: string };
+type StoredSend = SendRecord & {
+	mode: ComposeMode;
+	draft: ComposeDraft;
+	draftUid?: string;
+	files: number;
+	account?: string;
+	resendOf?: string;
+};
 
 /**
  * What the send and save actions take. Inline images deleted from the body
@@ -77,16 +85,14 @@ export function toOutgoing({ draft, draftUid, attachments }: Omit<OutgoingSend, 
 }
 
 /**
- * A best-effort guard: if a send or save is ever rejected for its size, say so
+ * A best-effort guard: if a save is ever rejected for its size, say so
  * plainly. Not seen to fire on Next 16.4.2, where an over-limit action is
  * retried instead of rejected; compose's own size check (sendProblem) is what
- * keeps such a message from being sent at all.
+ * keeps such a message from being saved at all.
  */
 export function plainSizeError(err: unknown): Error {
 	const message = err instanceof Error ? err.message : String(err);
-	if (/body exceeded|\b413\b|payload too large|entity too large/i.test(message)) {
-		return new Error(`This message is too big to send. Its files can add up to about ${fileAllowanceMb()} MB.`);
-	}
+	if (/body exceeded|\b413\b|payload too large|entity too large/i.test(message)) return tooBigToSend();
 	return err instanceof Error ? err : new Error(message);
 }
 
@@ -152,6 +158,7 @@ function reopen(send: Returned): boolean {
 			draft: send.draft,
 			draftUid: send.draftUid,
 			attachments: send.attachments,
+			resendOf: send.resendOf,
 		});
 		void queue.flush();
 		return false;
@@ -163,6 +170,7 @@ function reopen(send: Returned): boolean {
 			draftUid: send.draftUid,
 			signature: false,
 			attachments: send.attachments,
+			resendOf: send.resendOf,
 			unsaved: true,
 		});
 	} finally {
@@ -174,7 +182,73 @@ function reopen(send: Returned): boolean {
 const goThere = (account: string) => ({ label: "Go there", onClick: () => requestSwitch(account) });
 
 const fromLine = (send: QueuedSend) => (send.from ? `From ${send.from}` : undefined);
+const LEAVING_MS = 60_000;
+let askedToLeaveAt = -Infinity;
 const cancelAsked = new Set<string>();
+const heldBack = new Map<string, AbortController>();
+
+function showSending(send: QueuedSend, id: string) {
+	toast.loading(heldBack.has(id) ? "Waiting for a connection…" : "Sending…", {
+		id,
+		duration: Infinity,
+		description: fromLine(send),
+		action: {
+			label: "Cancel",
+			onClick: (event) => {
+				event.preventDefault();
+				cancelSending(send, id);
+			},
+		},
+	});
+}
+
+async function holdWhileOffline(send: QueuedSend, id: string) {
+	if (!waitsForConnection()) return;
+	const hold = new AbortController();
+	heldBack.set(id, hold);
+	showSending(send, id);
+	try {
+		await untilReachable(hold.signal);
+	} finally {
+		heldBack.delete(id);
+	}
+	showSending(send, id);
+}
+
+const CHECK_SENT = "Check Sent before you send it again.";
+
+function reportUnsent(send: QueuedSend, id: string, title: string, unsure: boolean) {
+	const show = unsure ? toast : toast.error;
+	if (composeOpenFor(send.account)) {
+		show(title, {
+			id,
+			duration: Infinity,
+			description: unsure ? CHECK_SENT : "Your message wasn't sent.",
+			action: {
+				label: "Reopen",
+				onClick: () => {
+					if (send.account === boundAccount()) return void reopen(send);
+					reopenOnBind.set(send.account, send);
+					requestSwitch(send.account);
+				},
+			},
+		});
+	} else if (reopen(send)) {
+		show(title, {
+			id,
+			duration: unsure ? Infinity : 6000,
+			description: unsure ? `It's back in compose. ${CHECK_SENT}` : "Your message is back in compose.",
+			action: undefined,
+		});
+	} else {
+		show(title, {
+			id,
+			duration: Infinity,
+			description: `${unsure ? "It's" : "Your message is"} back in compose in ${send.email}.${unsure ? ` ${CHECK_SENT}` : ""}`,
+			action: goThere(send.account),
+		});
+	}
+}
 
 function backInCompose(send: QueuedSend, id: string) {
 	if (reopen(send)) toast("Not sent", { id, duration: 3000, action: undefined, description: "It's back in compose." });
@@ -190,14 +264,15 @@ function backInCompose(send: QueuedSend, id: string) {
 
 const queue = createSendQueue<QueuedSend>({
 	delayMs: () => getPref("mail.undoSend"),
+	leaving: () => Date.now() - askedToLeaveAt < LEAVING_MS,
 	send: async (send, id) => {
-		const res = await sendMessageAction(send.account, { ...toOutgoing(send), sendId: id }).catch((err: unknown) => {
-			throw plainSizeError(err);
-		});
-		if (!res.ok) throw "cancelled" in res ? new SendCancelled() : new Error(res.error);
-		send.reminder = res.data.reminder;
+		await holdWhileOffline(send, id);
+		const receipt = await postSend(send.account, { ...toOutgoing(send), sendId: id, resendOf: send.resendOf });
+		send.reminder = receipt.reminder;
 	},
 	cancel: (send, id) => {
+		const held = heldBack.get(id);
+		if (held) return held.abort();
 		void fetch("/api/mail/send/cancel", {
 			method: "POST",
 			headers: withAccount(send.account, { "Content-Type": "application/json" }),
@@ -215,6 +290,7 @@ const queue = createSendQueue<QueuedSend>({
 				draftUid: send.draftUid,
 				files: send.attachments.length,
 				account: send.account,
+				resendOf: send.resendOf,
 			};
 			writeRecords([...readRecords().filter((r) => r.id !== id), record]);
 			holdLock(id);
@@ -225,19 +301,7 @@ const queue = createSendQueue<QueuedSend>({
 			releaseLock(id);
 		},
 	},
-	onSending: (send, id) =>
-		toast.loading("Sending…", {
-			id,
-			duration: Infinity,
-			description: fromLine(send),
-			action: {
-				label: "Cancel",
-				onClick: (event) => {
-					event.preventDefault();
-					cancelSending(send, id);
-				},
-			},
-		}),
+	onSending: showSending,
 	onCancelled: (send, id) => {
 		cancelAsked.delete(id);
 		backInCompose(send, id);
@@ -267,32 +331,14 @@ const queue = createSendQueue<QueuedSend>({
 	},
 	onFailed: (send, err, id) => {
 		cancelAsked.delete(id);
-		const message = err instanceof Error ? err.message : "Send failed";
-		if (!composeOpenFor(send.account)) {
-			if (reopen(send)) toast.error(message, { id, duration: 6000, description: "Your message is back in compose." });
-			else {
-				toast.error(message, {
-					id,
-					duration: Infinity,
-					description: `Your message is back in compose in ${send.email}.`,
-					action: goThere(send.account),
-				});
-			}
-		} else {
-			toast.error(message, {
-				id,
-				duration: Infinity,
-				description: "Your message wasn't sent.",
-				action: {
-					label: "Reopen",
-					onClick: () => {
-						if (send.account === boundAccount()) return void reopen(send);
-						reopenOnBind.set(send.account, send);
-						requestSwitch(send.account);
-					},
-				},
-			});
+		const unsure = err instanceof SendUnsure;
+		if (unsure) {
+			send.resendOf ??= id;
+			const mail = shared.qc ? mailInvalidator(shared.qc, send.email) : null;
+			void mail?.invalidateMessages();
+			void mail?.invalidateFolders();
 		}
+		reportUnsent(send, id, err instanceof Error ? err.message : "Send failed", unsure);
 	},
 });
 
@@ -356,10 +402,14 @@ async function recoverOrphans(account: string) {
 		draft: restore.draft,
 		draftUid: restore.files ? undefined : restore.draftUid,
 		attachments: [],
+		resendOf: restore.files ? undefined : (restore.resendOf ?? (restore.sending ? restore.id : undefined)),
 	};
-	const title = restore.sending ? "This message may have been sent" : "Your message wasn't sent";
-	const description = restore.sending
-		? "Check Sent before you send it again."
+	const unsure = restore.sending || restore.resendOf;
+	const title = unsure ? "This message may have been sent" : "Your message wasn't sent";
+	const description = unsure
+		? restore.files
+			? "Check Sent before you send it again, and add the files again."
+			: CHECK_SENT
 		: restore.files
 			? "Add the files again before you send it."
 			: "It's back in compose.";
@@ -382,6 +432,7 @@ function listenOnce() {
 	listening = true;
 	// Leaving now would drop a send that's waiting, or cut one off mid-way.
 	window.addEventListener("beforeunload", (e) => {
+		askedToLeaveAt = Date.now();
 		if (queue.pending() === 0) return;
 		e.preventDefault();
 		e.returnValue = "";

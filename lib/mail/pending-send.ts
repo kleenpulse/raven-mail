@@ -12,12 +12,21 @@ export type PendingSendOptions<T> = {
   onCancelled?: (payload: T, id: string) => void;
   onFailed?: (payload: T, err: unknown, id: string) => void;
   newId?: () => string;
+  forgetUnsureAfterMs?: number;
+  leaving?: () => boolean;
 };
 
 export class SendCancelled extends Error {
   constructor() {
     super("Not sent.");
     this.name = "SendCancelled";
+  }
+}
+
+export class SendUnsure extends Error {
+  constructor() {
+    super("This message may have been sent");
+    this.name = "SendUnsure";
   }
 }
 
@@ -38,6 +47,14 @@ export function createSendQueue<T>(options: PendingSendOptions<T>) {
   const waiting = new Map<string, Entry<T>>();
   const flying = new Map<string, { payload: T; asked: boolean }>();
   const newId = options.newId ?? (() => crypto.randomUUID());
+  const forgetUnsureAfterMs = options.forgetUnsureAfterMs ?? 5_000;
+
+  function forgetLater(id: string): void {
+    setTimeout(() => {
+      if (options.leaving?.()) forgetLater(id);
+      else options.persist?.remove(id);
+    }, forgetUnsureAfterMs);
+  }
 
   async function go(id: string): Promise<void> {
     const entry = waiting.get(id);
@@ -53,7 +70,8 @@ export function createSendQueue<T>(options: PendingSendOptions<T>) {
       flying.delete(id);
       options.onSent?.(entry.payload, id);
     } catch (err) {
-      options.persist?.remove(id);
+      if (err instanceof SendUnsure) forgetLater(id);
+      else options.persist?.remove(id);
       flying.delete(id);
       if (err instanceof SendCancelled) options.onCancelled?.(entry.payload, id);
       else options.onFailed?.(entry.payload, err, id);

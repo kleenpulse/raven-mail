@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import pkg from "./package.json";
 import { SEND_LIMITS } from "./lib/mail/send-limits";
 
-// Send and Save are Server Actions that carry a message's files as base64. Next's
+// Save draft and Send later are Server Actions that carry files as base64. Next's
 // default body limit is 1 MB, which a single screenshot can pass. The whole body
 // is read before the action checks the session, so this is also the most one
 // request without a login can make the server hold: 26 MB on Docker and desktop

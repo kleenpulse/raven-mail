@@ -7,6 +7,19 @@ import type { MailSession } from "@/lib/session";
 import type { ComposeDraft } from "@/lib/mail/types";
 import { isLoopbackHost } from "@/lib/auth/ip";
 import { splitAddressList } from "@/lib/format";
+import { failureOf } from "@/lib/scheduled/outcome";
+
+export class SendUnsureError extends Error {
+  constructor(cause: unknown) {
+    super("The mail server didn't say if it took the message.", { cause });
+    this.name = "SendUnsureError";
+  }
+}
+
+export function messageIdFor(email: string, id: string): string {
+  const domain = email.slice(email.lastIndexOf("@") + 1).replace(/[^A-Za-z0-9.-]/g, "");
+  return `<${id}@${domain || "localhost"}>`;
+}
 
 function createTransport(session: MailSession) {
   return nodemailer.createTransport({
@@ -80,9 +93,9 @@ export async function buildRawMessage(
 const SLICE = 16 * 1024;
 const LAST = 512;
 
-function untilCancelled(raw: Buffer, signal: AbortSignal): Readable {
+function untilCancelled(raw: Buffer, signal: AbortSignal): { stream: Readable; allGiven: () => boolean } {
   let at = 0;
-  return new Readable({
+  const stream = new Readable({
     highWaterMark: SLICE,
     read() {
       if (at >= raw.length) return void this.push(null);
@@ -94,6 +107,7 @@ function untilCancelled(raw: Buffer, signal: AbortSignal): Readable {
       this.push(slice);
     },
   });
+  return { stream, allGiven: () => at >= raw.length };
 }
 
 export async function sendRaw(
@@ -101,15 +115,15 @@ export async function sendRaw(
   raw: Buffer,
   envelope: { from: string; to: string[] },
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<void> {
   throwIfCancelled(signal);
   const transport = createTransport(session);
   const gate = signal ? untilCancelled(raw, signal) : null;
   try {
-    const info = await transport.sendMail({ envelope, raw: gate ?? raw });
-    return info.messageId ?? "";
+    await transport.sendMail({ envelope, raw: gate?.stream ?? raw });
   } catch (err) {
-    if (gate?.errored instanceof SendCancelledError) throw gate.errored;
+    if (gate?.stream.errored instanceof SendCancelledError) throw gate.stream.errored;
+    if (gate?.allGiven() && failureOf(err) === "unsure") throw new SendUnsureError(err);
     throw err;
   }
 }

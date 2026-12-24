@@ -39,6 +39,7 @@ type OpenOptions = {
   onOpen?: () => void;
   /** Replace what's open even if it has unsaved changes (the user already chose to). */
   force?: boolean;
+  resendOf?: string;
 };
 
 /** An open held back because compose has unsaved changes; the user picks what happens. */
@@ -70,6 +71,7 @@ type ComposeState = {
   draftRow?: string;
   attachments: ComposeAttachment[];
   attachmentsLoading: boolean;
+  resendOf?: string;
   offered: File[];
   /** Bumped by every openCompose, so the editor starts over instead of keeping the last message. */
   session: number;
@@ -104,6 +106,8 @@ const emptyDraft = (): ComposeDraft => ({
   text: "",
 });
 
+const edited = (state: ComposeState, edit = true) => (edit ? { edits: state.edits + 1, resendOf: undefined } : {});
+
 /** Compose holds changes the user made that no save to Drafts has covered, and they aren't empty. */
 export function hasUnsavedChanges(state: Pick<ComposeState, "open" | "edits" | "savedEdits" | "draft" | "attachments">): boolean {
   if (!state.open || state.edits <= state.savedEdits) return false;
@@ -129,6 +133,7 @@ export const useComposeStore = create<ComposeState>()(
       draftRow: undefined,
       attachments: [],
       attachmentsLoading: false,
+      resendOf: undefined,
       offered: [],
       session: 0,
       edits: 0,
@@ -154,6 +159,7 @@ export const useComposeStore = create<ComposeState>()(
           draftRow: options.draftUid,
           attachments: options.attachments ?? [],
           attachmentsLoading: options.attachmentsLoading ?? false,
+          resendOf: options.resendOf,
           offered: [],
           edits: options.unsaved ? 1 : 0,
           savedEdits: 0,
@@ -180,6 +186,7 @@ export const useComposeStore = create<ComposeState>()(
           draftRow: undefined,
           attachments: [],
           attachmentsLoading: false,
+          resendOf: undefined,
           offered: [],
           edits: 0,
           savedEdits: 0,
@@ -189,13 +196,13 @@ export const useComposeStore = create<ComposeState>()(
       restore: () => set({ minimized: false }),
       toggleMaximize: () => set({ maximized: !get().maximized }),
       setDraft: (patch, { edit = true } = {}) =>
-        set({ draft: { ...get().draft, ...patch }, edits: get().edits + (edit ? 1 : 0) }),
+        set({ draft: { ...get().draft, ...patch }, ...edited(get(), edit) }),
       setDraftUid: (draftUid) => set({ draftUid, draftRow: draftUid ?? get().draftRow }),
       markSaved: (edits) => set({ savedEdits: Math.max(get().savedEdits, edits) }),
       addAttachments: (files, { edit = true } = {}) =>
-        set({ attachments: [...get().attachments, ...files], edits: get().edits + (edit ? 1 : 0) }),
+        set({ attachments: [...get().attachments, ...files], ...edited(get(), edit) }),
       removeAttachment: (index) =>
-        set({ attachments: get().attachments.filter((_, i) => i !== index), edits: get().edits + 1 }),
+        set({ attachments: get().attachments.filter((_, i) => i !== index), ...edited(get()) }),
       setAttachmentsLoading: (attachmentsLoading) => set({ attachmentsLoading }),
       offerFiles: (offered) => set({ offered, attachmentsLoading: false }),
       resetDraft: () => set({ draft: emptyDraft() }),
@@ -209,6 +216,7 @@ export const useComposeStore = create<ComposeState>()(
         draft: state.draft,
         draftUid: state.attachments.length || state.attachmentsLoading ? undefined : state.draftUid,
         draftRow: state.attachments.length || state.attachmentsLoading ? undefined : state.draftRow,
+        resendOf: state.attachments.length || state.attachmentsLoading ? undefined : state.resendOf,
         open: state.open && !state.minimized ? false : state.open,
         minimized: state.minimized,
         mode: state.mode,
@@ -232,6 +240,7 @@ type Parked = Pick<
   | "draftRow"
   | "attachments"
   | "attachmentsLoading"
+  | "resendOf"
   | "edits"
   | "savedEdits"
 >;
@@ -251,6 +260,7 @@ const closed = (): Parked => ({
   draftRow: undefined,
   attachments: [],
   attachmentsLoading: false,
+  resendOf: undefined,
   edits: 0,
   savedEdits: 0,
 });
@@ -267,6 +277,7 @@ function park(state: ComposeState): Parked {
     draftRow: loading ? undefined : state.draftRow,
     attachments: state.attachments,
     attachmentsLoading: false,
+    resendOf: state.resendOf,
     edits: state.edits,
     savedEdits: state.savedEdits,
   };
@@ -312,7 +323,7 @@ export function composeOpenFor(account: string): boolean {
   return parked.get(account)?.open ?? false;
 }
 
-export function parkCompose(account: string, message: Pick<Parked, "mode" | "draft" | "draftUid" | "attachments">): void {
+export function parkCompose(account: string, message: Pick<Parked, "mode" | "draft" | "draftUid" | "attachments" | "resendOf">): void {
   parked.set(account, { ...closed(), ...message, draftRow: message.draftUid, open: true, edits: 1 });
 }
 
