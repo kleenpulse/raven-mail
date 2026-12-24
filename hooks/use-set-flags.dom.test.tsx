@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { MailFolder, MailSummary } from "@/lib/mail/types";
 import type { MessagesCache } from "@/lib/mail/cache-pages";
 
-mock.module("sonner", () => ({ toast: { error: () => {}, success: () => {}, message: () => {} } }));
+const errors: string[] = [];
+mock.module("sonner", () => ({ toast: { error: (title: string) => void errors.push(title), success: () => {}, message: () => {} } }));
 
 const server = { seen: false, flagFails: false };
 let flagGate: Promise<void> = Promise.resolve();
@@ -28,6 +29,7 @@ const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query
 const { AccountProvider } = await import("@/components/providers/account-provider");
 const { qk } = await import("@/lib/query-keys");
 const { refreshFoldersSoon, useFolders, useMessages, useSetFlags } = await import("./use-mail");
+const { useReadOnOpen } = await import("./use-read-on-open");
 
 const EMAIL = "me@home.example";
 const account = { key: "k", email: EMAIL, displayName: "Me", provider: "custom", jev: { source: null, hint: null } } as never;
@@ -62,6 +64,7 @@ function gate(): { promise: Promise<void>; open: () => void } {
 beforeEach(() => {
 	Object.assign(server, { seen: false, flagFails: false });
 	Object.assign(calls, { messages: 0, folders: 0, flags: 0 });
+	errors.length = 0;
 	flagGate = Promise.resolve();
 	listGate = Promise.resolve();
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -85,7 +88,7 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 });
 
-async function mount() {
+async function mount(opened?: MailSummary) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
 	const wrapper = ({ children }: { children: React.ReactNode }) => (
 		<QueryClientProvider client={client}>
@@ -97,6 +100,7 @@ async function mount() {
 			const list = useMessages("INBOX");
 			const folders = useFolders();
 			const flags = useSetFlags();
+			useReadOnOpen("INBOX", opened && { ...opened });
 			return { list, folders, flags };
 		},
 		{ wrapper },
@@ -172,6 +176,26 @@ describe("useSetFlags", () => {
 
 		expect(cachedRow().flags.seen).toBe(false);
 		expect(unread()).toBe(1);
+		expect(errors).toEqual(["The mail server said no."]);
+	});
+
+	test("opening a mail marks it as read, once", async () => {
+		const { rerender, cachedRow } = await mount(row("2", false));
+		await waitFor(() => expect(server.seen).toBe(true));
+		rerender();
+		expect(cachedRow().flags.seen).toBe(true);
+		expect(calls.flags).toBe(1);
+	});
+
+	test("a read mark nobody asked for goes back without a notice, and isn't tried again", async () => {
+		server.flagFails = true;
+		const { rerender, cachedRow } = await mount(row("2", false));
+		await waitFor(() => expect(calls.flags).toBe(1));
+		await waitFor(() => expect(cachedRow().flags.seen).toBe(false));
+		rerender();
+		await act(async () => pause(20));
+		expect(errors).toEqual([]);
+		expect(calls.flags).toBe(1);
 	});
 
 	test("a list that was loading when the change started loads again after it", async () => {

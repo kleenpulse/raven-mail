@@ -7,6 +7,7 @@ import { jevFor, type Jev } from "@/lib/jev/client";
 import { answeredBy } from "@/lib/kage";
 import { devMoveWithUids, devRulesBatch, devSetFlags, isDevSession } from "@/lib/mail/dev-store";
 import { moveWithUids, resolveSpecial, rulesBatch, setFlags } from "@/lib/mail/imap";
+import { MailInterruptedError } from "@/lib/mail/refused";
 import { getSnapshot, invalidateSnapshot } from "@/lib/mail/snapshot";
 import type { MailSummary } from "@/lib/mail/types";
 import type { MailSession } from "@/lib/session";
@@ -205,8 +206,9 @@ async function applyAll(session: MailSession, key: string, folder: string, winne
 			}
 		} catch (err) {
 			const reason = err instanceof Error ? err.message : "the server refused";
+			const outcome = err instanceof MailInterruptedError ? "it may not have been done" : "it couldn't be done";
 			for (const w of group) {
-				const details = { ...w.details, why: `${w.details.why}, but it couldn't be done: ${reason}` };
+				const details = { ...w.details, why: `${w.details.why}, but ${outcome}: ${reason}` };
 				await settleEvent(key, w.id, { applied: false, sealed: sealRow("rule-events", details, key, w.id) });
 			}
 		}
