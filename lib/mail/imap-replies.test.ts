@@ -8,6 +8,7 @@ let stuck = new Set<string>();
 let closed = 0;
 
 class FakeImapFlow {
+  on() {}
   usable = true;
   capabilities = new Map();
   mailbox: { path: string } | null = null;

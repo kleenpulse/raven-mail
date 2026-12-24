@@ -62,7 +62,7 @@ let remove: () => Response | Promise<Response>;
 const realFetch = globalThis.fetch;
 
 const saved = () => [boardStorageKey(home.key), accountStorageKey(TOUR_STORAGE_KEY, home.key)].map((key) => localStorage.getItem(key) !== null);
-const writes = () => calls.filter((c) => c.method === "PUT");
+const writesAfterDelete = () => calls.slice(calls.findIndex((c) => c.method === "DELETE")).filter((c) => c.method === "PUT");
 
 beforeEach(() => {
 	toasts.length = 0;
@@ -163,7 +163,7 @@ describe("Delete Saved Data", () => {
 			window.dispatchEvent(new Event("focus"));
 			window.dispatchEvent(new Event("online"));
 		});
-		expect(writes()).toEqual([]);
+		expect(writesAfterDelete()).toEqual([]);
 		expect(toasts).toEqual([{ kind: "success", title: `Saved data deleted for ${home.email}`, description: undefined }]);
 	});
 

@@ -34,7 +34,7 @@ So the page can't promise that a send is asked once. The server has to.
 
 - Never put a job that must not run twice into a Server Action. Either make it a route with an id that counts once, or let the page make the id and let the database refuse the second row, as Send later does ([0036](0036-a-scheduled-mail-waits-on-this-computer-and-is-never-sent-twice-on-its-own.md)).
 - The known ids live in the memory of one server process. The desktop app and a single server always have one. On a host with several instances, a repeated request can reach another one, and the mail then goes twice, with the same Message-ID. Since the answer starts early, this needs a connection that breaks in the short moment before the first byte. Closing the rest needs a shared store, and Raven has to work without a database.
-- The early first byte was measured with `next start` over HTTP/1.1. It was not measured on Vercel or over HTTP/2.
+- The times above were measured with `next start` over HTTP/1.1. On the live site on Vercel, over HTTP/2, one test send had its headers after 1.5 seconds, the first byte alone after 1.7 seconds, and its end after 7.1 seconds. So the answer does start early there and compression doesn't hold it back, but the moment before the first byte is longer than on a single server.
 - A mail that went out can now show as "may have been sent" where a repeated request would have brought the true answer. We take that: the notice is honest, and a second mail can't be taken back.
 - "May have been sent" also shows when the request never reached the server but the page didn't know it was offline. That is a false alarm, on the safe side.
 - Saving a draft is still a Server Action. A repeated save leaves one extra draft and loses nothing.

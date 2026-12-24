@@ -8,6 +8,7 @@ export async function startImapServer({ capabilities = "IMAP4rev1 ID", permanent
 	const lines: string[] = [];
 	const refuse = new Set<string>();
 	const hangUp = new Set<string>();
+	const slam = new Set<string>();
 	const bye = new Set<string>();
 	const opened = ["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT 8] ok", `* OK [PERMANENTFLAGS (${permanentFlags})] ok`];
 	const answers: Record<string, string[]> = {
@@ -36,6 +37,7 @@ export async function startImapServer({ capabilities = "IMAP4rev1 ID", permanent
 				const tag = line.split(" ")[0];
 				const name = nameOf(line);
 				if (hangUp.has(name)) return void socket.end();
+				if (slam.has(name)) return void socket.resetAndDestroy();
 				if (bye.has(name)) {
 					socket.write(`${tag} BYE shutting down\r\n`);
 					continue;
@@ -54,10 +56,11 @@ export async function startImapServer({ capabilities = "IMAP4rev1 ID", permanent
 		lines,
 		refuse,
 		hangUp,
+		slam,
 		bye,
 		reset: () => {
 			lines.length = 0;
-			for (const set of [refuse, hangUp, bye]) set.clear();
+			for (const set of [refuse, hangUp, slam, bye]) set.clear();
 		},
 		session: (): MailSession => makeSession({ dev: false, imap: { host: "127.0.0.1", port, secure: false } }),
 		line: (name: string) => lines.find((line) => nameOf(line) === name),

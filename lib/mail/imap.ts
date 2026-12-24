@@ -41,7 +41,7 @@ const folderIndex = createTtlCache<MailFolder[]>({ ttlMs: 5 * 60_000, maxEntries
 
 function createClient(session: MailSession): ImapFlow {
   const plain = !session.imap.secure;
-  return new ImapFlow({
+  const client = new ImapFlow({
     host: session.imap.host,
     port: session.imap.port,
     secure: session.imap.secure,
@@ -60,6 +60,8 @@ function createClient(session: MailSession): ImapFlow {
     greetingTimeout: CONNECT_TIMEOUT_MS,
     connectionTimeout: CONNECT_TIMEOUT_MS,
   });
+  client.on("error", () => undefined);
+  return client;
 }
 
 export const CONNECT_TIMEOUT_MS = 8_000;

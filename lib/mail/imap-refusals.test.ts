@@ -101,7 +101,7 @@ describe("a connection that drops in the middle", () => {
     ["an unread mark", plain, "UID STORE", unread, "may not be saved"] as const,
   ];
   for (const [name, server, command, run, says] of drops) {
-    for (const ending of ["hangUp", "bye"] as const) {
+    for (const ending of ["hangUp", "slam", "bye"] as const) {
       test(`${name}: ${ending} on ${command} is never called a refusal`, async () => {
         server[ending].add(command);
         const failure = await run(server).then(() => null, (err: Error) => err);

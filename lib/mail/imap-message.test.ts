@@ -48,6 +48,7 @@ let connects = 0;
 let downloads = 0;
 
 class FakeImapFlow {
+  on() {}
   usable = true;
   capabilities = new Map();
   mailbox: { path: string; uidValidity: bigint } | null = null;

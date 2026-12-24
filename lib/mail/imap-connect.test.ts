@@ -8,6 +8,7 @@ let open = 0;
 const failure = (code: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(code), { code, ...extra });
 
 class FakeImapFlow {
+  on() {}
   usable = false;
   constructor() {
     created += 1;
