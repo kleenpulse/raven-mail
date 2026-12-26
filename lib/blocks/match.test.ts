@@ -36,7 +36,7 @@ describe("canBlockDomain", () => {
 		expect(canBlockDomain("deals@shop.example", "me@home.example")).toBe(true);
 	});
 
-	test.each(["friend@gmail.com", "friend@Outlook.com", "friend@icloud.com", "friend@proton.me"])(
+	test.each(["friend@gmail.com", "friend@Outlook.com", "friend@icloud.com", "friend@proton.me", "friend@yahoo.co.uk", "friend@hotmail.fr"])(
 		"never for a shared provider: %s",
 		(address) => {
 			expect(canBlockDomain(address, "me@home.example")).toBe(false);

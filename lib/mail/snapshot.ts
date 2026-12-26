@@ -7,6 +7,7 @@ import { resolveSpecialFolder } from "@/lib/mail/folders";
 import { attachmentBytes, hasAttachments, hasCalendarInvite } from "@/lib/mail/mime";
 import { parseDateHeader, parseHeaderBlock, parseReferences } from "@/lib/mail/headers";
 import { fetchPreviews } from "@/lib/mail/preview";
+import { previewUids } from "@/lib/mail/preview-pick";
 import { storageUse } from "@/lib/mail/quota";
 import { isDevSession } from "@/lib/mail/dev-store";
 import { devSnapshot } from "@/lib/mail/dev-snapshot";
@@ -14,8 +15,6 @@ import { sessionKey } from "@/lib/server/session-key";
 import { createTtlCache } from "@/lib/server/cache";
 
 export const SNAPSHOT_CAP = 1500;
-const PREVIEW_COUNT = 15;
-const SENT_PREVIEW_COUNT = 30;
 
 export const SNAPSHOT_QUERY: FetchQueryObject = {
   uid: true,
@@ -122,13 +121,7 @@ async function fetchSnapshot(session: MailSession, days: number): Promise<Snapsh
           batch.push(envelopeRowFrom(msg, folder, path));
         }
 
-        const wanted = new Set(
-          batch
-            .filter((r) => folder === "sent" || (!r.listId && !r.autoSubmitted && !r.bulk))
-            .sort((a, b) => b.uid - a.uid)
-            .slice(0, folder === "sent" ? SENT_PREVIEW_COUNT : PREVIEW_COUNT)
-            .map((r) => r.uid),
-        );
+        const wanted = previewUids(batch, folder, [session.email]);
         const scope = `${sessionKey(session)}:${path}:${client.mailbox ? String(client.mailbox.uidValidity) : "0"}`;
         const previews = await fetchPreviews(
           client,

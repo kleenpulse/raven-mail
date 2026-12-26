@@ -9,6 +9,7 @@ import {
   type LocalParts,
 } from "@/lib/insights/bins";
 import { inboxWeather } from "@/lib/insights/health";
+import { answeredByTeammate } from "@/lib/insights/teammate";
 import type {
   BriefItem,
   EnvelopeRow,
@@ -306,6 +307,7 @@ export function computeInsights(snapshot: Snapshot, { now, tz, self }: ComputeOp
       if (cutoff >= now && last.answered) continue;
       const replies = last.messageId ? sentByInReplyTo.get(last.messageId) : undefined;
       if (replies?.some((s) => s.date <= cutoff)) continue;
+      if (answeredByTeammate(last, thread, self)) continue;
       out.push(last);
     }
     return out;
