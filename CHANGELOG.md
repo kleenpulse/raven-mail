@@ -11,6 +11,8 @@ as you work — it ships inside the app.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-26
+
 ### Added
 
 - Groundwork for a Raven app for Android. The app is not out yet. When it is, a "Phone Notifications" switch in Settings will tell you about new mail while Raven is closed. It checks about every 15 minutes, never announces a sender you blocked, and a tap opens the message in the right mailbox. You will also be able to share photos, files and text from other apps into a new mail, to keep new mail off the lock screen, and to change the Raven server in Settings.
