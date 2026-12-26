@@ -27,6 +27,8 @@ as you work — it ships inside the app.
 
 ### Fixed
 
+- When a teammate answers a mail before you do, the thread now leaves your "Needs reply" list, also when their reply has you in To. Before, it only left when they had you in Cc, and otherwise the list said that your teammate was waiting on you. A teammate is anyone with the same mail domain as you, so this does not apply to shared ones like gmail.com. The thread stays if their reply asks a question, and it comes back when the other person writes again. Raven can't see a reply that leaves you out.
+- Raven no longer offers to block a whole shared mail provider under a country ending, like yahoo.co.uk or hotmail.fr.
 - A mail no longer goes out twice when your connection drops while it is being sent. Before, Raven sent it again by itself when the first answer got lost. Now it asks once. If the answer never comes, Raven says that the message may have been sent and puts it back in compose, so you can check Sent first. The same goes for Send Later in the desktop app, where the mail could be scheduled twice.
 - When you press Send while you are offline, Raven now says that it is waiting for a connection. The mail goes when you are back online, and Cancel gives it back at once.
 - "Remind me if no reply" now notices the reply. Before, a reminder you set while writing a mail looked for the wrong message, so it came up even when the person had answered. Reminders you set before this update still have the problem. To fix one, press Done on it and set it again on the mail in Sent.

@@ -34,6 +34,12 @@ const SHARED_DOMAINS = new Set([
 	"163.com",
 ]);
 
+const SHARED_REGIONAL = /^(yahoo|hotmail|outlook|live|gmx)\.(com?\.)?[a-z]{2}$/;
+
+export function isSharedDomain(domain: string): boolean {
+	return SHARED_DOMAINS.has(domain) || SHARED_REGIONAL.test(domain);
+}
+
 export function senderDomain(address: string): string {
 	const at = address.lastIndexOf("@");
 	return at < 0 ? "" : address.slice(at + 1).trim().toLowerCase();
@@ -42,7 +48,7 @@ export function senderDomain(address: string): string {
 /** Offer "block the whole domain" only where it can't catch friends or coworkers. */
 export function canBlockDomain(address: string, self: string): boolean {
 	const domain = senderDomain(address);
-	return domain.includes(".") && !SHARED_DOMAINS.has(domain) && domain !== senderDomain(self);
+	return domain.includes(".") && !isSharedDomain(domain) && domain !== senderDomain(self);
 }
 
 /**
